@@ -8,3 +8,4 @@ People working on this project and their [roles](../AGENTS.md#roles).
 | PanMikolaj      | [@PanMikolaj](https://github.com/PanMikolaj)   | Contributor |
 | reaktywny494-rgb | [@reaktywny494-rgb](https://github.com/reaktywny494-rgb) | Contributor |
 | Marcin Siedlecki | [@spyoox](https://github.com/spyoox) | Contributor |
+| Maximilian Susczyk | [@HeGz12](https://github.com/HeGz12)         | Contributor |
