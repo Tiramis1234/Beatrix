@@ -1,4 +1,6 @@
-# ProjektZespolowy
+# Beatrix
+
+A step-sequencer DAW in the spirit of FL Studio, built in C++ with JUCE 8. See [docs/architecture.md](docs/architecture.md) for the planned MVP scope and architecture.
 
 ## Setup
 
@@ -14,5 +16,6 @@ git config core.hooksPath .githooks
 ## Contributing
 
 - Working standards, roles, branching, commits, and TDD rules: [AGENTS.md](AGENTS.md)
+- Architecture: [docs/architecture.md](docs/architecture.md)
 - Architecture decisions: [docs/adr/](docs/adr/README.md)
 - Contributors and roles: [docs/CONTRIBUTORS.md](docs/CONTRIBUTORS.md)

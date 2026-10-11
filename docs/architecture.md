@@ -1,0 +1,142 @@
+# Architecture
+
+> **Status: planned, not yet implemented.** Agreed on 2026-10-11 as the MVP target. The MVP scope holds until the first backlog refinement. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
+
+**Beatrix** is a step-sequencer DAW in the spirit of FL Studio, written in C++ with JUCE 8. It is an internal team project: private repository, no license, not distributed outside the team.
+
+## MVP Scope
+
+| In                                                     | Out (post-MVP)                                  |
+| ------------------------------------------------------ | ----------------------------------------------- |
+| Step sequencer (channel rack)                          | Piano roll, playlist / arrangement              |
+| Sampler and subtractive synth                          | VST/plugin hosting, automation                  |
+| Mixer (volume, pan, mute, solo, meters)                | Effects (EQ, reverb, delay, ...)                |
+| Transport (play/stop, tempo)                           | Recording, audio input, MIDI input              |
+| Project save/load (`.btx`)                             | Swing, time signatures other than 4/4           |
+| WAV export                                             | ASIO                                            |
+
+## Platforms and Stack
+
+| Area          | Choice                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------- |
+| Target        | Windows (official target and demo platform); code stays cross-platform, Linux for dev  |
+| Language      | C++20                                                                                   |
+| Framework     | JUCE 8.0.x, pinned tag, pulled via CMake `FetchContent`                                 |
+| Build         | CMake ≥ 3.25 with `CMakePresets.json`                                                   |
+| Compilers     | MSVC (Visual Studio 2022) on Windows; GCC / Clang on Linux                              |
+| Style         | Committed `.clang-format` and `.clang-tidy`; warnings as errors in CI                   |
+| Unit tests    | Catch2 v3 via `FetchContent`, run through CTest                                         |
+| Coverage      | gcov / llvm-cov + `gcovr` (line and branch) on Linux CI                                 |
+| Mutation      | Mull on Linux CI                                                                        |
+| Naming        | Namespace `beatrix`, project file extension `.btx`                                      |
+
+## Modules
+
+Three CMake targets with a strict dependency direction:
+
+```
+app  ──▶  engine  ──▶  model
+```
+
+| Module       | Kind           | Responsibility                                                                                        | Depends on                                                    |
+| ------------ | -------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **`model`**  | static library | Project state (tempo, pattern, channels, instruments, mixer), edit commands, undo/redo, `.btx` serialization | `juce_core`                                                   |
+| **`engine`** | static library | Transport/clock, sequencer, instruments, mixer, offline render to WAV                                 | `model`, `juce_audio_basics`, `juce_dsp`, `juce_audio_formats` |
+| **`app`**    | executable     | JUCE GUI and audio device wiring; thin, no business logic                                             | `engine`, `model`, JUCE GUI and device modules               |
+
+### Real-Time Rules
+
+- The audio thread never locks, allocates, or does I/O.
+- The GUI sends changes to the engine through a lock-free FIFO or atomically swapped immutable snapshots of the model.
+- Meters and the playhead are published from the audio thread through atomics; the GUI polls them at ~30 Hz.
+- The engine runs without an audio device: it renders into buffers on demand. This drives both unit tests and offline export.
+- The engine works at whatever sample rate and block size it is given; nothing is hardcoded to 44.1 kHz.
+- Clock, randomness, and file I/O are injected so units can be tested in isolation.
+
+## Features
+
+### Sequencer
+
+- One looping pattern of 16 steps; each step is a 1/16 note (one bar of 4/4).
+- Each step is on or off; no per-step velocity, pitch, or length.
+- Tempo 40–300 BPM, 0.1 BPM resolution.
+- Up to 8 channels; each channel has a name, one instrument, and its own mixer track.
+- Transport: play, stop (returns to step 1), playhead on the current step.
+
+### Instruments
+
+**Sampler (one-shot)**
+
+- One audio file per channel (WAV, AIFF, FLAC), resampled to the device rate on load.
+- Plays start to end; a retrigger cuts the previous voice.
+- Parameters: gain, pitch (±24 semitones).
+- A small CC0 drum kit ships in `assets/samples/`.
+
+**Synth (monophonic subtractive)**
+
+- One oscillator: sine, saw, square, triangle (polyBLEP anti-aliasing on saw and square).
+- ADSR amp envelope, low-pass state-variable filter (cutoff, resonance), gain.
+- Per-channel note (default C3); gate length is one step; retrigger restarts the envelope with a short declick.
+
+### Mixer
+
+- One track per channel plus a master track; routing is fixed.
+- Per track: volume (−∞ to +6 dB, smoothed), constant-power pan, mute, solo (additive), peak meter.
+- Master: volume and peak meter with clip indicator; no hidden limiter.
+- No effects in the MVP; the engine reserves a per-track effect chain slot.
+
+### Audio Device
+
+- Windows: WASAPI shared mode by default. ASIO is disabled (`BEATRIX_WITH_ASIO=OFF`).
+- Linux: ALSA / JACK (PipeWire provides both).
+- Device, sample rate, and buffer size are chosen in an Audio Settings dialog (JUCE `AudioDeviceSelectorComponent`) and stored in user settings, not in the project file.
+- Output only.
+
+## Project File (`.btx`)
+
+- JSON, read and written with `juce::JSON`.
+- Mandatory `"formatVersion": 1`. An unknown or newer version fails to load with a clear error. Every format change adds a migration with a regression test.
+- Stores tempo, the pattern per channel, instrument type and parameters, sample paths relative to the project file, and mixer state.
+- Does not store GUI layout or window positions.
+- A missing sample loads as a silent channel with a warning in the UI.
+
+## WAV Export
+
+- Offline render through the same engine path as playback, faster than real time.
+- WAV, 24-bit PCM, 44.1 kHz (default) or 48 kHz.
+- Length: N pattern loops (default 4) plus a tail until the output drops below −90 dB, capped at 5 s.
+- Runs on a background thread with progress and cancel; the GUI never blocks.
+
+## GUI
+
+Single main window, thin layer over `model` and `engine`. The layout and visual design are still open and will be decided in a separate design session.
+
+## Testing
+
+Follows the TDD rules in [AGENTS.md](../AGENTS.md#test-driven-development).
+
+| Type       | How                                                                                                                                 | Location            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Unit       | Catch2 tests per module                                                                                                             | `tests/unit/`       |
+| Regression | Catch2 tests reproducing fixed bugs, including `.btx` migrations                                                                    | `tests/regression/` |
+| E2E        | Headless golden render: build or load a project, render offline, compare with a committed golden WAV within a tolerance            | `tests/e2e/`        |
+| E2E (GUI)  | In-process JUCE component tests with a fake audio device: simulated clicks change the model                                        | `tests/e2e/`        |
+| Mutation   | Mull on changed code                                                                                                                | CI                  |
+
+- Golden WAVs live in `tests/e2e/golden/` and are regenerated only by a dedicated script, never by a test run.
+- No pixel or screenshot tests, and no real audio hardware in automated tests.
+- Coverage and mutation thresholds are measured on Linux; Windows runs the full suite without gates.
+
+## CI
+
+GitHub Actions on pull requests to `main` and pushes to `main`. All jobs are required checks.
+
+| Job          | Runner          | Does                                                                     |
+| ------------ | --------------- | ------------------------------------------------------------------------ |
+| `conventions`| Ubuntu          | Branch, commit, PR, and attribution checks (existing)                    |
+| `format-lint`| Ubuntu          | clang-format check, clang-tidy on changed files                         |
+| `linux`      | Ubuntu, Clang   | Build, unit + regression + E2E tests, coverage gate                      |
+| `windows`    | Windows, MSVC   | Build, all tests                                                         |
+| `mutation`   | Ubuntu          | Mull on changed files, score ≥ 80% (pull requests only)                  |
+
+To save Actions minutes on the private repository: ccache/sccache, cached JUCE download, `concurrency` cancelling superseded runs, and path filters skipping builds on docs-only changes. If minutes still run out, `windows` runs only on pull requests.
