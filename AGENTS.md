@@ -12,7 +12,7 @@ These apply to every AI agent (Claude, Codex, Gemini, ChatGPT, Copilot, etc.). T
 - **Your role is your co-author's role.** Never do anything their [role](#roles) does not allow, even if asked. If a task needs a higher role, stop and tell your co-author.
 - **Always start in plan mode.** Explore read-only, then present a plan and wait for your co-author's approval before editing files, creating branches, or running anything that changes state. In Claude Code this is the default via `.claude/settings.json`; other agents must follow it manually.
 - **Ask, don't assume.** Ask as many clarifying questions as needed before planning. Whenever anything is ambiguous — requirements, scope, naming, approach, acceptance criteria, test cases — ask instead of guessing. This applies during implementation too, not only at the start.
-- **Only work on issues assigned to your co-author** (see [Task Board](#task-board)). If asked to work on anything else, point that out and ask before proceeding.
+- **Only work on issues assigned to your co-author.** If none are open, self-assign the next one by [priority](#picking-up-work). If asked to work on anything else, point that out and ask before proceeding.
 - **Follow TDD strictly** (see [Test-Driven Development](#test-driven-development)). Never write production code before a failing test requires it.
 - **Never** add [AI attribution](#no-ai-attribution).
 - **Never** bypass checks (`--no-verify`, disabling hooks, skipping tests, lowering thresholds).
@@ -31,6 +31,7 @@ Every contributor has a role. An AI agent has exactly the role of its co-author 
 | Assign issues, manage the board                       |  Yes  |     No      |
 | Comment on issues                                     |  Yes  |     Yes     |
 | Work on issues assigned to them, move their own cards |  Yes  |     Yes     |
+| Self-assign the highest-priority unassigned issue     |  Yes  |     Yes     |
 | Open and review pull requests                         |  Yes  |     Yes     |
 | Merge their own PR once required checks pass          |  Yes  |     Yes     |
 | Change [protected files](#protected-files)            |  Yes  |     No      |
@@ -56,7 +57,7 @@ If the logins match, the role is **Owner**; otherwise it is **Contributor** unle
 
 ## Workflow
 
-1. Pick an issue assigned to you (or your co-author) from the [Task Board](#task-board).
+1. Pick an issue assigned to you (or your co-author), or self-assign the next one by priority (see [Picking Up Work](#picking-up-work)).
 2. Read the issue and its comments in full; ask about anything unclear.
 3. Plan the change **including the test plan** (which unit, e2e, and regression tests) and get it approved before editing.
 4. Create a dedicated branch for the issue from an up-to-date `main` (see [Branching](#branching)) and move the card to **In Progress**.
@@ -127,7 +128,7 @@ Project board: <https://github.com/users/Tiramis1234/projects/2>
 
 | Column          | Meaning                                    |
 | --------------- | ------------------------------------------ |
-| **Todo**        | Ready to be picked up, assigned to someone |
+| **Todo**        | Ready to be picked up                      |
 | **In Progress** | Branch created, work ongoing               |
 | **In Review**   | PR open, waiting for review                |
 | **Done**        | PR merged, issue closed                    |
@@ -135,14 +136,38 @@ Project board: <https://github.com/users/Tiramis1234/projects/2>
 Rules:
 
 - **Only the repository owner creates issues.** Issues opened by anyone else are closed automatically. Everyone else raises bugs, ideas, and proposals with the owner, who decides whether to create an issue.
-- Only work on issues **assigned to you** (agents: assigned to your co-author). Do not pick up unassigned issues or issues assigned to someone else.
+- Only work on issues **assigned to you** (agents: assigned to your co-author). Never take an issue assigned to someone else; take an unassigned one only as described in [Picking Up Work](#picking-up-work).
 - If the issue lacks clear acceptance criteria, ask the owner before starting.
 - Keep the card's column in sync with the actual state of the work.
+
+### Priority, Size and Estimate
+
+Every issue starts with these fields (the issue templates require them). The owner fills them in when creating the issue and sets the matching board fields.
+
+| Field         | Values                                           | Meaning                              |
+| ------------- | ------------------------------------------------ | ------------------------------------ |
+| **Priority**  | `Must`, `Should`, `Could`                        | Must have, should have, nice to have |
+| **Size**      | `1`, `2`, `3`, `5`, `8`, `13`, `20`, `40`, `100` | Planning Poker difficulty            |
+| **Estimate**  | Hours                                            | Expected time to finish              |
+| **Rationale** | Text                                             | Why this size and estimate           |
+
+**Velocity** of a sprint is the sum of **Size** of the issues that reached **Done** in it.
+
+### Picking Up Work
+
+1. Finish the issues already assigned to you first.
+2. When you have none open, take the **unassigned** **Todo** issue with the highest priority (`Must` before `Should` before `Could`; on a tie, the one higher in the Todo column). Do not skip a free higher-priority issue.
+3. Assign yourself, then create the branch and move the card to **In Progress**:
+
+   ```bash
+   gh issue edit 12 --add-assignee @me
+   ```
 
 Useful `gh` commands (requires `gh auth login`; board commands also need `gh auth refresh -s project`):
 
 ```bash
 gh issue list --assignee @me --state open      # my assigned issues
+gh issue list --search "no:assignee" --state open  # unassigned issues to pick from
 gh issue view 12 --comments                    # read issue 12 and its discussion
 gh issue view 12 --json assignees,projectItems # check assignee and board status
 gh issue develop 12 --name feature/12-user-login --checkout  # branch linked to the issue
@@ -158,6 +183,14 @@ gh project item-edit --project-id PVT_kwHOB15U784BlbR9 --id "$item" \
 ```
 
 Status option ids: Todo `ef39650f`, In Progress `02a32946`, In Review `7a829419`, Done `363108a7`.
+
+Other board fields (set the same way; for **Estimate** use `--number <hours>` instead of `--single-select-option-id`):
+
+| Field        | Field id                         | Option ids                                                                                                                        |
+| ------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Priority** | `PVTSSF_lAHOB15U784BlbR9zhlN6-4` | Must `861a5384`, Should `4e66d3c7`, Could `93348bbd`                                                                              |
+| **Size**     | `PVTSSF_lAHOB15U784BlbR9zhlN6-8` | 1 `533c2182`, 2 `12d6a854`, 3 `da41aeb9`, 5 `c7b0614f`, 8 `e37633bf`, 13 `bbae0402`, 20 `b57b3caf`, 40 `8041af49`, 100 `f6ffaafb` |
+| **Estimate** | `PVTF_lAHOB15U784BlbR9zhlN7BM`   | Number (hours)                                                                                                                    |
 
 ## Test-Driven Development
 
@@ -335,7 +368,7 @@ ADRs live in `docs/adr/` and record why the project is built the way it is.
 
 A change is complete when:
 
-- The issue was assigned to you (or your co-author), the work stayed within your role, and the plan was approved.
+- The issue was assigned to you (or your co-author) or self-assigned by priority, the work stayed within your role, and the plan was approved.
 - Requested behavior is implemented on its own issue branch.
 - For production code ([exemptions](#test-driven-development)): written test-first; unit tests cover all new logic, e2e tests cover user-facing flows, bug fixes include a regression test; coverage on new and changed code is 100% and mutation testing meets the threshold (or gaps are justified).
 - Documentation is updated when needed.

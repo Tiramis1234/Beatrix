@@ -3,6 +3,48 @@ description: New functionality
 title: "feat: "
 labels: ["feature"]
 body:
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Must = must have, Should = should have, Could = nice to have. Contributors pick the highest priority first.
+      options:
+        - Must
+        - Should
+        - Could
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      description: Planning Poker difficulty, used for Velocity.
+      options:
+        - "1"
+        - "2"
+        - "3"
+        - "5"
+        - "8"
+        - "13"
+        - "20"
+        - "40"
+        - "100"
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: Estimate (hours)
+      placeholder: "3"
+    validations:
+      required: true
+  - type: textarea
+    id: estimate-rationale
+    attributes:
+      label: Estimate rationale
+      description: Why this size and time?
+    validations:
+      required: true
   - type: textarea
     id: goal
     attributes:
