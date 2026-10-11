@@ -6,12 +6,13 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 
 ## Index
 
-| ADR                                                   | Title                                | Status   |
-| ----------------------------------------------------- | ------------------------------------ | -------- |
-| [0001](0001-record-architecture-decisions.md)         | Record architecture decisions        | Accepted |
-| [0002](0002-trunk-based-branching-on-main.md)         | Trunk-based branching on `main`      | Accepted |
-| [0003](0003-issue-driven-agent-workflow.md)           | Issue-driven agent workflow          | Accepted |
-| [0004](0004-test-driven-development.md)               | Test-driven development              | Accepted |
-| [0005](0005-roles-and-pre-push-checks.md)             | Roles, owner-only issues, pre-push   | Accepted |
-| [0006](0006-server-side-enforcement.md)               | Enforce workflow rules on GitHub     | Accepted |
-| [0007](0007-local-script-opens-prs.md)                | Local script opens PRs               | Accepted |
+| ADR                                                     | Title                                | Status   |
+| ------------------------------------------------------- | ------------------------------------ | -------- |
+| [0001](0001-record-architecture-decisions.md)           | Record architecture decisions        | Accepted |
+| [0002](0002-trunk-based-branching-on-main.md)           | Trunk-based branching on `main`      | Accepted |
+| [0003](0003-issue-driven-agent-workflow.md)             | Issue-driven agent workflow          | Accepted |
+| [0004](0004-test-driven-development.md)                 | Test-driven development              | Accepted |
+| [0005](0005-roles-and-pre-push-checks.md)               | Roles, owner-only issues, pre-push   | Accepted |
+| [0006](0006-server-side-enforcement.md)                 | Enforce workflow rules on GitHub     | Accepted |
+| [0007](0007-local-script-opens-prs.md)                  | Local script opens PRs               | Accepted |
+| [0008](0008-prioritized-backlog-and-self-assignment.md) | Prioritized backlog, self-assignment | Accepted |
