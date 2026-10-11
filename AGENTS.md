@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file defines the working standards for human and AI contributors in this repository.
+This file defines the working standards for human and AI contributors to **Beatrix**.
 
 > **Only the repository owner may change this file or `CLAUDE.md`.** See [Protected Files](#protected-files).
 
