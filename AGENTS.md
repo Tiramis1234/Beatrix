@@ -107,18 +107,22 @@ The `pre-push` hook blocks pushes to `main` and runs [`scripts/check-conventions
 
 ## Stack and Commands
 
-_TBD — fill in once the tech stack is chosen._
+C++20, JUCE 8, CMake ≥ 3.25 with presets, Catch2 v3 — see [ADR-0010](docs/adr/0010-cmake-juce-catch2-build-stack.md) and [docs/architecture.md](docs/architecture.md#platforms-and-stack).
 
 | Purpose                      | Command |
 | ---------------------------- | ------- |
-| Install dependencies         | TBD     |
-| Run the app                  | TBD     |
-| Unit + regression tests      | TBD     |
-| E2E tests                    | TBD     |
-| Coverage report              | TBD     |
-| Mutation tests               | TBD     |
+| Install dependencies         | Fedora: `sudo dnf install cmake ninja-build gcc-c++ clang clang-tools-extra gcovr alsa-lib-devel freetype-devel fontconfig-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXext-devel libXcomposite-devel mesa-libGL-devel`; Windows: Visual Studio 2022 (Desktop development with C++) and CMake ≥ 3.25. JUCE and Catch2 are fetched by CMake. |
+| Build                        | `cmake --preset linux-debug && cmake --build --preset linux-debug` (Windows: `windows-msvc`) |
+| Run the app                  | `build/linux-debug/src/app/app_artefacts/Debug/Beatrix` (Windows: `build\windows-msvc\src\app\app_artefacts\Debug\Beatrix.exe`) |
+| Unit + regression tests      | `ctest --preset linux-debug` (Windows: `windows-msvc`) |
+| E2E tests                    | TBD (#48) |
+| Coverage report              | `scripts/test.sh` — GCC build, all tests, fails below 90% line/branch on `src/model` and `src/engine` |
+| Mutation tests               | TBD (#26) |
+| Format and lint              | `clang-format --dry-run --Werror <files>`, `clang-tidy -p build/linux-debug <files>` |
 
-When the stack is chosen, add `scripts/test.sh` (unit + regression tests with coverage thresholds, used by the pre-push hook) and a CI test job (all test types, coverage, and mutation testing).
+Layout: `src/model`, `src/engine`, `src/app` (one CMake target each), `tests/unit/`, `tests/regression/`, `tests/e2e/`. JUCE modules are compiled once in the `beatrix_juce` library (`cmake/JuceModules.cmake`).
+
+`scripts/test.sh` is run by the pre-push hook. The CI test job (all test types, coverage, and mutation testing) is added in #26.
 
 ## Task Board
 

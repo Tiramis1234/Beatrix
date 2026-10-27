@@ -13,6 +13,18 @@ gh auth refresh -s project
 git config core.hooksPath .githooks
 ```
 
+## Build and Test
+
+Install the toolchain first (see [Stack and Commands](AGENTS.md#stack-and-commands)). JUCE and Catch2 are downloaded by CMake on the first configure.
+
+```bash
+cmake --preset linux-debug             # Windows: windows-msvc
+cmake --build --preset linux-debug
+ctest --preset linux-debug
+build/linux-debug/src/app/app_artefacts/Debug/Beatrix   # run the app
+scripts/test.sh                        # tests + coverage gate (also run by the pre-push hook)
+```
+
 ## Contributing
 
 - Working standards, roles, branching, commits, and TDD rules: [AGENTS.md](AGENTS.md)
