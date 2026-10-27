@@ -1,0 +1,79 @@
+# UI Mockup
+
+Target look of the Beatrix MVP GUI described in [architecture.md](../architecture.md). Build the JUCE GUI against these screens. Colors: graphite `#1c1b1a`, panel `#242321`, line `#3a3734`, cream `#ece8e3`, muted `#9a948c`, pink accent `#e8457c`. Fonts: Space Grotesk (UI) and JetBrains Mono (values, labels).
+
+## Logo
+
+![Logo](logo.png)
+
+Six bars are the rhythm pulse; the tallest, pink one is the accent on step 1. Shown on dark and light backgrounds, as the app icon, in the taskbar and at 16 px.
+
+## Main Window
+
+![Main window](main-window.png)
+
+One window in three areas, top to bottom: transport bar, channel rack, mixer.
+
+### Transport Bar
+
+![Transport bar: stopped and playing](transport.png)
+
+Top row stopped, bottom row playing.
+
+- Logo and the current project file name (`untitled.btx` until saved).
+- Stop (returns to step 1) and Play; Play turns pink while playing.
+- Step counter `NN / 16`.
+- Tempo with −/+ buttons, 40–300 BPM in 0.1 BPM steps.
+- Master L/R level meter.
+- **Audio settings** opens the device dialog (JUCE `AudioDeviceSelectorComponent`, not mocked).
+- **Export WAV** starts the offline render.
+
+### Channel Rack
+
+- Up to 8 channels, one row each: number, name, instrument tag (`SMP` sampler, `SYN` synth).
+- 16 step cells per row; every 4th step number is bold. An active step is pink.
+- The playing step column is highlighted while the transport runs.
+- Clicking the instrument tag opens the channel's instrument editor.
+
+### Mixer
+
+- One strip per channel plus **Master**, in channel order.
+- Per strip: pan, mute (**M**, pink when on), solo (**S**, cream when on), stereo peak meter, volume fader with the value in dB.
+- The master meter is pink.
+
+## Instrument Editors
+
+### Sampler
+
+![Sampler editor](sampler-editor.png)
+
+- File path with sample rate, channels and length; **Load sample** and **Preview**.
+- Waveform of the loaded sample with a time ruler.
+- **Gain** (−∞ to +6 dB) and **Pitch** (±24 semitones; pitch is a should-have for sprint 3).
+
+### Synth
+
+![Synth editor](synth-editor.png)
+
+- Waveform selector: sine, saw, square, triangle; per-channel **Note** (default C3); **Preview**.
+- One-cycle waveform view and the amp envelope shape.
+- Envelope: **Attack**, **Decay**, **Sustain**, **Release**.
+- Filter and output: **Cutoff** (20 Hz–20 kHz), **Resonance** (0–1), **Gain**.
+
+## Not Mocked
+
+- Audio settings dialog: the stock JUCE device selector.
+- WAV export progress and cancel dialog.
+- Clip indicator on the master strip.
+
+## Source
+
+Mockup sources live in [`source/`](source/). Open them in a browser; the `.dc.html` files need `support.js` next to them and an internet connection (they load React and fonts from CDNs).
+
+| Screen                                       | Source                                                 |
+| -------------------------------------------- | ------------------------------------------------------ |
+| Logo, main window, sampler editor, transport | [`beatrix-ui.dc.html`](source/beatrix-ui.dc.html)      |
+| Transport bar                                | [`transport.dc.html`](source/transport.dc.html)        |
+| Synth editor                                 | [`synth-editor.html`](source/synth-editor.html)        |
+
+PNGs are 1× browser screenshots of these files. After changing a source, re-export its PNG.
