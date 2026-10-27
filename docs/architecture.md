@@ -109,7 +109,7 @@ app  ──▶  engine  ──▶  model
 
 ## GUI
 
-Single main window, thin layer over `model` and `engine`. The layout and visual design are still open and will be decided in a separate design session.
+Single main window, thin layer over `model` and `engine`. Layout and visual design follow the [UI mockup](ui/README.md).
 
 ## Testing
 

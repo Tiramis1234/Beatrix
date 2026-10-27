@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"></helmet>
+<div style="display:flex;align-items:center;gap:20px;height:64px;padding:0 20px;background:#242321;border-bottom:1px solid #3a3734;font-family:'Space Grotesk',sans-serif;color:#ece8e3;box-sizing:border-box;width:100%">
+  <div style="display:flex;align-items:center;gap:10px">
+    <svg width="30" height="30" viewBox="0 0 48 48"><rect x="1.5" y="17" width="5" height="14" rx="2.5" fill="#ece8e3"></rect><rect x="9.5" y="10" width="5" height="28" rx="2.5" fill="#ece8e3"></rect><rect x="17.5" y="2" width="5" height="44" rx="2.5" fill="#e8457c"></rect><rect x="25.5" y="13" width="5" height="22" rx="2.5" fill="#ece8e3"></rect><rect x="33.5" y="7" width="5" height="34" rx="2.5" fill="#ece8e3"></rect><rect x="41.5" y="19" width="5" height="10" rx="2.5" fill="#ece8e3"></rect></svg>
+    <span style="font-size:21px;font-weight:700;letter-spacing:-0.02em">beatrix</span>
+  </div>
+  <div style="width:1px;height:28px;background:#3a3734"></div>
+  <span style="font:400 12px 'JetBrains Mono',monospace;color:#9a948c">untitled.btx</span>
+  <div style="flex:1"></div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <div style="width:44px;height:44px;border-radius:8px;background:#2d2b29;border:1px solid #3a3734;display:flex;align-items:center;justify-content:center"><div style="width:14px;height:14px;border-radius:2px;background:#ece8e3"></div></div>
+    <div style="width:44px;height:44px;border-radius:8px;background:{{ playBg }};border:1px solid {{ playBorder }};display:flex;align-items:center;justify-content:center"><div style="width:0;height:0;border-left:15px solid {{ playFg }};border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:4px"></div></div>
+  </div>
+  <div style="display:flex;flex-direction:column;justify-content:center;gap:2px;height:44px;padding:0 14px;border-radius:8px;background:#1a1918;border:1px solid #3a3734;min-width:84px">
+    <span style="font:500 10px 'JetBrains Mono',monospace;color:#9a948c;letter-spacing:.08em">STEP</span>
+    <span style="font:500 20px/1 'JetBrains Mono',monospace">{{ stepText }}<span style="color:#9a948c;font-size:13px"> / 16</span></span>
+  </div>
+  <div style="display:flex;align-items:center;gap:0;height:44px;border-radius:8px;background:#1a1918;border:1px solid #3a3734;overflow:hidden">
+    <div style="width:32px;height:100%;display:flex;align-items:center;justify-content:center;font:500 16px 'JetBrains Mono',monospace;color:#9a948c;border-right:1px solid #3a3734">−</div>
+    <div style="padding:0 14px;display:flex;align-items:baseline;gap:6px"><span style="font:500 22px/1 'JetBrains Mono',monospace">128.0</span><span style="font:500 10px 'JetBrains Mono',monospace;color:#9a948c;letter-spacing:.08em">BPM</span></div>
+    <div style="width:32px;height:100%;display:flex;align-items:center;justify-content:center;font:500 16px 'JetBrains Mono',monospace;color:#9a948c;border-left:1px solid #3a3734">+</div>
+  </div>
+  <div style="flex:1"></div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div style="display:flex;flex-direction:column;gap:5px;width:150px">
+      <div style="display:flex;align-items:center;gap:6px"><span style="font:500 9px 'JetBrains Mono',monospace;color:#9a948c;width:8px">L</span><div style="flex:1;height:6px;border-radius:3px;background:#1a1918;overflow:hidden"><div style="height:100%;width:{{ meterL }};background:#cfc8bf"></div></div></div>
+      <div style="display:flex;align-items:center;gap:6px"><span style="font:500 9px 'JetBrains Mono',monospace;color:#9a948c;width:8px">R</span><div style="flex:1;height:6px;border-radius:3px;background:#1a1918;overflow:hidden"><div style="height:100%;width:{{ meterR }};background:#cfc8bf"></div></div></div>
+    </div>
+    <div style="width:8px;height:8px;border-radius:50%;background:#3a3734" title="clip"></div>
+    <span style="font:500 11px 'JetBrains Mono',monospace;color:#9a948c;width:56px">MASTER</span>
+  </div>
+  <div style="width:1px;height:28px;background:#3a3734"></div>
+  <div style="height:36px;padding:0 14px;display:flex;align-items:center;border-radius:8px;background:#2d2b29;border:1px solid #3a3734;font-size:13px;font-weight:500">Audio settings</div>
+  <div style="height:36px;padding:0 14px;display:flex;align-items:center;border-radius:8px;background:#ece8e3;color:#1c1b1a;font-size:13px;font-weight:600">Export WAV</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:64},&quot;playing&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    const p = !!this.props.playing;
+    return {
+      playBg: p ? '#e8457c' : '#2d2b29',
+      playBorder: p ? '#e8457c' : '#3a3734',
+      playFg: p ? '#1c1b1a' : '#ece8e3',
+      stepText: p ? '06' : '01',
+      meterL: p ? '66%' : '0%',
+      meterR: p ? '61%' : '0%'
+    };
+  }
+}
+</script>
+</body>
+</html>
