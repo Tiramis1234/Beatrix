@@ -44,6 +44,17 @@
       }
     },
     {
+      "name": "linux-mutation",
+      "displayName": "Linux Mutation (Clang + Mull)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "BEATRIX_MUTATION": "ON"
+      }
+    },
+    {
       "name": "windows-msvc",
       "displayName": "Windows (MSVC, Visual Studio 2022)",
       "inherits": "base",
@@ -64,6 +75,10 @@
     {
       "name": "linux-coverage",
       "configurePreset": "linux-coverage"
+    },
+    {
+      "name": "linux-mutation",
+      "configurePreset": "linux-mutation"
     },
     {
       "name": "windows-msvc",
@@ -91,6 +106,11 @@
       "name": "linux-coverage",
       "inherits": "base",
       "configurePreset": "linux-coverage"
+    },
+    {
+      "name": "linux-mutation",
+      "inherits": "base",
+      "configurePreset": "linux-mutation"
     },
     {
       "name": "windows-msvc",

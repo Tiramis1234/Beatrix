@@ -7,3 +7,4 @@ target_link_libraries(engine PUBLIC beatrix::model)
 
 beatrix_set_warnings(engine)
 beatrix_enable_coverage(engine)
+beatrix_enable_mutation(engine)
