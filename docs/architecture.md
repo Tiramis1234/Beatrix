@@ -42,7 +42,7 @@ app  ──▶  engine  ──▶  model
 | ------------ | -------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | **`model`**  | static library | Project state (tempo, pattern, channels, instruments, mixer), edit commands, undo/redo, `.btx` serialization | `juce_core`                                                   |
 | **`engine`** | static library | Transport/clock, sequencer, instruments, mixer, offline render to WAV                                 | `model`, `juce_audio_basics`, `juce_dsp`, `juce_audio_formats` |
-| **`app`**    | executable     | JUCE GUI and audio device wiring; thin, no business logic                                             | `engine`, `model`, JUCE GUI and device modules               |
+| **`app`**    | static library `beatrix_gui` + executable | JUCE GUI and audio device wiring; thin, no business logic. All components live in `beatrix_gui`; the executable holds only `Main.cpp` | `engine`, `model`, JUCE GUI and device modules               |
 
 ### Real-Time Rules
 
@@ -120,6 +120,7 @@ Follows the TDD rules in [AGENTS.md](../AGENTS.md#test-driven-development).
 | Unit       | Catch2 tests per module                                                                                                             | `tests/unit/`       |
 | Regression | Catch2 tests reproducing fixed bugs, including `.btx` migrations                                                                    | `tests/regression/` |
 | E2E        | Headless golden render: build or load a project, render offline, compare with a committed golden WAV within a tolerance            | `tests/e2e/`        |
+| GUI        | Catch2 component tests in `beatrix_gui_tests` (own `main` with the JUCE GUI initialised, `xvfb-run` on headless Linux)            | `tests/gui/`        |
 | E2E (GUI)  | In-process JUCE component tests with a fake audio device: simulated clicks change the model                                        | `tests/e2e/`        |
 | Mutation   | Mull on changed code                                                                                                                | CI                  |
 

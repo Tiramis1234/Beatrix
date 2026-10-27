@@ -1,4 +1,5 @@
 #include <beatrix/engine/WindowTitle.h>
+#include <beatrix/gui/MainComponent.h>
 #include <beatrix/model/ProductInfo.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -12,7 +13,7 @@ public:
         : DocumentWindow(title, juce::Desktop::getInstance().getDefaultLookAndFeel().findColour(backgroundColourId),
                          allButtons)
     {
-        auto content = std::make_unique<juce::Component>();
+        auto content = std::make_unique<MainComponent>();
         content->setSize(defaultWidth, defaultHeight);
 
         setUsingNativeTitleBar(true);
