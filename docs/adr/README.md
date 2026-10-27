@@ -18,3 +18,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0008](0008-prioritized-backlog-and-self-assignment.md) | Prioritized backlog, self-assignment | Accepted |
 | [0009](0009-internal-unlicensed-private-project.md)     | Internal, unlicensed, private        | Accepted |
 | [0010](0010-cmake-juce-catch2-build-stack.md)           | CMake, JUCE and Catch2 build stack   | Accepted |
+| [0011](0011-gui-library-and-gui-tests.md)               | GUI library and GUI test runner      | Accepted |
