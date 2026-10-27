@@ -1,0 +1,10 @@
+add_library(model STATIC
+    src/ProductInfo.cpp)
+add_library(beatrix::model ALIAS model)
+
+target_include_directories(model PUBLIC include)
+target_compile_definitions(model PRIVATE BEATRIX_VERSION="${PROJECT_VERSION}")
+target_link_libraries(model PUBLIC beatrix::juce)
+
+beatrix_set_warnings(model)
+beatrix_enable_coverage(model)
