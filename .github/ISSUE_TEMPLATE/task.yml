@@ -72,3 +72,50 @@ body:
         - [ ] ...
     validations:
       required: true
+  - type: textarea
+    id: depends-on
+    attributes:
+      label: Depends on
+      description: Issues that must be merged first. Also set them as GitHub "blocked by" relationships.
+      placeholder: "#12, #34 (or: None)"
+  - type: textarea
+    id: blocks
+    attributes:
+      label: Blocks
+      description: Issues waiting for this one.
+      placeholder: "#56"
+  - type: textarea
+    id: contract
+    attributes:
+      label: Contract
+      description: Exact classes, functions and types this issue creates or relies on. Changes are agreed in a comment on this issue with the assignees of the issues under Blocks.
+      placeholder: |
+        ```cpp
+        // beatrix/engine/Example.h
+        namespace beatrix
+        {
+        class Example
+        {
+        public:
+            void prepare(double sampleRate);
+        };
+        } // namespace beatrix
+        ```
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: Where the code and tests go.
+      placeholder: |
+        - `src/engine/include/beatrix/engine/Example.h`, `src/engine/src/Example.cpp`
+        - `tests/unit/ExampleTests.cpp`
+  - type: textarea
+    id: test-plan
+    attributes:
+      label: Test plan
+      description: Test names (`snake_case`) mapped to the acceptance criteria. Write "None (docs only)" when the task has no code.
+      placeholder: |
+        - `first_step_starts_at_sample_zero`
+        - `pattern_wraps_from_step_16_to_step_1`
+    validations:
+      required: true

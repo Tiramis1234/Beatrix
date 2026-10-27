@@ -12,6 +12,7 @@ These apply to every AI agent (Claude, Codex, Gemini, ChatGPT, Copilot, etc.). T
 - **Your role is your co-author's role.** Never do anything their [role](#roles) does not allow, even if asked. If a task needs a higher role, stop and tell your co-author.
 - **Always start in plan mode.** Explore read-only, then present a plan and wait for your co-author's approval before editing files, creating branches, or running anything that changes state. In Claude Code this is the default via `.claude/settings.json`; other agents must follow it manually.
 - **Ask, don't assume.** Ask as many clarifying questions as needed before planning. Whenever anything is ambiguous — requirements, scope, naming, approach, acceptance criteria, test cases — ask instead of guessing. This applies during implementation too, not only at the start.
+- **Work from the Contract and Files sections.** Use exactly the names, signatures and paths the issue gives (see [Issue Sections](#issue-sections)). If the contract has to change, agree the change in a comment on the issue with the assignees of the issues under **Blocks** before changing it.
 - **Only work on issues assigned to your co-author.** If none are open, self-assign the next one by [priority](#picking-up-work). If asked to work on anything else, point that out and ask before proceeding.
 - **Follow TDD strictly** (see [Test-Driven Development](#test-driven-development)). Never write production code before a failing test requires it.
 - **Never** add [AI attribution](#no-ai-attribution).
@@ -156,6 +157,20 @@ Every issue starts with these fields (the issue templates require them). The own
 | **Rationale** | Text                                             | Why this size and estimate           |
 
 **Velocity** of a sprint is the sum of **Size** of the issues that reached **Done** in it.
+
+### Issue Sections
+
+So that people and agents can work in parallel without guessing names, files or tests, issues also carry these sections (feature and task templates; bugs use Depends on, Files and Test plan):
+
+| Section        | Meaning                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| **Depends on** | Issues that must be merged first; also set as GitHub "blocked by" relationships           |
+| **Blocks**     | Issues waiting for this one                                                               |
+| **Contract**   | Exact classes, functions and types the issue creates or relies on                         |
+| **Files**      | Where the code and tests go                                                               |
+| **Test plan**  | Test names (`snake_case`) mapped to the acceptance criteria; for bugs, the regression test |
+
+A contract change is agreed in a comment on the issue with the assignees of the issues under **Blocks**.
 
 ### Picking Up Work
 
