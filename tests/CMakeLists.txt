@@ -9,3 +9,15 @@ target_link_libraries(beatrix_tests PRIVATE beatrix::engine beatrix::model Catch
 beatrix_set_warnings(beatrix_tests)
 
 catch_discover_tests(beatrix_tests)
+
+add_executable(beatrix_gui_tests
+    gui/GuiTestMain.cpp
+    gui/MainComponentTests.cpp)
+
+target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)
+
+beatrix_set_warnings(beatrix_gui_tests)
+
+# PRE_TEST lists the tests when CTest runs, not at build time, because listing starts the JUCE GUI,
+# which needs a display (xvfb-run on headless Linux).
+catch_discover_tests(beatrix_gui_tests DISCOVERY_MODE PRE_TEST)
