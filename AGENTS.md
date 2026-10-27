@@ -112,16 +112,16 @@ C++20, JUCE 8, CMake ≥ 3.25 with presets, Catch2 v3 — see [ADR-0010](docs/ad
 
 | Purpose                      | Command |
 | ---------------------------- | ------- |
-| Install dependencies         | Fedora: `sudo dnf install cmake ninja-build gcc-c++ clang clang-tools-extra gcovr alsa-lib-devel freetype-devel fontconfig-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXext-devel libXcomposite-devel mesa-libGL-devel`; Windows: Visual Studio 2022 (Desktop development with C++) and CMake ≥ 3.25. JUCE and Catch2 are fetched by CMake. |
+| Install dependencies         | Fedora: `sudo dnf install cmake ninja-build gcc-c++ clang clang-tools-extra gcovr alsa-lib-devel freetype-devel fontconfig-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXext-devel libXcomposite-devel mesa-libGL-devel xorg-x11-server-Xvfb`; Windows: Visual Studio 2022 (Desktop development with C++) and CMake ≥ 3.25. JUCE and Catch2 are fetched by CMake. |
 | Build                        | `cmake --preset linux-debug && cmake --build --preset linux-debug` (Windows: `windows-msvc`) |
 | Run the app                  | `build/linux-debug/src/app/app_artefacts/Debug/Beatrix` (Windows: `build\windows-msvc\src\app\app_artefacts\Debug\Beatrix.exe`) |
-| Unit + regression tests      | `ctest --preset linux-debug` (Windows: `windows-msvc`) |
+| Unit + regression + GUI tests | `ctest --preset linux-debug` (Windows: `windows-msvc`); headless Linux: `xvfb-run -a ctest --preset linux-debug` |
 | E2E tests                    | TBD (#48) |
-| Coverage report              | `scripts/test.sh` — GCC build, all tests, fails below 90% line/branch on `src/model` and `src/engine` |
+| Coverage report              | `scripts/test.sh` — GCC build, all tests (GUI tests under `xvfb-run`), fails below 90% line/branch on `src/model` and `src/engine` |
 | Mutation tests               | TBD (#26) |
 | Format and lint              | `clang-format --dry-run --Werror <files>`, `clang-tidy -p build/linux-debug <files>` |
 
-Layout: `src/model`, `src/engine`, `src/app` (one CMake target each), `tests/unit/`, `tests/regression/`, `tests/e2e/`. JUCE modules are compiled once in the `beatrix_juce` library (`cmake/JuceModules.cmake`).
+Layout: `src/model`, `src/engine` (one CMake target each), `src/app` (the `beatrix_gui` library with all GUI code, plus the `app` executable with only `Main.cpp`), `tests/unit/`, `tests/regression/` (`beatrix_tests`), `tests/gui/` (`beatrix_gui_tests`, its own `main` initialises the JUCE GUI), `tests/e2e/`. JUCE modules are compiled once in the `beatrix_juce` library (`cmake/JuceModules.cmake`).
 
 `scripts/test.sh` is run by the pre-push hook. The CI test job (all test types, coverage, and mutation testing) is added in #26.
 
