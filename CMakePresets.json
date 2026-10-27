@@ -65,6 +65,24 @@
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       }
+    },
+    {
+      "name": "windows-ci",
+      "displayName": "Windows CI (MSVC, Ninja)",
+      "description": "Ninja + MSVC so a compiler cache works; run from a Visual Studio developer shell",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "Embedded"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
     }
   ],
   "buildPresets": [
@@ -84,6 +102,10 @@
       "name": "windows-msvc",
       "configurePreset": "windows-msvc",
       "configuration": "Debug"
+    },
+    {
+      "name": "windows-ci",
+      "configurePreset": "windows-ci"
     }
   ],
   "testPresets": [
@@ -117,6 +139,11 @@
       "inherits": "base",
       "configurePreset": "windows-msvc",
       "configuration": "Debug"
+    },
+    {
+      "name": "windows-ci",
+      "inherits": "base",
+      "configurePreset": "windows-ci"
     }
   ]
 }
