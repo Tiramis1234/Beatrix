@@ -12,23 +12,6 @@ juce_add_binary_data(beatrix_binary_data
     NAMESPACE BeatrixBinaryData
     SOURCES ${beatrix_font_files})
 
-# juceaide writes BinaryData.h only while building, but clang-tidy (the format-lint job) runs on a
-# configured tree that was never built. Write the declarations it needs during configure; a build
-# replaces the file with juceaide's own copy.
-set(beatrix_binary_data_header
-    "${CMAKE_CURRENT_BINARY_DIR}/juce_binarydata_beatrix_binary_data/JuceLibraryCode/BinaryData.h")
-set(beatrix_binary_data_declarations
-    "// Written by CMake before the first build; see the comment in src/app/CMakeLists.txt.\n\n#pragma once\n\nnamespace BeatrixBinaryData\n{\n")
-foreach(font IN LISTS beatrix_font_files)
-    get_filename_component(font_file "${font}" NAME)
-    string(REGEX REPLACE "[^A-Za-z0-9]" "_" font_symbol "${font_file}")
-    file(SIZE "${font}" font_size)
-    string(APPEND beatrix_binary_data_declarations
-        "    extern const char* ${font_symbol};\n    const int ${font_symbol}Size = ${font_size};\n\n")
-endforeach()
-string(APPEND beatrix_binary_data_declarations "} // namespace BeatrixBinaryData\n")
-file(WRITE "${beatrix_binary_data_header}" "${beatrix_binary_data_declarations}")
-
 add_library(gui STATIC
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp

@@ -1,42 +1,56 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 
-#include "BinaryData.h"
+namespace BeatrixBinaryData
+{
+// Defined by the beatrix_binary_data target, which embeds the font files listed in src/app/CMakeLists.txt.
+const char* getNamedResource(const char* resourceNameUTF8, int& dataSizeInBytes);
+} // namespace BeatrixBinaryData
 
 namespace beatrix
 {
 namespace
 {
-// The faces are embedded in the binary from assets/fonts, so the UI does not depend on installed system fonts.
-juce::Typeface::Ptr makeTypeface(const void* data, int size)
+// juceaide turns a file name into a resource name: "SpaceGroteskRegular.ttf" becomes "SpaceGroteskRegular_ttf".
+constexpr const char* spaceGroteskRegularResource = "SpaceGroteskRegular_ttf";
+constexpr const char* spaceGroteskBoldResource = "SpaceGroteskBold_ttf";
+constexpr const char* jetBrainsMonoRegularResource = "JetBrainsMonoRegular_ttf";
+constexpr const char* jetBrainsMonoBoldResource = "JetBrainsMonoBold_ttf";
+
+// The faces are embedded in the binary, so the UI does not depend on fonts installed on the machine.
+juce::Typeface::Ptr loadTypeface(const char* resourceName)
 {
+    int size = 0;
+    const auto* data = BeatrixBinaryData::getNamedResource(resourceName, size);
+
+    if (data == nullptr || size <= 0)
+    {
+        return {};
+    }
+
     return juce::Typeface::createSystemTypefaceFor(data, static_cast<size_t>(size));
 }
 
 const juce::Typeface::Ptr& uiRegular()
 {
-    static const juce::Typeface::Ptr typeface =
-        makeTypeface(BeatrixBinaryData::SpaceGroteskRegular_ttf, BeatrixBinaryData::SpaceGroteskRegular_ttfSize);
+    static const juce::Typeface::Ptr typeface = loadTypeface(spaceGroteskRegularResource);
     return typeface;
 }
 
 const juce::Typeface::Ptr& uiBold()
 {
-    static const juce::Typeface::Ptr typeface =
-        makeTypeface(BeatrixBinaryData::SpaceGroteskBold_ttf, BeatrixBinaryData::SpaceGroteskBold_ttfSize);
+    static const juce::Typeface::Ptr typeface = loadTypeface(spaceGroteskBoldResource);
     return typeface;
 }
 
 const juce::Typeface::Ptr& monoRegular()
 {
-    static const juce::Typeface::Ptr typeface =
-        makeTypeface(BeatrixBinaryData::JetBrainsMonoRegular_ttf, BeatrixBinaryData::JetBrainsMonoRegular_ttfSize);
+    static const juce::Typeface::Ptr typeface = loadTypeface(jetBrainsMonoRegularResource);
     return typeface;
 }
 
 const juce::Typeface::Ptr& monoBold()
 {
-    static const juce::Typeface::Ptr typeface =
-        makeTypeface(BeatrixBinaryData::JetBrainsMonoBold_ttf, BeatrixBinaryData::JetBrainsMonoBold_ttfSize);
+    static const juce::Typeface::Ptr typeface = loadTypeface(jetBrainsMonoBoldResource);
     return typeface;
 }
 } // namespace
