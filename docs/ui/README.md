@@ -1,6 +1,6 @@
 # UI Mockup
 
-Target look of the Beatrix MVP GUI described in [architecture.md](../architecture.md). Build the JUCE GUI against these screens. Colors: graphite `#1c1b1a`, panel `#242321`, line `#3a3734`, cream `#ece8e3`, muted `#9a948c`, pink accent `#e8457c`. Fonts: Space Grotesk (UI) and JetBrains Mono (values, labels).
+Target look of the Beatrix MVP GUI described in [architecture.md](../architecture.md). Build the JUCE GUI against these screens. Colors: graphite `#1c1b1a`, panel `#242321`, line `#3a3734`, cream `#ece8e3`, muted `#9a948c`, pink accent `#e8457c`. Fonts: Space Grotesk (UI) and JetBrains Mono (values, labels), embedded in the app from [`assets/fonts/`](../../assets/fonts) with their OFL licences (ADR-0013).
 
 ## Logo
 
@@ -12,7 +12,7 @@ Six bars are the rhythm pulse; the tallest, pink one is the accent on step 1. Sh
 
 ![Main window](main-window.png)
 
-One window in three areas, top to bottom: transport bar, channel rack, mixer.
+One window in three areas, top to bottom: transport bar, channel rack, mixer. The transport bar is a fixed 72 px tall; the channel rack and the mixer share the remaining height at 450:380, so the proportions hold when the window is resized. The window cannot be smaller than 1280×800.
 
 ### Transport Bar
 
