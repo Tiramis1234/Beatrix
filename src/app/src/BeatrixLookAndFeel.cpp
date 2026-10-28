@@ -71,10 +71,14 @@ juce::Typeface::Ptr BeatrixLookAndFeel::getTypefaceForFont(const juce::Font& fon
     const auto name = font.getTypefaceName();
 
     if (name.equalsIgnoreCase(uiFontName))
+    {
         return font.isBold() ? uiBold() : uiRegular();
+    }
 
     if (name.equalsIgnoreCase(monoFontName))
+    {
         return font.isBold() ? monoBold() : monoRegular();
+    }
 
     return juce::LookAndFeel_V4::getTypefaceForFont(font);
 }
