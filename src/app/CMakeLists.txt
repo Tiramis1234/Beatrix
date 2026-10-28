@@ -1,4 +1,16 @@
+# Space Grotesk and JetBrains Mono are embedded so the GUI does not depend on installed fonts;
+# their OFL licences live next to them in assets/fonts (ADR-0013).
+juce_add_binary_data(beatrix_binary_data
+    HEADER_NAME BinaryData.h
+    NAMESPACE BeatrixBinaryData
+    SOURCES
+        ../../assets/fonts/SpaceGrotesk-Regular.ttf
+        ../../assets/fonts/SpaceGrotesk-Bold.ttf
+        ../../assets/fonts/JetBrainsMono-Regular.ttf
+        ../../assets/fonts/JetBrainsMono-Bold.ttf)
+
 add_library(gui STATIC
+    src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
     src/MainComponent.cpp
     src/MixerView.cpp
@@ -7,7 +19,7 @@ add_library(beatrix::gui ALIAS gui)
 set_target_properties(gui PROPERTIES OUTPUT_NAME beatrix_gui)
 
 target_include_directories(gui PUBLIC include)
-target_link_libraries(gui PUBLIC beatrix::engine beatrix::model)
+target_link_libraries(gui PUBLIC beatrix::engine beatrix::model PRIVATE beatrix_binary_data)
 
 beatrix_set_warnings(gui)
 
