@@ -1,4 +1,5 @@
 add_library(model STATIC
+    src/Pattern.cpp
     src/ProductInfo.cpp)
 add_library(beatrix::model ALIAS model)
 
