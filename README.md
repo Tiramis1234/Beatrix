@@ -22,7 +22,7 @@ cmake --preset linux-debug             # Windows: windows-msvc
 cmake --build --preset linux-debug
 ctest --preset linux-debug
 build/linux-debug/src/app/app_artefacts/Debug/Beatrix   # run the app
-scripts/test.sh                        # tests + coverage gate (also run by the pre-push hook)
+scripts/test.sh                        # tests + coverage gate (Windows: tests only; also run by the pre-push hook)
 ```
 
 ## Contributing

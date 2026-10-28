@@ -6,6 +6,17 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
+# Git Bash on Windows: MSVC has no gcovr coverage, so build and run all tests only.
+# The coverage gate runs on Linux and in the linux CI job.
+case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+        cmake --preset windows-msvc
+        cmake --build --preset windows-msvc
+        ctest --preset windows-msvc
+        exit 0
+        ;;
+esac
+
 preset=linux-coverage
 build_dir="build/$preset"
 
