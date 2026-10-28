@@ -1,4 +1,19 @@
+# Space Grotesk and JetBrains Mono are embedded so the GUI does not depend on installed fonts;
+# their OFL licences live next to them in assets/fonts (ADR-0013). The file names avoid separators
+# because juceaide turns "Name.ttf" into the identifier "Name_ttf".
+set(beatrix_font_files
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/fonts/SpaceGroteskRegular.ttf
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/fonts/SpaceGroteskBold.ttf
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/fonts/JetBrainsMonoRegular.ttf
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/fonts/JetBrainsMonoBold.ttf)
+
+juce_add_binary_data(beatrix_binary_data
+    HEADER_NAME BinaryData.h
+    NAMESPACE BeatrixBinaryData
+    SOURCES ${beatrix_font_files})
+
 add_library(gui STATIC
+    src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
     src/MainComponent.cpp
     src/MixerView.cpp
@@ -7,7 +22,7 @@ add_library(beatrix::gui ALIAS gui)
 set_target_properties(gui PROPERTIES OUTPUT_NAME beatrix_gui)
 
 target_include_directories(gui PUBLIC include)
-target_link_libraries(gui PUBLIC beatrix::engine beatrix::model)
+target_link_libraries(gui PUBLIC beatrix::engine beatrix::model PRIVATE beatrix_binary_data)
 
 beatrix_set_warnings(gui)
 

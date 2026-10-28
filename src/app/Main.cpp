@@ -1,4 +1,5 @@
 #include <beatrix/engine/WindowTitle.h>
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/model/ProductInfo.h>
 
@@ -9,15 +10,15 @@ namespace beatrix
 class MainWindow final : public juce::DocumentWindow
 {
 public:
-    explicit MainWindow(const juce::String& title)
-        : DocumentWindow(title, juce::Desktop::getInstance().getDefaultLookAndFeel().findColour(backgroundColourId),
-                         allButtons)
+    explicit MainWindow(const juce::String& title) : DocumentWindow(title, colours::graphite, allButtons)
     {
         auto content = std::make_unique<MainComponent>();
-        content->setSize(defaultWidth, defaultHeight);
+        content->setSize(MainComponent::minimumWidth, MainComponent::minimumHeight);
+        auto* mainComponent = content.get();
 
         setUsingNativeTitleBar(true);
         setContentOwned(content.release(), true);
+        setConstrainer(&mainComponent->boundsConstrainer());
         setResizable(true, true);
         centreWithSize(getWidth(), getHeight());
         setVisible(true);
@@ -29,9 +30,6 @@ public:
     }
 
 private:
-    static constexpr int defaultWidth = 1280;
-    static constexpr int defaultHeight = 800;
-
     JUCE_LEAK_DETECTOR(MainWindow)
 };
 
@@ -50,15 +48,20 @@ public:
 
     void initialise(const juce::String& /*commandLine*/) override
     {
+        lookAndFeel = std::make_unique<BeatrixLookAndFeel>();
+        juce::LookAndFeel::setDefaultLookAndFeel(lookAndFeel.get());
         mainWindow = std::make_unique<MainWindow>(windowTitle());
     }
 
     void shutdown() override
     {
         mainWindow = nullptr;
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+        lookAndFeel = nullptr;
     }
 
 private:
+    std::unique_ptr<BeatrixLookAndFeel> lookAndFeel;
     std::unique_ptr<MainWindow> mainWindow;
 };
 } // namespace beatrix

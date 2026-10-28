@@ -20,3 +20,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0010](0010-cmake-juce-catch2-build-stack.md)           | CMake, JUCE and Catch2 build stack   | Accepted |
 | [0011](0011-gui-library-and-gui-tests.md)               | GUI library and GUI test runner      | Accepted |
 | [0012](0012-ci-workflow.md)                             | CI build, test and mutation workflow | Accepted |
+| [0013](0013-embedded-fonts-and-look-and-feel.md)        | Embedded fonts and look and feel     | Accepted |

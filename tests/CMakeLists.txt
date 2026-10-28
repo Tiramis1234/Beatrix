@@ -14,7 +14,7 @@ catch_discover_tests(beatrix_tests)
 
 add_executable(beatrix_gui_tests
     gui/GuiTestMain.cpp
-    gui/MainComponentTests.cpp)
+    gui/MainComponentLayoutTests.cpp)
 
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)
 
