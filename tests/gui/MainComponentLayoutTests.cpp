@@ -72,7 +72,9 @@ TEST_CASE("areas_are_stacked_transport_rack_mixer")
     CHECK(mixer.getBottom() == main.getHeight());
 
     for (auto* area : areasOf(main))
+    {
         checkAreaFillsWidth(*area, main);
+    }
 }
 
 TEST_CASE("areas_keep_proportions_when_resized")
@@ -80,7 +82,9 @@ TEST_CASE("areas_keep_proportions_when_resized")
     beatrix::MainComponent main;
 
     for (const auto height : {beatrix::MainComponent::minimumHeight, 900, 1080})
+    {
         checkProportions(main, height);
+    }
 }
 
 TEST_CASE("window_enforces_minimum_size")
