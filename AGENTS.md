@@ -112,7 +112,7 @@ C++20, JUCE 8, CMake ≥ 3.25 with presets, Catch2 v3 — see [ADR-0010](docs/ad
 
 | Purpose                      | Command |
 | ---------------------------- | ------- |
-| Install dependencies         | Fedora: `sudo dnf install cmake ninja-build gcc-c++ clang clang-tools-extra gcovr alsa-lib-devel freetype-devel fontconfig-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXext-devel libXcomposite-devel mesa-libGL-devel xorg-x11-server-Xvfb`; Ubuntu: see `LINUX_DEPS` in `.github/workflows/ci.yml`; Windows: Visual Studio 2022 (Desktop development with C++) and CMake ≥ 3.25. JUCE and Catch2 are fetched by CMake. |
+| Install dependencies         | Fedora: `sudo dnf install cmake ninja-build gcc-c++ clang clang-tools-extra gcovr alsa-lib-devel freetype-devel fontconfig-devel libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXext-devel libXcomposite-devel mesa-libGL-devel xorg-x11-server-Xvfb`; Ubuntu: see `LINUX_DEPS` in `.github/workflows/ci.yml`; Windows: Visual Studio 2022 (Desktop development with C++) and CMake ≥ 3.25 on the Git Bash `PATH` (a standalone install, or add Visual Studio's `Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin`) so `scripts/test.sh` and the pre-push hook find it. JUCE and Catch2 are fetched by CMake. |
 | Build                        | `cmake --preset linux-debug && cmake --build --preset linux-debug` (Windows: `windows-msvc`) |
 | Run the app                  | `build/linux-debug/src/app/app_artefacts/Debug/Beatrix` (Windows: `build\windows-msvc\src\app\app_artefacts\Debug\Beatrix.exe`) |
 | Unit + regression + GUI tests | `ctest --preset linux-debug` (Windows: `windows-msvc`); headless Linux: `xvfb-run -a ctest --preset linux-debug` |
