@@ -28,13 +28,13 @@ int Project::channelCount() const
 
 Channel& Project::channel(int index)
 {
-    jassert(isValidChannel(index));
+    jassert(isValidChannel(index)); // GCOVR_EXCL_BR_LINE: the failing branch would index out of bounds
     return channels[static_cast<size_t>(index)];
 }
 
 const Channel& Project::channel(int index) const
 {
-    jassert(isValidChannel(index));
+    jassert(isValidChannel(index)); // GCOVR_EXCL_BR_LINE: the failing branch would index out of bounds
     return channels[static_cast<size_t>(index)];
 }
 
