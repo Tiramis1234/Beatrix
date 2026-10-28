@@ -1,5 +1,7 @@
 #include <beatrix/model/Pattern.h>
 
+#include <cstddef>
+
 namespace beatrix
 {
 namespace
@@ -12,18 +14,23 @@ bool isValidStep(int step)
 
 bool Pattern::isStepOn(int step) const
 {
-    return isValidStep(step) && steps[static_cast<size_t>(step)];
+    return isValidStep(step) && steps.at(static_cast<std::size_t>(step));
 }
 
 void Pattern::setStep(int step, bool on)
 {
     if (isValidStep(step))
-        steps[static_cast<size_t>(step)] = on;
+    {
+        steps.at(static_cast<std::size_t>(step)) = on;
+    }
 }
 
 void Pattern::toggleStep(int step)
 {
     if (isValidStep(step))
-        steps[static_cast<size_t>(step)] = !steps[static_cast<size_t>(step)];
+    {
+        auto& value = steps.at(static_cast<std::size_t>(step));
+        value = !value;
+    }
 }
 } // namespace beatrix

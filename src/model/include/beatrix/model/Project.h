@@ -15,17 +15,17 @@ public:
     static constexpr int maxChannels = 8;
 
     Project(); // 8 channels, all steps off, default tempo
-    double tempo() const;
+    [[nodiscard]] double tempo() const;
     void setTempo(double bpm); // clamps to [minTempo, maxTempo], rounds to 0.1 BPM
-    int channelCount() const;
+    [[nodiscard]] int channelCount() const;
     Channel& channel(int index); // jassert on an invalid index
-    const Channel& channel(int index) const;
+    [[nodiscard]] const Channel& channel(int index) const;
     bool addChannel();             // false when there are already maxChannels
     bool removeChannel(int index); // false for the last channel or an invalid index
     bool operator==(const Project&) const = default;
 
 private:
-    bool isValidChannel(int index) const;
+    [[nodiscard]] bool isValidChannel(int index) const;
 
     double bpm = defaultTempo;
     std::vector<Channel> channels;

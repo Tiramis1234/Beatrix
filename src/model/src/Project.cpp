@@ -41,7 +41,9 @@ const Channel& Project::channel(int index) const
 bool Project::addChannel()
 {
     if (channelCount() >= maxChannels)
+    {
         return false;
+    }
 
     channels.emplace_back();
     return true;
@@ -50,7 +52,9 @@ bool Project::addChannel()
 bool Project::removeChannel(int index)
 {
     if (channelCount() <= 1 || !isValidChannel(index))
+    {
         return false;
+    }
 
     channels.erase(channels.begin() + index);
     return true;

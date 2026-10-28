@@ -12,7 +12,7 @@ public:
         return stepPattern;
     }
 
-    const Pattern& pattern() const
+    [[nodiscard]] const Pattern& pattern() const
     {
         return stepPattern;
     }

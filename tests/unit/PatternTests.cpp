@@ -7,7 +7,9 @@ TEST_CASE("steps_default_to_off")
     const beatrix::Pattern pattern;
 
     for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+    {
         CHECK_FALSE(pattern.isStepOn(step));
+    }
 }
 
 TEST_CASE("setting_a_step_turns_it_on_and_off")

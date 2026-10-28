@@ -62,7 +62,9 @@ TEST_CASE("removing_the_last_channel_is_refused")
     beatrix::Project project;
 
     while (project.channelCount() > 1)
+    {
         REQUIRE(project.removeChannel(0));
+    }
 
     CHECK_FALSE(project.removeChannel(0));
     CHECK(project.channelCount() == 1);
