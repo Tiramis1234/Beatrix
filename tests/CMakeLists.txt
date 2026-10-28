@@ -1,7 +1,9 @@
 include(Catch)
 
 add_executable(beatrix_tests
+    unit/PatternTests.cpp
     unit/ProductInfoTests.cpp
+    unit/ProjectTests.cpp
     unit/WindowTitleTests.cpp)
 
 target_link_libraries(beatrix_tests PRIVATE beatrix::engine beatrix::model Catch2::Catch2WithMain)
