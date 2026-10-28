@@ -117,7 +117,7 @@ C++20, JUCE 8, CMake ≥ 3.25 with presets, Catch2 v3 — see [ADR-0010](docs/ad
 | Run the app                  | `build/linux-debug/src/app/app_artefacts/Debug/Beatrix` (Windows: `build\windows-msvc\src\app\app_artefacts\Debug\Beatrix.exe`) |
 | Unit + regression + GUI tests | `ctest --preset linux-debug` (Windows: `windows-msvc`); headless Linux: `xvfb-run -a ctest --preset linux-debug` |
 | E2E tests                    | TBD (#48) |
-| Coverage report              | `scripts/test.sh` — GCC build, all tests (GUI tests under `xvfb-run`), fails below 90% line/branch on `src/model` and `src/engine` |
+| Coverage report              | `scripts/test.sh` — GCC build, all tests (GUI tests under `xvfb-run`), fails below 90% line/branch on `src/model` and `src/engine`; on Windows (Git Bash) it builds and runs all tests with `windows-msvc`, without the coverage gate |
 | Mutation tests               | Needs Mull for LLVM 18 (`mull-18`): `cmake --preset linux-mutation && cmake --build --preset linux-mutation --target beatrix_tests && mull-runner-18 --mutation-score-threshold 80 build/linux-mutation/tests/beatrix_tests` (config in `mull.yml`) |
 | Format and lint              | `clang-format --dry-run --Werror <files>`, `clang-tidy -p build/linux-debug <files>` |
 
