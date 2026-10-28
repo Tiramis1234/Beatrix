@@ -29,33 +29,11 @@ juce::Typeface::Ptr loadTypeface(const char* resourceName)
 
     return juce::Typeface::createSystemTypefaceFor(data, static_cast<size_t>(size));
 }
-
-const juce::Typeface::Ptr& uiRegular()
-{
-    static const juce::Typeface::Ptr typeface = loadTypeface(spaceGroteskRegularResource);
-    return typeface;
-}
-
-const juce::Typeface::Ptr& uiBold()
-{
-    static const juce::Typeface::Ptr typeface = loadTypeface(spaceGroteskBoldResource);
-    return typeface;
-}
-
-const juce::Typeface::Ptr& monoRegular()
-{
-    static const juce::Typeface::Ptr typeface = loadTypeface(jetBrainsMonoRegularResource);
-    return typeface;
-}
-
-const juce::Typeface::Ptr& monoBold()
-{
-    static const juce::Typeface::Ptr typeface = loadTypeface(jetBrainsMonoBoldResource);
-    return typeface;
-}
 } // namespace
 
 BeatrixLookAndFeel::BeatrixLookAndFeel()
+    : uiRegular_(loadTypeface(spaceGroteskRegularResource)), uiBold_(loadTypeface(spaceGroteskBoldResource)),
+      monoRegular_(loadTypeface(jetBrainsMonoRegularResource)), monoBold_(loadTypeface(jetBrainsMonoBoldResource))
 {
     setDefaultSansSerifTypefaceName(uiFontName);
 
@@ -82,16 +60,18 @@ BeatrixLookAndFeel::BeatrixLookAndFeel()
 
 juce::Typeface::Ptr BeatrixLookAndFeel::getTypefaceForFont(const juce::Font& font)
 {
+    // Plain Font / FontOptions text carries the placeholder names, which must resolve to the embedded faces
+    // as well; otherwise LookAndFeel_V4 looks the font up on the system.
     const auto name = font.getTypefaceName();
 
-    if (name.equalsIgnoreCase(uiFontName))
+    if (name == juce::Font::getDefaultSansSerifFontName() || name.equalsIgnoreCase(uiFontName))
     {
-        return font.isBold() ? uiBold() : uiRegular();
+        return font.isBold() ? uiBold_ : uiRegular_;
     }
 
-    if (name.equalsIgnoreCase(monoFontName))
+    if (name == juce::Font::getDefaultMonospacedFontName() || name.equalsIgnoreCase(monoFontName))
     {
-        return font.isBold() ? monoBold() : monoRegular();
+        return font.isBold() ? monoBold_ : monoRegular_;
     }
 
     return juce::LookAndFeel_V4::getTypefaceForFont(font);

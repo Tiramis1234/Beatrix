@@ -11,9 +11,9 @@ namespace beatrix
 class MainComponent final : public juce::Component
 {
 public:
-    // The mockup is 1440x900; 1280x800 keeps the three areas usable at the smallest window size.
-    static constexpr int minimumWidth = 1280;
-    static constexpr int minimumHeight = 800;
+    // Large enough for the mockup layout, small enough for a 1366x768 screen and for 1920x1080 at 150% scaling.
+    static constexpr int minimumWidth = 1024;
+    static constexpr int minimumHeight = 640;
     static constexpr int transportBarHeight = 72;
 
     MainComponent();
