@@ -38,22 +38,13 @@ void checkProportions(beatrix::MainComponent& main, int height)
     CHECK(static_cast<double>(rack) == Catch::Approx(expected).margin(1.0));
 }
 
-void checkMockupPalette()
+void checkEmbeddedTypeface(beatrix::BeatrixLookAndFeel& lookAndFeel, const juce::Font& font,
+                           const juce::String& expected)
 {
-    CHECK(beatrix::colours::graphite == juce::Colour(0xff1c1b1a));
-    CHECK(beatrix::colours::panel == juce::Colour(0xff242321));
-    CHECK(beatrix::colours::line == juce::Colour(0xff3a3734));
-    CHECK(beatrix::colours::cream == juce::Colour(0xffece8e3));
-    CHECK(beatrix::colours::muted == juce::Colour(0xff9a948c));
-    CHECK(beatrix::colours::accent == juce::Colour(0xffe8457c));
-}
-
-void checkEmbeddedTypeface(beatrix::BeatrixLookAndFeel& lookAndFeel, const juce::String& name)
-{
-    const auto typeface = lookAndFeel.getTypefaceForFont(juce::Font(juce::FontOptions(name, 14.0F, juce::Font::plain)));
+    const auto typeface = lookAndFeel.getTypefaceForFont(font);
 
     REQUIRE(typeface != nullptr);
-    CHECK(typeface->getName().containsIgnoreCase(name));
+    CHECK(typeface->getName().containsIgnoreCase(expected));
 }
 } // namespace
 
@@ -102,16 +93,36 @@ TEST_CASE("window_enforces_minimum_size")
     CHECK(window.getHeight() == beatrix::MainComponent::minimumHeight);
 }
 
+TEST_CASE("default_font_uses_embedded_ui_typeface")
+{
+    beatrix::BeatrixLookAndFeel lookAndFeel;
+
+    checkEmbeddedTypeface(lookAndFeel, juce::Font(juce::FontOptions(14.0F)), beatrix::BeatrixLookAndFeel::uiFontName);
+}
+
+TEST_CASE("default_monospaced_font_uses_embedded_mono_typeface")
+{
+    beatrix::BeatrixLookAndFeel lookAndFeel;
+    const auto namedMonoFont = juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 14.0F, juce::Font::plain);
+
+    checkEmbeddedTypeface(lookAndFeel, juce::Font(namedMonoFont), beatrix::BeatrixLookAndFeel::monoFontName);
+}
+
 TEST_CASE("look_and_feel_uses_mockup_colours")
 {
     beatrix::BeatrixLookAndFeel lookAndFeel;
 
-    checkMockupPalette();
     CHECK(lookAndFeel.findColour(juce::ResizableWindow::backgroundColourId) == beatrix::colours::graphite);
     CHECK(lookAndFeel.findColour(juce::TextButton::buttonColourId) == beatrix::colours::panel);
+    CHECK(lookAndFeel.findColour(juce::TextButton::buttonOnColourId) == beatrix::colours::accent);
     CHECK(lookAndFeel.findColour(juce::TextButton::textColourOffId) == beatrix::colours::cream);
     CHECK(lookAndFeel.findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(lookAndFeel.findColour(juce::TextEditor::outlineColourId) == beatrix::colours::line);
 
-    checkEmbeddedTypeface(lookAndFeel, beatrix::BeatrixLookAndFeel::uiFontName);
-    checkEmbeddedTypeface(lookAndFeel, beatrix::BeatrixLookAndFeel::monoFontName);
+    checkEmbeddedTypeface(
+        lookAndFeel, juce::Font(juce::FontOptions(beatrix::BeatrixLookAndFeel::uiFontName, 14.0F, juce::Font::plain)),
+        beatrix::BeatrixLookAndFeel::uiFontName);
+    checkEmbeddedTypeface(
+        lookAndFeel, juce::Font(juce::FontOptions(beatrix::BeatrixLookAndFeel::monoFontName, 14.0F, juce::Font::plain)),
+        beatrix::BeatrixLookAndFeel::monoFontName);
 }

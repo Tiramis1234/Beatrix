@@ -15,6 +15,13 @@ public:
     static constexpr const char* monoFontName = "JetBrains Mono";
 
 private:
+    // Owned here, so the typefaces are released when Application::shutdown() resets the look and feel,
+    // not during static destruction after JUCE has torn down its font backend.
+    juce::Typeface::Ptr uiRegular_;
+    juce::Typeface::Ptr uiBold_;
+    juce::Typeface::Ptr monoRegular_;
+    juce::Typeface::Ptr monoBold_;
+
     JUCE_LEAK_DETECTOR(BeatrixLookAndFeel)
 };
 
