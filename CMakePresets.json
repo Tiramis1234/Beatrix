@@ -44,11 +44,41 @@
       }
     },
     {
+      "name": "linux-mutation",
+      "displayName": "Linux Mutation (Clang + Mull)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "BEATRIX_MUTATION": "ON"
+      }
+    },
+    {
       "name": "windows-msvc",
       "displayName": "Windows (MSVC, Visual Studio 2022)",
       "inherits": "base",
       "generator": "Visual Studio 17 2022",
       "architecture": "x64",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "windows-ci",
+      "displayName": "Windows CI (MSVC, Ninja)",
+      "description": "Ninja + MSVC with embedded debug info so sccache works; CMP0141 NEW stops JUCE forcing /Zi. Run from a Visual Studio developer shell",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "Embedded",
+        "CMAKE_POLICY_DEFAULT_CMP0141": "NEW"
+      },
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
@@ -66,9 +96,17 @@
       "configurePreset": "linux-coverage"
     },
     {
+      "name": "linux-mutation",
+      "configurePreset": "linux-mutation"
+    },
+    {
       "name": "windows-msvc",
       "configurePreset": "windows-msvc",
       "configuration": "Debug"
+    },
+    {
+      "name": "windows-ci",
+      "configurePreset": "windows-ci"
     }
   ],
   "testPresets": [
@@ -93,10 +131,20 @@
       "configurePreset": "linux-coverage"
     },
     {
+      "name": "linux-mutation",
+      "inherits": "base",
+      "configurePreset": "linux-mutation"
+    },
+    {
       "name": "windows-msvc",
       "inherits": "base",
       "configurePreset": "windows-msvc",
       "configuration": "Debug"
+    },
+    {
+      "name": "windows-ci",
+      "inherits": "base",
+      "configurePreset": "windows-ci"
     }
   ]
 }

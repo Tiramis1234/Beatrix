@@ -130,14 +130,14 @@ Follows the TDD rules in [AGENTS.md](../AGENTS.md#test-driven-development).
 
 ## CI
 
-GitHub Actions on pull requests to `main` and pushes to `main`. All jobs are required checks.
+GitHub Actions on pull requests to `main` and pushes to `main` (`.github/workflows/ci.yml`, [ADR-0012](adr/0012-ci-workflow.md)). All jobs are required checks.
 
 | Job          | Runner          | Does                                                                     |
 | ------------ | --------------- | ------------------------------------------------------------------------ |
-| `conventions`| Ubuntu          | Branch, commit, PR, and attribution checks (existing)                    |
-| `format-lint`| Ubuntu          | clang-format check, clang-tidy on changed files                         |
-| `linux`      | Ubuntu, Clang   | Build, unit + regression + E2E tests, coverage gate                      |
-| `windows`    | Windows, MSVC   | Build, all tests                                                         |
-| `mutation`   | Ubuntu          | Mull on changed files, score ≥ 80% (pull requests only)                  |
+| `conventions`| Ubuntu          | Branch, commit, PR, and attribution checks (`conventions.yml`)           |
+| `format-lint`| Ubuntu          | clang-format check, clang-tidy on changed files                          |
+| `linux`      | Ubuntu, GCC     | `scripts/test.sh`: build, all tests (GUI under `xvfb-run`), coverage gate |
+| `windows`    | Windows, MSVC   | `windows-ci` preset (Ninja): build, all tests including GUI              |
+| `mutation`   | Ubuntu, Clang   | Mull on changed lines of `model`/`engine`, score ≥ 80% (pull requests only) |
 
-To save Actions minutes on the private repository: ccache/sccache, cached JUCE download, `concurrency` cancelling superseded runs, and path filters skipping builds on docs-only changes. If minutes still run out, `windows` runs only on pull requests.
+To save Actions minutes on the private repository: ccache/sccache, cached JUCE download, `concurrency` cancelling superseded runs, and a path filter skipping the build jobs on docs-only changes (skipped jobs count as passed). If minutes still run out, `windows` runs only on pull requests.

@@ -9,6 +9,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(BEATRIX_WITH_ASIO "Enable the ASIO audio driver on Windows" OFF)
 option(BEATRIX_COVERAGE "Instrument model and engine for coverage" OFF)
+option(BEATRIX_MUTATION "Instrument model and engine for Mull mutation testing (Clang)" OFF)
+set(BEATRIX_MULL_PLUGIN "/usr/lib/mull-ir-frontend-18" CACHE FILEPATH "Mull IR frontend plugin used when BEATRIX_MUTATION is ON")
+if(BEATRIX_MUTATION AND NOT EXISTS "${BEATRIX_MULL_PLUGIN}")
+    message(FATAL_ERROR "BEATRIX_MUTATION needs Mull; ${BEATRIX_MULL_PLUGIN} not found (set BEATRIX_MULL_PLUGIN)")
+endif()
 option(BEATRIX_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(BEATRIX_BUILD_TESTS "Build the test suite" ON)
 

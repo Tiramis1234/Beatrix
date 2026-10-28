@@ -1,0 +1,8 @@
+# Mull mutation testing (ADR-0012): only model and engine are mutated.
+# CI adds gitDiffRef/gitProjectRoot to mutate only lines changed against main.
+mutators:
+  - cxx_all
+includePaths:
+  - '.*/src/model/.*'
+  - '.*/src/engine/.*'
+timeout: 10000

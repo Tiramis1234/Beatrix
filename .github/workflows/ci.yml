@@ -1,0 +1,176 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # JUCE and Catch2 sources and their FetchContent build dirs, cached per job (ADR-0012).
+  DEPS_DIR: ${{ github.workspace }}/.deps
+  LINUX_DEPS: >-
+    ninja-build xvfb gcovr
+    libasound2-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+    libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev
+
+jobs:
+  # Required checks must report even on docs-only changes, so the build jobs are skipped
+  # through this filter instead of `paths-ignore` (a skipped job counts as passed).
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      mutable: ${{ steps.filter.outputs.mutable }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            code:
+              - 'src/**'
+              - 'tests/**'
+              - 'cmake/**'
+              - 'CMakeLists.txt'
+              - 'CMakePresets.json'
+              - 'scripts/test.sh'
+              - 'mull.yml'
+              - '.clang-format'
+              - '.clang-tidy'
+              - '.github/workflows/ci.yml'
+            mutable:
+              - 'src/model/**'
+              - 'src/engine/**'
+              - 'cmake/**'
+              - 'mull.yml'
+              - '.github/workflows/ci.yml'
+
+  format-lint:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y clang-format clang-tidy $LINUX_DEPS
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      - name: clang-format
+        run: git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' 'tests/*.h' | xargs clang-format --dry-run --Werror
+      - name: Configure
+        run: cmake --preset linux-debug -DFETCHCONTENT_BASE_DIR="$DEPS_DIR"
+      - name: clang-tidy on changed files
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            files=$(git diff --name-only --diff-filter=d "origin/$BASE_REF...HEAD" -- 'src/*.cpp' 'tests/*.cpp')
+          else
+            files=$(git ls-files 'src/*.cpp' 'tests/*.cpp')
+          fi
+          if [[ -z "$files" ]]; then
+            echo "No changed C++ sources."
+            exit 0
+          fi
+          clang-tidy -p build/linux-debug --quiet $files
+
+  linux:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ github.job }}
+          max-size: 1G
+      # Pre-configure so the dependency cache dir is set; scripts/test.sh reuses this build dir.
+      - name: Configure
+        run: cmake --preset linux-coverage -DFETCHCONTENT_BASE_DIR="$DEPS_DIR"
+      - name: Build, all tests (GUI under xvfb-run), coverage gate
+        run: bash scripts/test.sh
+
+  windows:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ github.job }}
+          variant: sccache
+          max-size: 1G
+      - name: Configure
+        run: cmake --preset windows-ci -DFETCHCONTENT_BASE_DIR="$env:DEPS_DIR"
+      - name: Build
+        run: cmake --build --preset windows-ci
+      # The runner has an interactive desktop, so GUI tests need no virtual display.
+      - name: All tests
+        run: ctest --preset windows-ci
+
+  mutation:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.mutable == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install dependencies and Mull
+        run: |
+          sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+          curl -1sLf 'https://dl.cloudsmith.io/public/mull-project/mull-stable/setup.deb.sh' | sudo -E bash
+          sudo apt-get install -y mull-18
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      # No compiler cache here: cached objects would keep the mutants of an earlier diff.
+      - name: Mutate only lines changed against the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          config="$RUNNER_TEMP/mull.yml"
+          { cat mull.yml; echo "gitDiffRef: origin/$BASE_REF"; echo "gitProjectRoot: $GITHUB_WORKSPACE"; } > "$config"
+          echo "MULL_CONFIG=$config" >> "$GITHUB_ENV"
+      - name: Configure
+        run: cmake --preset linux-mutation -DFETCHCONTENT_BASE_DIR="$DEPS_DIR"
+      - name: Build
+        run: cmake --build --preset linux-mutation --target beatrix_tests
+      - name: Mull
+        run: mull-runner-18 --mutation-score-threshold 80 build/linux-mutation/tests/beatrix_tests

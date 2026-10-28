@@ -8,3 +8,4 @@ target_link_libraries(model PUBLIC beatrix::juce)
 
 beatrix_set_warnings(model)
 beatrix_enable_coverage(model)
+beatrix_enable_mutation(model)
