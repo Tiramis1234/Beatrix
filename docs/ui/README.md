@@ -12,7 +12,7 @@ Six bars are the rhythm pulse; the tallest, pink one is the accent on step 1. Sh
 
 ![Main window](main-window.png)
 
-One window in three areas, top to bottom: transport bar, channel rack, mixer. The transport bar is a fixed 72 px tall; the channel rack and the mixer share the remaining height at 450:380, so the proportions hold when the window is resized. The window cannot be smaller than 1280×800.
+One window in three areas, top to bottom: transport bar, channel rack, mixer. The transport bar is a fixed 72 px tall; the channel rack and the mixer share the remaining height at 450:380, so the proportions hold when the window is resized. The window cannot be smaller than 1024×640, which still fits a 1366×768 screen and a 1920×1080 screen at 150% scaling.
 
 ### Transport Bar
 

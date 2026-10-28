@@ -89,8 +89,10 @@ TEST_CASE("window_enforces_minimum_size")
 
     window.setBoundsConstrained(juce::Rectangle<int>(0, 0, 400, 300));
 
-    CHECK(window.getWidth() == beatrix::MainComponent::minimumWidth);
-    CHECK(window.getHeight() == beatrix::MainComponent::minimumHeight);
+    CHECK(beatrix::MainComponent::minimumWidth == 1024);
+    CHECK(beatrix::MainComponent::minimumHeight == 640);
+    CHECK(window.getWidth() == 1024);
+    CHECK(window.getHeight() == 640);
 }
 
 TEST_CASE("default_font_uses_embedded_ui_typeface")
