@@ -18,6 +18,10 @@ These apply to every AI agent (Claude, Codex, Gemini, ChatGPT, Copilot, etc.). T
 - **Never** add [AI attribution](#no-ai-attribution).
 - **Never** bypass checks (`--no-verify`, disabling hooks, skipping tests, lowering thresholds).
 
+### Agent Roles
+
+Work on an issue can be split between three roles defined in [docs/agents/](docs/agents/README.md): **PM** (clarifies the issue and drafts the plan), **Programmer** (implements the approved plan test-first) and **Quality gate** (checks the Definition of Done). Claude Code, OpenCode and Codex load them as subagents; in other tools, follow the role file directly.
+
 ## No AI Attribution
 
 AI tools (Claude, Gemini, Codex, ChatGPT, Copilot, etc.) are never credited anywhere in this repository: no `Co-Authored-By` trailers in commits, no "Generated with ..." footers or co-author lines in PR titles and descriptions, and no attribution in issues or comments. The pre-push hook and CI reject commits and PRs that contain it.
