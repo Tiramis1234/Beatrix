@@ -1,0 +1,48 @@
+# Implementation Status
+
+- **Last updated:** 2026-10-30, `main` at `8d83392`
+
+What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
+
+## Features
+
+| Area        | Feature                                         | Status   | Issue / PR      | Notes                                                       |
+| ----------- | ----------------------------------------------- | -------- | --------------- | ----------------------------------------------------------- |
+| Model       | Tempo and 16-step patterns, up to 8 channels    | Done     | #53             | `Project`, `Channel`, `Pattern`, see [model](modules/model.md) |
+| Model       | Project data model                              | Planned  | #27             |                                                             |
+| Model       | Change notifications                            | Planned  | #54             |                                                             |
+| Model       | Channel names, instruments and parameters       | Planned  | #55             |                                                             |
+| Model       | Mixer track state                               | Planned  | #56             |                                                             |
+| Model       | Save and open `.btx` projects                   | Planned  | #45, #46        |                                                             |
+| Engine      | Sample-accurate step clock                      | Planned  | #30             | The engine has no audio code yet, see [engine](modules/engine.md) |
+| Engine      | Instrument interface, lock-free snapshots       | Planned  | #57, #59        |                                                             |
+| Engine      | Sampler: load files, play one-shots             | Planned  | #32, #33, #58   |                                                             |
+| Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
+| Engine      | Volume, pan, mute, solo                         | Planned  | #37, #38, #39   |                                                             |
+| Engine      | WAV export                                      | Planned  | #47             |                                                             |
+| GUI         | Main window layout, minimum size                | Done     | #28, #70        | Areas are empty placeholders, see [app](modules/app.md)     |
+| GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
+| GUI         | Channel rack step grid, playing step highlight  | Planned  | #29, #35        |                                                             |
+| GUI         | Play, stop and tempo controls                   | Planned  | #31             |                                                             |
+| GUI         | Mixer strips, peak meters, clip indicator       | Planned  | #61, #40        |                                                             |
+| GUI         | Instrument editor, rename channels              | Planned  | #43, #44        |                                                             |
+| GUI         | Audio settings, playback through the device     | Planned  | #36, #60        |                                                             |
+| Assets      | CC0 drum kit                                    | Planned  | #34             | `assets/` holds only the fonts                              |
+
+## Infrastructure
+
+| Item                                         | Status   | Issue / PR      | Notes                                                       |
+| -------------------------------------------- | -------- | --------------- | ----------------------------------------------------------- |
+| CMake, JUCE, Catch2 skeleton                 | Done     | #25             | [ADR-0010](adr/0010-cmake-juce-catch2-build-stack.md)       |
+| CI on Linux and Windows, mutation            | Done     | #26             | [ADR-0012](adr/0012-ci-workflow.md)                         |
+| GUI library and GUI test runner              | Done     | #51             | [ADR-0011](adr/0011-gui-library-and-gui-tests.md)           |
+| Workflow rules, hooks, PR script             | Done     | #7, #9, #15, #52 | ADR-0005 to ADR-0008                                       |
+| Agent roles (PM, Programmer, Quality gate, Technical writer) | Done | #72, #74 | [ADR-0014](adr/0014-tool-agnostic-agent-roles.md)  |
+| E2E golden WAV render test                   | Planned  | #48             | `tests/e2e/` does not exist yet                             |
+
+## Known gaps
+
+- [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
+- `engine` does not yet link the JUCE audio modules itself; it gets JUCE through `model` and `beatrix_juce`, which compiles all modules once (`cmake/JuceModules.cmake`). No issue yet.
+- The transport bar, channel rack and mixer in the [UI mockup](ui/README.md) are empty components in the app (#29, #31, #61).
+- `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.
