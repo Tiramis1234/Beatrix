@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: planned, not yet implemented.** Agreed on 2026-10-11 as the MVP target. The MVP scope holds until the first backlog refinement. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
+> **Status: MVP target, partly implemented.** Agreed on 2026-10-11. The build, CI, test setup, the main window layout and the core project model (tempo, channels, step patterns) exist; audio, instruments, mixer, `.btx` files and WAV export are still planned. See [status.md](status.md) for what is done and [modules/](README.md#modules) for the code as it is. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
 
 **Beatrix** is a step-sequencer DAW in the spirit of FL Studio, written in C++ with JUCE 8. It is an internal team project: private repository, no license, not distributed outside the team.
 
