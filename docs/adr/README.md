@@ -21,3 +21,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0011](0011-gui-library-and-gui-tests.md)               | GUI library and GUI test runner      | Accepted |
 | [0012](0012-ci-workflow.md)                             | CI build, test and mutation workflow | Accepted |
 | [0013](0013-embedded-fonts-and-look-and-feel.md)        | Embedded fonts and look and feel     | Accepted |
+| [0014](0014-tool-agnostic-agent-roles.md)               | Tool-agnostic agent roles            | Accepted |
