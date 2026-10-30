@@ -20,7 +20,7 @@ These apply to every AI agent (Claude, Codex, Gemini, ChatGPT, Copilot, etc.). T
 
 ### Agent Roles
 
-Work on an issue can be split between three roles defined in [docs/agents/](docs/agents/README.md): **PM** (clarifies the issue and drafts the plan), **Programmer** (implements the approved plan test-first) and **Quality gate** (checks the Definition of Done). Claude Code, OpenCode and Codex load them as subagents; in other tools, follow the role file directly.
+Work on an issue can be split between the roles defined in [docs/agents/](docs/agents/README.md): **PM** (clarifies the issue and drafts the plan), **Programmer** (implements the approved plan test-first), **Quality gate** (checks the Definition of Done) and **Technical writer** (keeps the documentation up to date). Claude Code, OpenCode and Codex load them as subagents; in other tools, follow the role file directly.
 
 ## No AI Attribution
 
