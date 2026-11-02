@@ -26,7 +26,7 @@ The JUCE GUI: main window layout, look and feel, the transport bar, and the appl
 - The fader goes from −60 dB (shown as `-∞ dB`) to +6 dB and shows its value in dB; the pan control goes from −1 to +1; double-clicking either resets it to 0.
 - Fader, pan, **M** and **S** write through `ProjectDocument::modify` (`Channel::setMixer`, `Project::setMaster`). `MixerView` listens to the document and refreshes the controls without writing back.
 - The master strip shows only its name and fader; its pan, mute and solo are hidden because nothing reads them in the MVP ([ADR-0021](../adr/0021-mixer-track-state.md)).
-- The strips change the model only; the sound follows in #37–#39.
+- The strips change the model only. The engine already applies the volume (#37); pan, mute and solo follow in #38 and #39.
 
 Layout rules in `MainComponent` (from the [UI mockup](../ui/README.md#main-window)):
 

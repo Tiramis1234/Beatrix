@@ -27,7 +27,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
 | GUI         | Channel rack step grid, playing step highlight  | Planned  | #29, #35        |                                                             |
 | GUI         | Play, stop and tempo controls                   | Done     | #31             | `TransportBar` over the `Transport` interface; no sound until #60, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
-| GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; no sound until #37-#39, see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
+| GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), pan, mute and solo follow in #38 and #39, see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
 | GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
 | GUI         | Instrument editor, rename channels              | Planned  | #43, #44        |                                                             |
 | GUI         | Audio settings, playback through the device     | Planned  | #36, #60        |                                                             |
