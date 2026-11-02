@@ -16,7 +16,7 @@ void Engine::prepare(double newSampleRate, int newMaximumBlockSize)
     sampleRate = newSampleRate;
     maximumBlockSize = newMaximumBlockSize;
     clock.prepare(newSampleRate);
-    for (const auto& instrument : instruments)
+    for (const auto& instrument : pending.instruments)
     {
         if (instrument)
         {
@@ -27,7 +27,8 @@ void Engine::prepare(double newSampleRate, int newMaximumBlockSize)
 
 void Engine::setProject(const Project& snapshot)
 {
-    project = snapshot;
+    pending.project = snapshot;
+    published.publish(pending);
 }
 
 void Engine::setInstrument(int channelIndex, std::unique_ptr<Instrument> instrument)
@@ -38,14 +39,12 @@ void Engine::setInstrument(int channelIndex, std::unique_ptr<Instrument> instrum
         return;
     }
 
-    const auto index = static_cast<std::size_t>(channelIndex);
-    gateOpen.at(index) = false; // a note of the old instrument is dropped with it
-    auto& slot = instruments.at(index);
-    slot = std::move(instrument);
-    if (slot)
+    if (instrument)
     {
-        slot->prepare(sampleRate, maximumBlockSize);
+        instrument->prepare(sampleRate, maximumBlockSize);
     }
+    pending.instruments.at(static_cast<std::size_t>(channelIndex)) = std::move(instrument);
+    published.publish(pending);
 }
 
 void Engine::play()
@@ -82,6 +81,7 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     // GCOVR_EXCL_BR_STOP
 
     buffer.clear(0, numSamples);
+    takeNewestState();
     // stop() leaves the clock alone because only the audio thread may touch it: the restart happens here.
     if (restartRequested.exchange(false))
     {
@@ -94,7 +94,7 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
         return;
     }
 
-    clock.setTempo(project.tempo());
+    clock.setTempo(current->project.tempo());
     updateInstruments();
 
     const int eventCount = clock.advance(numSamples, events);
@@ -110,13 +110,33 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     renderSegment(buffer, cursor, numSamples);
 }
 
+Instrument* Engine::instrumentAt(int channel) const
+{
+    return current->instruments.at(static_cast<std::size_t>(channel)).get();
+}
+
+// Takes the newest snapshot. A note whose instrument was replaced or removed is dropped: the old instrument gets no
+// more calls, and only the message thread frees it.
+void Engine::takeNewestState()
+{
+    current = &published.read();
+    for (std::size_t index = 0; index < gateOpen.size(); ++index)
+    {
+        if (gateOwner.at(index) != current->instruments.at(index).get())
+        {
+            gateOpen.at(index) = false;
+        }
+    }
+}
+
 // Hands every instrument its channel of the current project, once per block and before any note.
 void Engine::updateInstruments()
 {
+    const Project& project = current->project;
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
-        if (instrument)
+        Instrument* instrument = instrumentAt(channel);
+        if (instrument != nullptr)
         {
             instrument->update(project.channel(channel));
         }
@@ -126,11 +146,12 @@ void Engine::updateInstruments()
 // Closes the gates that are open, then opens those of the channels whose step is on.
 void Engine::startStep(int step)
 {
+    const Project& project = current->project;
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
         const auto index = static_cast<std::size_t>(channel);
-        const auto& instrument = instruments.at(index);
-        if (!instrument)
+        Instrument* instrument = instrumentAt(channel);
+        if (instrument == nullptr)
         {
             continue;
         }
@@ -142,6 +163,7 @@ void Engine::startStep(int step)
         }
         const bool isOn = project.channel(channel).pattern().isStepOn(step);
         gateOpen.at(index) = isOn;
+        gateOwner.at(index) = instrument;
         if (isOn)
         {
             instrument->noteOn();
@@ -149,14 +171,14 @@ void Engine::startStep(int step)
     }
 }
 
-// A gate is only open while its instrument exists, so no instrument is missing here.
+// takeNewestState() closed the gates whose instrument is gone, so no instrument is missing here.
 void Engine::releaseGates()
 {
     for (std::size_t index = 0; index < gateOpen.size(); ++index)
     {
         if (gateOpen.at(index))
         {
-            instruments.at(index)->noteOff();
+            current->instruments.at(index)->noteOff();
             gateOpen.at(index) = false;
         }
     }
@@ -170,10 +192,10 @@ void Engine::renderSegment(juce::AudioBuffer<float>& buffer, int start, int end)
         return;
     }
 
-    for (int channel = 0; channel < project.channelCount(); ++channel)
+    for (int channel = 0; channel < current->project.channelCount(); ++channel)
     {
-        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
-        if (instrument)
+        Instrument* instrument = instrumentAt(channel);
+        if (instrument != nullptr)
         {
             instrument->render(buffer, start, end - start);
         }

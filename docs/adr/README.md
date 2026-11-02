@@ -31,3 +31,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0021](0021-mixer-track-state.md)                       | Mixer track state in the model       | Accepted |
 | [0022](0022-mutation-testing-for-the-gui.md)            | Mutation testing for the GUI         | Accepted |
 | [0023](0023-instrument-interface.md)                    | Instrument interface and the engine  | Accepted |
+| [0024](0024-realtime-snapshot-handoff.md)               | Realtime snapshot handoff            | Accepted |
