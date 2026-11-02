@@ -11,8 +11,8 @@ beatrix::SamplerParams samplerWithGain(float gainDb)
     return params;
 }
 
-template <typename Value>
-beatrix::SynthParams clampedSynth(Value beatrix::SynthParams::* field, Value value)
+template <typename Field, typename Value>
+beatrix::SynthParams clampedSynth(Field field, Value value)
 {
     beatrix::SynthParams params;
     params.*field = value;
@@ -100,6 +100,28 @@ TEST_CASE("synth_parameters_are_clamped_to_their_ranges")
     CHECK(clampedSynth(&SynthParams::note, 0).note == 0);
     CHECK(clampedSynth(&SynthParams::note, 127).note == 127);
     CHECK(clampedSynth(&SynthParams::note, 128).note == 127);
+}
+
+TEST_CASE("changing_any_parameter_makes_params_differ")
+{
+    using beatrix::SynthParams;
+    const SynthParams synth;
+
+    CHECK_FALSE(clampedSynth(&SynthParams::waveform, beatrix::Waveform::sine) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::attackMs, 6.0F) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::decayMs, 201.0F) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::sustain, 0.5F) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::releaseMs, 101.0F) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::cutoffHz, 5001.0F) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::resonance, 0.3F) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::gainDb, -1.0F) == synth);
+    CHECK_FALSE(clampedSynth(&SynthParams::note, 60) == synth);
+
+    const beatrix::SamplerParams sampler;
+    beatrix::SamplerParams otherPath;
+    otherPath.samplePath = "samples/kick.wav";
+    CHECK_FALSE(otherPath == sampler);
+    CHECK_FALSE(samplerWithGain(-1.0F) == sampler);
 }
 
 TEST_CASE("clamping_keeps_the_waveform")
