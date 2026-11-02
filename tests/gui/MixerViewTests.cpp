@@ -21,11 +21,16 @@ struct MixerFixture
     beatrix::MixerView view{document};
 };
 
-juce::String nameOf(beatrix::MixerStrip& strip)
+juce::Label& nameLabelOf(beatrix::MixerStrip& strip)
 {
     auto* label = dynamic_cast<juce::Label*>(strip.findChildWithID("name"));
     REQUIRE(label != nullptr);
-    return label->getText();
+    return *label;
+}
+
+juce::String nameOf(beatrix::MixerStrip& strip)
+{
+    return nameLabelOf(strip).getText();
 }
 
 std::vector<beatrix::MixerStrip*> stripsOf(beatrix::MixerView& view)
@@ -422,13 +427,6 @@ TEST_CASE("replacing_the_project_updates_the_strips")
 
 namespace
 {
-juce::Component& nameLabelOf(beatrix::MixerStrip& strip)
-{
-    auto* label = strip.findChildWithID("name");
-    REQUIRE(label != nullptr);
-    return *label;
-}
-
 bool overlap(const juce::Component& first, const juce::Component& second)
 {
     return first.getBounds().intersects(second.getBounds());
@@ -492,8 +490,8 @@ TEST_CASE("controls_have_the_mockup_styles")
     CHECK_FALSE(strip.volumeFader().isTextBoxEditable()); // the dB value is shown, not typed
     CHECK(strip.panControl().getSliderStyle() == juce::Slider::LinearHorizontal);
     CHECK(strip.panControl().getTextBoxPosition() == juce::Slider::NoTextBox);
-    CHECK(static_cast<juce::Label&>(nameLabelOf(strip)).getFont().isBold() == false);
-    CHECK(static_cast<juce::Label&>(nameLabelOf(fixture.view.strip(8))).getFont().isBold());
+    CHECK_FALSE(nameLabelOf(strip).getFont().isBold());
+    CHECK(nameLabelOf(fixture.view.strip(8)).getFont().isBold());
 }
 
 TEST_CASE("strip_is_a_rounded_panel_with_an_outline")

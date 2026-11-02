@@ -21,8 +21,8 @@ public:
     MixerView(MixerView&&) = delete;
     MixerView& operator=(MixerView&&) = delete;
 
-    int stripCount() const;       // channels + master
-    MixerStrip& strip(int index); // channel strips first, master last
+    [[nodiscard]] int stripCount() const; // channels + master
+    MixerStrip& strip(int index);         // channel strips first, master last
 
     void resized() override;
 
