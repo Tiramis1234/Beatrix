@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: MVP target, partly implemented.** Agreed on 2026-10-11. The build, CI, test setup, the main window layout and the core project model (tempo, channels, step patterns) exist; audio, instruments, mixer, `.btx` files and WAV export are still planned. See [status.md](status.md) for what is done and [modules/](README.md#modules) for the code as it is. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
+> **Status: MVP target, partly implemented.** Agreed on 2026-10-11. The build, CI, test setup, the main window layout and the core project model (tempo, channels, step patterns, instrument parameters) exist; audio, instruments, mixer, `.btx` files and WAV export are still planned. See [status.md](status.md) for what is done and [modules/](README.md#modules) for the code as it is. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
 
 **Beatrix** is a step-sequencer DAW in the spirit of FL Studio, written in C++ with JUCE 8. It is an internal team project: private repository, no license, not distributed outside the team.
 
@@ -77,6 +77,26 @@ app  ──▶  engine  ──▶  model
 - One oscillator: sine, saw, square, triangle (polyBLEP anti-aliasing on saw and square).
 - ADSR amp envelope, low-pass state-variable filter (cutoff, resonance), gain.
 - Per-channel note (default C3); gate length is one step; retrigger restarts the envelope with a short declick.
+
+**Parameters**
+
+Each channel keeps the parameters of both instruments, so switching the type keeps the other instrument's settings. The model clamps values to these ranges. Sample pitch is not in the model yet.
+
+| Parameter            | Range                          | Default        |
+| -------------------- | ------------------------------ | -------------- |
+| Sampler `samplePath` | any path, relative or absolute | empty (silent) |
+| Sampler `gainDb`     | −60 (= −∞) … +6 dB             | 0              |
+| Synth `waveform`     | sine, saw, square, triangle    | saw            |
+| Synth `attackMs`     | 0–2000                         | 5              |
+| Synth `decayMs`      | 0–5000                         | 200            |
+| Synth `sustain`      | 0–1                            | 0.7            |
+| Synth `releaseMs`    | 0–5000                         | 100            |
+| Synth `cutoffHz`     | 20–20000                       | 5000           |
+| Synth `resonance`    | 0–1                            | 0.2            |
+| Synth `gainDb`       | −60 (= −∞) … +6 dB             | 0              |
+| Synth `note`         | MIDI 0–127                     | 48 (C3)        |
+
+Note convention: MIDI 48 = C3, middle C = C4 = 60.
 
 ### Mixer
 
