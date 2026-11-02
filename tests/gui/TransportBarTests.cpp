@@ -141,3 +141,57 @@ TEST_CASE("counter_shows_the_playhead_step")
     CHECK(waitForTimer([&] { return counter.getText() == "01 / 16"; }));
     CHECK_FALSE(play.getToggleState());
 }
+
+TEST_CASE("tempo_editor_stays_open_while_the_timer_fires")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& tempo = child<juce::Label>(bar, "tempo");
+    auto& counter = child<juce::Label>(bar, "stepCounter");
+
+    tempo.showEditor();
+    REQUIRE(tempo.isBeingEdited());
+
+    // The counter changing proves that the timer fired.
+    transport.step = 6;
+    REQUIRE(waitForTimer([&] { return counter.getText() == "07 / 16"; }));
+
+    CHECK(tempo.isBeingEdited());
+}
+
+TEST_CASE("tempo_typed_in_the_editor_sets_the_tempo")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& tempo = child<juce::Label>(bar, "tempo");
+    auto& counter = child<juce::Label>(bar, "stepCounter");
+
+    tempo.showEditor();
+    auto* editor = tempo.getCurrentTextEditor();
+    REQUIRE(editor != nullptr);
+    editor->setText("128.5", false);
+
+    // The counter changing proves that the timer fired while the user was typing.
+    transport.step = 6;
+    REQUIRE(waitForTimer([&] { return counter.getText() == "07 / 16"; }));
+
+    tempo.hideEditor(false); // confirms, like losing focus
+
+    CHECK(document.project().tempo() == Catch::Approx(128.5));
+    CHECK(tempo.getText() == "128.5");
+}
+
+TEST_CASE("tempo_field_shows_tempo_changes_from_outside_the_editor")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& tempo = child<juce::Label>(bar, "tempo");
+    REQUIRE(tempo.getText() == "120.0");
+
+    document.modify([](beatrix::Project& project) { project.setTempo(90.0); });
+
+    CHECK(waitForTimer([&] { return tempo.getText() == "90.0"; }));
+}

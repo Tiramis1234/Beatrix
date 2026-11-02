@@ -158,7 +158,11 @@ void TransportBar::refresh()
     stepCounter_.setText(juce::String(step).paddedLeft('0', 2) + " / " + juce::String(stepsPerPattern),
                          juce::dontSendNotification);
 
-    tempo_.setText(juce::String(document_.project().tempo(), 1), juce::dontSendNotification);
+    // setText closes an open editor and discards what the user typed.
+    if (!tempo_.isBeingEdited())
+    {
+        tempo_.setText(juce::String(document_.project().tempo(), 1), juce::dontSendNotification);
+    }
 }
 
 void TransportBar::nudgeTempo(double delta)
