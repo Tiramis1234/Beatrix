@@ -17,7 +17,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
 | Engine      | Instrument interface and engine render         | Done     | #57             | `Instrument`, `Engine`, see [engine](modules/engine.md) and [ADR-0023](adr/0023-instrument-interface.md); no concrete instruments or audio output yet |
 | Engine      | Lock-free project snapshots                     | Planned  | #59             | `Engine::prepare`, `setProject` and `setInstrument` must not run while a block is rendered until then |
-| Engine      | Sampler: load files, play one-shots             | Planned  | #32, #33, #58   |                                                             |
+| Engine      | Sampler: load files                             | Planned  | #32, #33        |                                                             |
+| Engine      | Sampler: play one-shots                         | Done     | #58             | `SamplerInstrument`, `createInstrument`, see [engine](modules/engine.md) and [ADR-0026](adr/0026-sampler-instrument.md); synthetic buffers only until #32 |
 | Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
 | Engine      | Volume, pan, mute, solo                         | Planned  | #37, #38, #39   |                                                             |
 | Engine      | WAV export                                      | Planned  | #47             |                                                             |
