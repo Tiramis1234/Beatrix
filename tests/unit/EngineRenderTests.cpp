@@ -381,3 +381,56 @@ TEST_CASE("playhead_is_minus_one_when_stopped_and_zero_after_play")
     renderBlocks(engine, 1);
     CHECK(engine.playheadStep() == 0);
 }
+TEST_CASE("update_runs_once_per_block_before_any_note")
+{
+    using enum FakeInstrument::Call;
+    beatrix::Project project;
+    REQUIRE(project.channel(0).setName("Kick"));
+    project.channel(0).pattern().setStep(0, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& first = addFake(engine, 0);
+    FakeInstrument& second = addFake(engine, 1);
+    engine.play();
+
+    renderBlocks(engine, 3);
+
+    // Every instrument gets its own channel of the current project at the start of each block.
+    CHECK(first.updates == std::vector<beatrix::Channel>(3, project.channel(0)));
+    CHECK(second.updates == std::vector<beatrix::Channel>(3, project.channel(1)));
+
+    // The first block: update, then the note of step 1 at sample 0 and the rendering; later blocks: update, render.
+    const std::vector<FakeInstrument::Call> expected{update, noteOn, render, update, render, update, render};
+    CHECK(first.calls == expected);
+}
+
+TEST_CASE("prepare_reaches_every_instrument")
+{
+    beatrix::Engine engine;
+    FakeInstrument& first = addFake(engine, 0);
+
+    // Before prepare() an instrument gets the defaults of StepClock: 44.1 kHz and 512 samples.
+    CHECK(first.preparedSampleRate == 44100.0);
+    CHECK(first.preparedMaximumBlockSize == 512);
+    CHECK(first.prepareCalls == 1);
+
+    engine.prepare(48000.0, 256);
+    CHECK(first.preparedSampleRate == 48000.0);
+    CHECK(first.preparedMaximumBlockSize == 256);
+    CHECK(first.prepareCalls == 2);
+
+    // An instrument added after prepare() is prepared right away.
+    FakeInstrument& second = addFake(engine, 1);
+    CHECK(second.preparedSampleRate == 48000.0);
+    CHECK(second.preparedMaximumBlockSize == 256);
+    CHECK(second.prepareCalls == 1);
+
+    engine.prepare(44100.0, 128);
+    CHECK(first.preparedSampleRate == 44100.0);
+    CHECK(first.preparedMaximumBlockSize == 128);
+    CHECK(first.prepareCalls == 3);
+    CHECK(second.preparedSampleRate == 44100.0);
+    CHECK(second.preparedMaximumBlockSize == 128);
+    CHECK(second.prepareCalls == 2);
+}

@@ -30,6 +30,8 @@ private:
     void startStep(int step);
     void releaseGates();
 
+    double sampleRate = 44100.0; // the same defaults as StepClock, until prepare() is called
+    int maximumBlockSize = 512;
     std::atomic<bool> playing{false};
     std::atomic<bool> restartRequested{false}; // set by stop(), handled at the start of the next render()
     std::atomic<int> playhead{-1};             // the step that started last; only meaningful while playing

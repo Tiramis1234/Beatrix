@@ -9,9 +9,18 @@ namespace beatrix
 // What the message thread shares with the audio thread must never block it.
 static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
 
-void Engine::prepare(double newSampleRate, int /*maximumBlockSize*/)
+void Engine::prepare(double newSampleRate, int newMaximumBlockSize)
 {
+    sampleRate = newSampleRate;
+    maximumBlockSize = newMaximumBlockSize;
     clock.prepare(newSampleRate);
+    for (const auto& instrument : instruments)
+    {
+        if (instrument)
+        {
+            instrument->prepare(sampleRate, maximumBlockSize);
+        }
+    }
 }
 
 void Engine::setProject(const Project& snapshot)
@@ -21,7 +30,12 @@ void Engine::setProject(const Project& snapshot)
 
 void Engine::setInstrument(int channelIndex, std::unique_ptr<Instrument> instrument)
 {
-    instruments.at(static_cast<std::size_t>(channelIndex)) = std::move(instrument);
+    auto& slot = instruments.at(static_cast<std::size_t>(channelIndex));
+    slot = std::move(instrument);
+    if (slot)
+    {
+        slot->prepare(sampleRate, maximumBlockSize);
+    }
 }
 
 void Engine::play()
@@ -68,6 +82,15 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     }
 
     clock.setTempo(project.tempo());
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
+        if (instrument)
+        {
+            instrument->update(project.channel(channel));
+        }
+    }
+
     const int eventCount = clock.advance(numSamples, events);
     int cursor = 0;
     for (int i = 0; i < eventCount; ++i)
