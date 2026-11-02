@@ -6,6 +6,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <cstdint>
+#include <ostream>
 #include <vector>
 
 namespace beatrix::test
@@ -28,6 +29,12 @@ public:
         bool on;
         std::int64_t sample; // rendered samples since the last clearRecording()
         bool operator==(const Note&) const = default;
+
+        // Lets Catch2 show the notes when a comparison fails.
+        friend std::ostream& operator<<(std::ostream& stream, const Note& note)
+        {
+            return stream << (note.on ? "on@" : "off@") << note.sample;
+        }
     };
 
     struct Segment
@@ -36,6 +43,12 @@ public:
         int start;             // first sample in the buffer
         int length;
         bool operator==(const Segment&) const = default;
+
+        friend std::ostream& operator<<(std::ostream& stream, const Segment& segment)
+        {
+            return stream << "{position " << segment.position << ", start " << segment.start << ", length "
+                          << segment.length << "}";
+        }
     };
 
     explicit FakeInstrument(float outputLevel = 0.0F, bool* destroyedFlag = nullptr)

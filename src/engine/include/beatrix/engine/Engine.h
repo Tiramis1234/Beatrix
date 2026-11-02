@@ -33,6 +33,7 @@ private:
     Project project;
     StepClock clock;
     std::array<std::unique_ptr<Instrument>, Project::maxChannels> instruments;
+    std::array<bool, Project::maxChannels> gateOpen{}; // noteOn sent and noteOff not yet
     std::array<StepEvent, stepsPerPattern> events{};
 };
 } // namespace beatrix

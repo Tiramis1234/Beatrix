@@ -200,3 +200,38 @@ TEST_CASE("tempo_and_sample_rate_come_from_the_project_and_prepare")
 
     CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{7200});
 }
+TEST_CASE("note_off_follows_one_step_after_note_on")
+{
+    using Note = FakeInstrument::Note;
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(1, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+
+    renderBlocks(engine, 36); // 18432 samples
+
+    // The gate closes at the next step boundary even though step 2 is off.
+    CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 6000}, {.on = false, .sample = 12000}});
+}
+
+TEST_CASE("consecutive_active_steps_send_note_off_before_note_on")
+{
+    using Note = FakeInstrument::Note;
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(1, true);
+    project.channel(0).pattern().setStep(2, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+
+    renderBlocks(engine, 30); // 15360 samples
+
+    CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 6000},
+                                          {.on = false, .sample = 12000},
+                                          {.on = true, .sample = 12000}});
+}

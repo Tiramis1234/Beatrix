@@ -69,8 +69,21 @@ void Engine::startStep(int step)
 {
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
-        if (instrument && project.channel(channel).pattern().isStepOn(step))
+        const auto index = static_cast<std::size_t>(channel);
+        const auto& instrument = instruments.at(index);
+        if (!instrument)
+        {
+            continue;
+        }
+
+        // The gate lasts one step: it closes at the next boundary, before a new note can start.
+        if (gateOpen.at(index))
+        {
+            instrument->noteOff();
+        }
+        const bool isOn = project.channel(channel).pattern().isStepOn(step);
+        gateOpen.at(index) = isOn;
+        if (isOn)
         {
             instrument->noteOn();
         }
