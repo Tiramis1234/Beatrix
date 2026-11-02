@@ -76,3 +76,32 @@ TEST_CASE("plus_and_minus_change_tempo_by_a_tenth")
     CHECK(document.project().tempo() == Catch::Approx(119.9));
     CHECK(tempo.getText() == "119.9");
 }
+
+TEST_CASE("tempo_field_is_limited_to_40_and_300_bpm")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& tempo = child<juce::Label>(bar, "tempo");
+    CHECK(tempo.isEditable());
+
+    tempo.setText("128.04", juce::sendNotificationSync);
+    CHECK(document.project().tempo() == Catch::Approx(128.0));
+    CHECK(tempo.getText() == "128.0");
+
+    tempo.setText("500", juce::sendNotificationSync);
+    CHECK(document.project().tempo() == Catch::Approx(300.0));
+    CHECK(tempo.getText() == "300.0");
+    click(child<juce::Button>(bar, "tempoUp"));
+    CHECK(document.project().tempo() == Catch::Approx(300.0));
+
+    tempo.setText("10", juce::sendNotificationSync);
+    CHECK(document.project().tempo() == Catch::Approx(40.0));
+    CHECK(tempo.getText() == "40.0");
+    click(child<juce::Button>(bar, "tempoDown"));
+    CHECK(document.project().tempo() == Catch::Approx(40.0));
+
+    tempo.setText("fast", juce::sendNotificationSync); // not a number: keeps the tempo
+    CHECK(document.project().tempo() == Catch::Approx(40.0));
+    CHECK(tempo.getText() == "40.0");
+}

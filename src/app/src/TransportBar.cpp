@@ -90,6 +90,8 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     tempo_.setComponentID("tempo");
     tempo_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
     tempo_.setJustificationType(juce::Justification::centredRight);
+    tempo_.setEditable(false, true, false); // double-click to type a tempo
+    tempo_.onTextChange = [this] { applyTypedTempo(); };
     addAndMakeVisible(tempo_);
 
     bpmCaption_.setText("BPM", juce::dontSendNotification);
@@ -145,5 +147,17 @@ void TransportBar::nudgeTempo(double delta)
     // Project::setTempo clamps to 40-300 BPM and rounds to 0.1 BPM.
     document_.modify([delta](Project& project) { project.setTempo(project.tempo() + delta); });
     refresh();
+}
+
+void TransportBar::applyTypedTempo()
+{
+    const auto text = tempo_.getText().trim();
+    // getDoubleValue() reads anything that is not a number as 0, which would clamp to 40 BPM.
+    if (text.containsOnly("0123456789.") && text.containsAnyOf("0123456789"))
+    {
+        const double bpm = text.getDoubleValue();
+        document_.modify([bpm](Project& project) { project.setTempo(bpm); });
+    }
+    refresh(); // shows the clamped and rounded tempo, or the old one for text that is not a number
 }
 } // namespace beatrix

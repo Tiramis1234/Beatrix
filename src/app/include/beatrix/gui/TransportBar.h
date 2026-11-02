@@ -30,6 +30,7 @@ private:
     void timerCallback() override;
     void refresh();
     void nudgeTempo(double delta);
+    void applyTypedTempo();
 
     ProjectDocument& document_;
     Transport& transport_;
