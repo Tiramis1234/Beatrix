@@ -48,6 +48,20 @@ bool isNear(const juce::AudioBuffer<float>& buffer, int start, int end, float va
     }
     return true;
 }
+
+// True when the first channel never falls by 0.0015 or more from one sample to the next (the ramp is 1 / 960 per
+// sample), so there is no click.
+bool fallsInSmallSteps(const juce::AudioBuffer<float>& buffer)
+{
+    for (int i = 1; i < buffer.getNumSamples(); ++i)
+    {
+        if (buffer.getSample(0, i - 1) - buffer.getSample(0, i) >= 0.0015F)
+        {
+            return false;
+        }
+    }
+    return true;
+}
 } // namespace
 
 TEST_CASE("master_volume_scales_the_mix")
@@ -187,10 +201,7 @@ TEST_CASE("volume_changes_are_smoothed_in_the_engine")
     // 20 ms are 960 samples: the block starts near the old volume and ends about halfway down.
     CHECK(buffer.getSample(0, 0) > 0.99F);
     CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(1.0F - (512.0F / 960.0F)).margin(0.02));
-    for (int i = 1; i < blockSize; ++i)
-    {
-        REQUIRE(buffer.getSample(0, i - 1) - buffer.getSample(0, i) < 0.0015F);
-    }
+    CHECK(fallsInSmallSteps(buffer));
 }
 
 TEST_CASE("a_project_with_a_quiet_channel_starts_at_that_volume")
@@ -222,4 +233,28 @@ TEST_CASE("an_engine_without_prepare_mixes_blocks_of_512_samples")
     engine.render(buffer, blockSize);
 
     CHECK(isNear(buffer, 0, blockSize, 0.5F * minusSixDbGain));
+}
+
+TEST_CASE("a_channel_without_an_instrument_is_not_processed")
+{
+    beatrix::Project project;
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    engine.setInstrument(0, nullptr);
+    project.channel(0).setMixer(trackWithVolume(beatrix::minGainDb));
+    engine.setProject(project);
+    engine.render(buffer, blockSize);
+    REQUIRE(isNear(buffer, 0, blockSize, 0.0F));
+
+    addFake(engine, 0, 1.0F);
+    engine.render(buffer, blockSize);
+
+    // Nothing ran the volume of the empty channel, so it keeps its last gain and ramps down from 1 now.
+    CHECK(buffer.getSample(0, 0) > 0.99F);
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(1.0F - (512.0F / 960.0F)).margin(0.02));
 }

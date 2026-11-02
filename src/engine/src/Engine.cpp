@@ -184,16 +184,13 @@ void Engine::releaseGates()
     }
 }
 
-// The instruments add to their buffers, so the part of the block they will render starts from silence.
+// The instruments add to their buffers, so the part of the block they will render starts from silence. Every channel
+// is cleared, with or without an instrument, so no buffer ever holds old samples.
 void Engine::clearChannelBuffers(int numSamples)
 {
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        const auto index = static_cast<std::size_t>(channel);
-        if (instruments.at(index))
-        {
-            channelBuffers.at(index).clear(0, numSamples);
-        }
+        channelBuffers.at(static_cast<std::size_t>(channel)).clear(0, numSamples);
     }
 }
 
