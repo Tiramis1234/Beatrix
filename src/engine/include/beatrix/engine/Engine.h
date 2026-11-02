@@ -13,16 +13,34 @@
 
 namespace beatrix
 {
+// Renders a project: at every active step it starts the instrument of the channel, and it mixes their output.
+//
+// render() runs on the audio thread and does not lock, allocate or do I/O. While it runs, only play(), stop(),
+// isPlaying() and playheadStep() may be called from the message thread: they use atomics and leave everything else to
+// the audio thread. prepare(), setProject() and setInstrument() change what render() reads, so until #59 makes them
+// real-time safe they may only be called while no block is being rendered.
 class Engine
 {
 public:
+    // Also prepares the instruments. Until it is called the engine assumes 44.1 kHz and blocks of 512 samples.
     void prepare(double sampleRate, int maximumBlockSize);
+    // A plain setter here; #59 makes it real-time safe. Channels beyond the project's are not played.
     void setProject(const Project& snapshot);
+    // Before playback; #59 makes swaps safe. Takes over the instrument and prepares it right away; a channel without
+    // an instrument stays silent. An invalid channel index is ignored and the instrument is destroyed.
     void setInstrument(int channelIndex, std::unique_ptr<Instrument> instrument);
+    // Starts at step 1; does nothing while playing.
     void play();
+    // The next play() starts at step 1 again. The notes that are still open get noteOff at the next render(), which
+    // only clears the buffer while stopped. Does nothing while stopped.
     void stop();
     [[nodiscard]] bool isPlaying() const;
-    [[nodiscard]] int playheadStep() const; // -1 when stopped
+    // The step (0 to 15) that started last, 0 right after play(), or -1 when stopped. After a quick stop() and play()
+    // it may show the previous step until the next block starts.
+    [[nodiscard]] int playheadStep() const;
+    // Clears the first numSamples samples of the buffer, then adds the output of the instruments to channels 0 and 1.
+    // numSamples must not exceed the block size given to prepare() or the buffer's size. A block may start at most
+    // 16 steps; the clock drops the ones beyond that.
     void render(juce::AudioBuffer<float>& buffer, int numSamples);
 
 private:

@@ -78,6 +78,12 @@ int Engine::playheadStep() const
 
 void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
 {
+    // GCOVR_EXCL_BR_START: the failing branches only log and break into a debugger, which no test does
+    jassert(numSamples <= maximumBlockSize);
+    jassert(numSamples <= buffer.getNumSamples());
+    jassert(buffer.getNumChannels() >= 2);
+    // GCOVR_EXCL_BR_STOP
+
     buffer.clear(0, numSamples);
     // stop() leaves the clock alone because only the audio thread may touch it: the restart happens here.
     if (restartRequested.exchange(false))
