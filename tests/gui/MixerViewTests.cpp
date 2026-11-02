@@ -7,7 +7,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdlib>
 #include <vector>
 
@@ -36,74 +38,139 @@ juce::String nameOf(beatrix::MixerStrip& strip)
 std::vector<beatrix::MixerStrip*> stripsOf(beatrix::MixerView& view)
 {
     std::vector<beatrix::MixerStrip*> strips;
+    strips.reserve(static_cast<std::size_t>(view.stripCount()));
     for (int index = 0; index < view.stripCount(); ++index)
     {
         strips.push_back(&view.strip(index));
     }
     return strips;
 }
+
+std::vector<juce::String> namesOf(beatrix::MixerView& view)
+{
+    std::vector<juce::String> names;
+    names.reserve(static_cast<std::size_t>(view.stripCount()));
+    for (auto* strip : stripsOf(view))
+    {
+        names.push_back(nameOf(*strip));
+    }
+    return names;
+}
+
+void renameChannels(beatrix::ProjectDocument& document, const std::vector<juce::String>& names)
+{
+    document.modify(
+        [&names](beatrix::Project& project)
+        {
+            for (std::size_t index = 0; index < names.size(); ++index)
+            {
+                project.channel(static_cast<int>(index)).setName(names[index]);
+            }
+        });
+}
+
+bool allVisibleChildrenOf(const juce::Component& parent, const std::vector<beatrix::MixerStrip*>& strips)
+{
+    return std::ranges::all_of(strips,
+                               [&parent](const auto* strip) { return strip->isVisible() && parent.isParentOf(strip); });
+}
+
+bool allEqual(const std::vector<beatrix::MixerStrip*>& strips, int (juce::Component::*get)() const noexcept)
+{
+    return std::ranges::all_of(strips, [&strips, get](const auto* strip)
+                               { return (strip->*get)() == (strips.front()->*get)(); });
+}
+
+bool allInside(const juce::Component& parent, const std::vector<beatrix::MixerStrip*>& strips)
+{
+    return std::ranges::all_of(strips, [&parent](const auto* strip)
+                               { return parent.getLocalBounds().contains(strip->getBounds()); });
+}
+
+// True when every channel except `edited` (-1: none) still has the default mixer track.
+bool otherChannelsAreDefault(const beatrix::Project& project, int edited)
+{
+    for (int index = 0; index < project.channelCount(); ++index)
+    {
+        if (index != edited && project.channel(index).mixer() != beatrix::MixerTrack{})
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<int> mutedChannels(const beatrix::Project& project)
+{
+    std::vector<int> muted;
+    for (int index = 0; index < project.channelCount(); ++index)
+    {
+        if (project.channel(index).mixer().mute)
+        {
+            muted.push_back(index);
+        }
+    }
+    return muted;
+}
+// The distance from the right edge of each strip to the left edge of the next one.
+std::vector<int> gapsBetween(const std::vector<beatrix::MixerStrip*>& strips)
+{
+    std::vector<int> gaps;
+    gaps.reserve(strips.size());
+    for (std::size_t index = 1; index < strips.size(); ++index)
+    {
+        gaps.push_back(strips[index]->getX() - strips[index - 1]->getRight());
+    }
+    return gaps;
+}
 } // namespace
 
 TEST_CASE("mixer_shows_one_strip_per_channel_plus_master")
 {
     beatrix::ProjectDocument document;
-    const juce::StringArray names{"Kick", "Snare", "Hat", "Open", "Clap", "Bass", "Lead", "Perc"};
-    document.modify(
-        [&names](beatrix::Project& project)
-        {
-            for (int index = 0; index < names.size(); ++index)
-            {
-                project.channel(index).setName(names[index]);
-            }
-        });
+    const std::vector<juce::String> channelNames{"Kick", "Snare", "Hat", "Open", "Clap", "Bass", "Lead", "Perc"};
+    renameChannels(document, channelNames);
 
     beatrix::MixerView view(document);
 
-    REQUIRE(view.stripCount() == 9);
-    for (int index = 0; index < names.size(); ++index)
-    {
-        INFO("strip " << index);
-        CHECK(nameOf(view.strip(index)) == names[index]);
-    }
-    CHECK(nameOf(view.strip(8)) == "Master");
-    for (auto* strip : stripsOf(view))
-    {
-        CHECK(strip->isVisible());
-        CHECK(view.isParentOf(strip));
-    }
+    auto expected = channelNames;
+    expected.emplace_back("Master");
+    CHECK(view.stripCount() == 9);
+    CHECK(namesOf(view) == expected); // channel order, master last
+    CHECK(allVisibleChildrenOf(view, stripsOf(view)));
 }
 
-TEST_CASE("strips_are_laid_out_left_to_right_with_equal_widths")
+TEST_CASE("strips_are_laid_out_left_to_right_with_equal_sizes")
 {
     MixerFixture fixture;
     auto& view = fixture.view;
     view.setSize(1024, 380);
 
     const auto strips = stripsOf(view);
-    for (std::size_t index = 0; index < strips.size(); ++index)
-    {
-        const auto bounds = strips[index]->getBounds();
-        INFO("strip " << index);
-        CHECK(view.getLocalBounds().contains(bounds));
-        CHECK(bounds.getWidth() == strips.front()->getWidth());
-        CHECK(bounds.getHeight() == strips.front()->getHeight());
-        CHECK(bounds.getY() == strips.front()->getY());
-        if (index > 0)
-        {
-            CHECK(bounds.getX() > strips[index - 1]->getRight()); // a gap between strips
-        }
-    }
-    CHECK(strips.front()->getX() == 14); // the view's padding
-    CHECK(strips.front()->getY() == 14);
-    CHECK(view.getHeight() - strips.front()->getBottom() == 14);
-    // Only the rounding remainder of the width (less than one pixel per strip) is left over on the right.
-    CHECK(view.getWidth() - 14 - strips.back()->getRight() < static_cast<int>(strips.size()));
-    CHECK(view.getWidth() - 14 - strips.back()->getRight() >= 0);
-    CHECK(strips[1]->getX() - strips[0]->getRight() == 10); // the gap between strips
+    CHECK(allInside(view, strips));
+    CHECK(allEqual(strips, &juce::Component::getWidth));
+    CHECK(allEqual(strips, &juce::Component::getHeight));
+    CHECK(allEqual(strips, &juce::Component::getY));
+    CHECK(gapsBetween(strips) == std::vector<int>(8, 10)); // the same gap between every pair of strips
     CHECK(strips.front()->getWidth() > 90);
     CHECK(strips.front()->getHeight() > 250);
 }
 
+TEST_CASE("strips_keep_the_view_padding")
+{
+    MixerFixture fixture;
+    auto& view = fixture.view;
+    view.setSize(1024, 380);
+
+    const auto strips = stripsOf(view);
+    const auto rightMargin = view.getWidth() - strips.back()->getRight();
+    CHECK(strips.front()->getX() == 14);
+    CHECK(strips.front()->getY() == 14);
+    CHECK(view.getHeight() - strips.front()->getBottom() == 14);
+    // Only the rounding remainder of the width (less than one pixel per strip) is left over on the right.
+    CHECK(rightMargin - 14 < static_cast<int>(strips.size()));
+    CHECK(rightMargin - 14 >= 0);
+}
 TEST_CASE("master_strip_has_only_a_volume_fader")
 {
     MixerFixture fixture;
@@ -156,11 +223,7 @@ TEST_CASE("moving_a_fader_sets_the_track_volume")
 
     const auto& project = fixture.document.project();
     CHECK(project.channel(2).mixer().volumeDb == -3.0F);
-    for (const auto index : {0, 1, 3, 4, 5, 6, 7})
-    {
-        INFO("channel " << index);
-        CHECK(project.channel(index).mixer() == beatrix::MixerTrack{});
-    }
+    CHECK(otherChannelsAreDefault(project, 2));
     CHECK(project.master() == beatrix::MixerTrack{});
 }
 
@@ -173,10 +236,7 @@ TEST_CASE("moving_the_master_fader_sets_the_master_volume")
     const auto& project = fixture.document.project();
     CHECK(project.master().volumeDb == -7.5F);
     CHECK(project.master().pan == 0.0F);
-    for (int index = 0; index < project.channelCount(); ++index)
-    {
-        CHECK(project.channel(index).mixer() == beatrix::MixerTrack{});
-    }
+    CHECK(otherChannelsAreDefault(project, -1));
 }
 
 TEST_CASE("fader_at_the_bottom_stores_silence")
@@ -219,11 +279,7 @@ TEST_CASE("moving_the_pan_control_sets_the_track_pan")
     const auto& project = fixture.document.project();
     CHECK(project.channel(4).mixer().pan == -0.5F);
     CHECK(project.channel(4).mixer().volumeDb == 0.0F);
-    for (const auto index : {0, 1, 2, 3, 5, 6, 7})
-    {
-        INFO("channel " << index);
-        CHECK(project.channel(index).mixer() == beatrix::MixerTrack{});
-    }
+    CHECK(otherChannelsAreDefault(project, 4));
     CHECK(project.master() == beatrix::MixerTrack{});
 
     fixture.view.strip(4).panControl().setValue(1.0, juce::sendNotificationSync);
@@ -242,27 +298,31 @@ TEST_CASE("pan_and_volume_edits_keep_each_other")
     CHECK(track.pan == 0.25F);
 }
 
+namespace
+{
+beatrix::MixerTrack mixerOf(const beatrix::ProjectDocument& document, int channel)
+{
+    return document.project().channel(channel).mixer();
+}
+} // namespace
+
 TEST_CASE("mute_and_solo_buttons_set_the_track_flags")
 {
     MixerFixture fixture;
     auto& strip = fixture.view.strip(3);
 
     strip.muteButton().setToggleState(true, juce::sendNotificationSync);
-    CHECK(fixture.document.project().channel(3).mixer().mute);
-    CHECK_FALSE(fixture.document.project().channel(3).mixer().solo);
+    CHECK(mixerOf(fixture.document, 3) == beatrix::MixerTrack{0.0F, 0.0F, true, false});
 
     strip.soloButton().setToggleState(true, juce::sendNotificationSync);
-    CHECK(fixture.document.project().channel(3).mixer().mute);
-    CHECK(fixture.document.project().channel(3).mixer().solo);
+    CHECK(mixerOf(fixture.document, 3) == beatrix::MixerTrack{0.0F, 0.0F, true, true});
 
     strip.muteButton().setToggleState(false, juce::sendNotificationSync);
-    CHECK_FALSE(fixture.document.project().channel(3).mixer().mute);
-    CHECK(fixture.document.project().channel(3).mixer().solo);
+    CHECK(mixerOf(fixture.document, 3) == beatrix::MixerTrack{0.0F, 0.0F, false, true});
 
     strip.soloButton().setToggleState(false, juce::sendNotificationSync);
-    CHECK(fixture.document.project().channel(3).mixer() == beatrix::MixerTrack{});
+    CHECK(mixerOf(fixture.document, 3) == beatrix::MixerTrack{});
 }
-
 TEST_CASE("mute_and_solo_only_change_their_own_channel")
 {
     MixerFixture fixture;
@@ -270,11 +330,7 @@ TEST_CASE("mute_and_solo_only_change_their_own_channel")
     fixture.view.strip(6).muteButton().setToggleState(true, juce::sendNotificationSync);
 
     const auto& project = fixture.document.project();
-    for (int index = 0; index < project.channelCount(); ++index)
-    {
-        INFO("channel " << index);
-        CHECK(project.channel(index).mixer().mute == (index == 6));
-    }
+    CHECK(mutedChannels(project) == std::vector<int>{6});
     CHECK_FALSE(project.master().mute);
 }
 
@@ -303,12 +359,15 @@ struct ChangeCounter final : beatrix::ProjectDocument::Listener
     int changes = 0;
 };
 
+beatrix::MixerTrack shownBy(beatrix::MixerStrip& strip)
+{
+    return {static_cast<float>(strip.volumeFader().getValue()), static_cast<float>(strip.panControl().getValue()),
+            strip.muteButton().getToggleState(), strip.soloButton().getToggleState()};
+}
+
 void checkShows(beatrix::MixerStrip& strip, const beatrix::MixerTrack& track)
 {
-    CHECK(static_cast<float>(strip.volumeFader().getValue()) == track.volumeDb);
-    CHECK(static_cast<float>(strip.panControl().getValue()) == track.pan);
-    CHECK(strip.muteButton().getToggleState() == track.mute);
-    CHECK(strip.soloButton().getToggleState() == track.solo);
+    CHECK(shownBy(strip) == track);
 }
 } // namespace
 
@@ -322,7 +381,6 @@ TEST_CASE("model_change_updates_the_strip_controls")
         [](beatrix::Project& project)
         {
             project.channel(1).setMixer({-8.0F, 0.5F, true, true});
-            project.channel(1).setName("Snare");
             project.channel(5).setMixer({-1.5F, -1.0F, false, true});
             project.setMaster({-2.0F, 0.0F, false, false});
         });
@@ -332,17 +390,39 @@ TEST_CASE("model_change_updates_the_strip_controls")
     checkShows(fixture.view.strip(1), {-8.0F, 0.5F, true, true});
     checkShows(fixture.view.strip(5), {-1.5F, -1.0F, false, true});
     checkShows(fixture.view.strip(8), {-2.0F, 0.0F, false, false});
+    fixture.document.removeListener(&counter);
+}
+
+TEST_CASE("model_change_updates_the_strip_name_and_fader_text")
+{
+    MixerFixture fixture;
+
+    fixture.document.modify(
+        [](beatrix::Project& project)
+        {
+            project.channel(1).setMixer({-8.0F, 0.0F, false, false});
+            project.channel(1).setName("Snare");
+        });
+
+    auto& fader = fixture.view.strip(1).volumeFader();
     CHECK(nameOf(fixture.view.strip(1)) == "Snare");
     CHECK(nameOf(fixture.view.strip(0)) == "Channel 1");
-    CHECK(fixture.view.strip(1).volumeFader().getTextFromValue(fixture.view.strip(1).volumeFader().getValue()) ==
-          "-8.0 dB");
+    CHECK(fader.getTextFromValue(fader.getValue()) == "-8.0 dB");
+}
+
+TEST_CASE("model_change_back_to_the_defaults_resets_the_controls")
+{
+    MixerFixture fixture;
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+    fixture.document.modify([](beatrix::Project& project) { project.channel(1).setMixer({-8.0F, 0.5F, true, true}); });
 
     fixture.document.modify([](beatrix::Project& project) { project.channel(1).setMixer(beatrix::MixerTrack{}); });
+
     checkShows(fixture.view.strip(1), beatrix::MixerTrack{});
     CHECK(counter.changes == 2);
     fixture.document.removeListener(&counter);
 }
-
 TEST_CASE("controls_show_the_model_when_the_view_opens")
 {
     beatrix::ProjectDocument document;
@@ -382,13 +462,26 @@ TEST_CASE("unrelated_project_changes_keep_the_strips")
     CHECK(stripsOf(fixture.view) == before);
 }
 
-TEST_CASE("removing_and_adding_a_channel_updates_the_strips")
+namespace
+{
+void removeLastChannel(beatrix::ProjectDocument& document)
+{
+    document.modify([](beatrix::Project& project) { static_cast<void>(project.removeChannel(7)); });
+}
+
+void addChannel(beatrix::ProjectDocument& document)
+{
+    document.modify([](beatrix::Project& project) { static_cast<void>(project.addChannel()); });
+}
+} // namespace
+
+TEST_CASE("removing_a_channel_removes_its_strip")
 {
     MixerFixture fixture;
     auto& view = fixture.view;
     view.setSize(1024, 380);
 
-    fixture.document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(7)); });
+    removeLastChannel(fixture.document);
 
     REQUIRE(view.stripCount() == 8);
     CHECK(nameOf(view.strip(6)) == "Channel 7");
@@ -396,16 +489,32 @@ TEST_CASE("removing_and_adding_a_channel_updates_the_strips")
     CHECK(view.getNumChildComponents() == 8);
     CHECK(view.strip(0).getWidth() > 105); // the remaining strips share the width
     CHECK(view.strip(7).getRight() <= view.getWidth());
+}
 
-    fixture.document.modify([](beatrix::Project& project) { REQUIRE(project.addChannel()); });
+TEST_CASE("adding_a_channel_adds_a_strip_before_the_master")
+{
+    MixerFixture fixture;
+    auto& view = fixture.view;
+    view.setSize(1024, 380);
+    removeLastChannel(fixture.document);
+
+    addChannel(fixture.document);
 
     REQUIRE(view.stripCount() == 9);
     CHECK(nameOf(view.strip(7)) == "Channel 8");
     CHECK(nameOf(view.strip(8)) == "Master");
     CHECK(view.getNumChildComponents() == 9);
     CHECK(view.strip(7).isVisible());
+}
 
-    view.strip(7).volumeFader().setValue(-12.0, juce::sendNotificationSync);
+TEST_CASE("a_strip_added_later_writes_its_own_channel")
+{
+    MixerFixture fixture;
+    removeLastChannel(fixture.document);
+    addChannel(fixture.document);
+
+    fixture.view.strip(7).volumeFader().setValue(-12.0, juce::sendNotificationSync);
+
     CHECK(fixture.document.project().channel(7).mixer().volumeDb == -12.0F);
 }
 
@@ -427,9 +536,33 @@ TEST_CASE("replacing_the_project_updates_the_strips")
 
 namespace
 {
-bool overlap(const juce::Component& first, const juce::Component& second)
+using Components = std::vector<const juce::Component*>;
+
+bool noneOverlap(const Components& components)
 {
-    return first.getBounds().intersects(second.getBounds());
+    for (std::size_t first = 0; first < components.size(); ++first)
+    {
+        for (std::size_t second = first + 1; second < components.size(); ++second)
+        {
+            if (components[first]->getBounds().intersects(components[second]->getBounds()))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool allFitInside(const juce::Component& parent, const Components& components)
+{
+    return std::ranges::all_of(components, [&parent](const auto* component)
+                               { return parent.getLocalBounds().contains(component->getBounds()); });
+}
+
+bool allWiderThanHalf(const juce::Component& parent, const Components& components)
+{
+    return std::ranges::all_of(components, [&parent](const auto* component)
+                               { return component->getWidth() > parent.getWidth() / 2; });
 }
 } // namespace
 
@@ -439,34 +572,41 @@ TEST_CASE("channel_strip_stacks_name_pan_buttons_and_fader")
     fixture.view.setSize(1024, 380);
     auto& strip = fixture.view.strip(0);
     auto& name = nameLabelOf(strip);
-    auto& pan = strip.panControl();
-    auto& mute = strip.muteButton();
-    auto& solo = strip.soloButton();
-    auto& fader = strip.volumeFader();
 
     CHECK(name.getY() > 0);
-    CHECK(pan.getY() >= name.getBottom());
-    CHECK(mute.getY() >= pan.getBottom());
+    CHECK(strip.panControl().getY() >= name.getBottom());
+    CHECK(strip.muteButton().getY() >= strip.panControl().getBottom());
+    CHECK(strip.volumeFader().getY() >= strip.muteButton().getBottom());
+    CHECK(strip.volumeFader().getBottom() < strip.getHeight());
+}
+
+TEST_CASE("mute_and_solo_sit_side_by_side_centred_under_the_pan_control")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+    auto& strip = fixture.view.strip(0);
+    auto& mute = strip.muteButton();
+    auto& solo = strip.soloButton();
+
     CHECK(solo.getY() == mute.getY());
     CHECK(mute.getRight() < solo.getX()); // M left of S, with a gap
-    CHECK(fader.getY() >= mute.getBottom());
-    CHECK(fader.getBottom() < strip.getHeight());
-    CHECK(fader.getHeight() > 150);
-    CHECK_FALSE(overlap(name, pan));
-    CHECK_FALSE(overlap(pan, mute));
-    CHECK_FALSE(overlap(mute, solo));
-    CHECK_FALSE(overlap(solo, fader));
-    CHECK_FALSE(overlap(mute, fader));
-
-    for (const auto* component : std::array<const juce::Component*, 3>{&name, &pan, &fader})
-    {
-        CHECK(strip.getLocalBounds().contains(component->getBounds()));
-        CHECK(component->getWidth() > strip.getWidth() / 2);
-    }
-    // The M and S pair is centred under the pan control.
     CHECK(std::abs((mute.getX() + solo.getRight()) - strip.getWidth()) <= 1);
 }
 
+TEST_CASE("strip_controls_fit_inside_the_strip_without_overlapping")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+    auto& strip = fixture.view.strip(0);
+    const Components all{&nameLabelOf(strip), &strip.panControl(), &strip.muteButton(), &strip.soloButton(),
+                         &strip.volumeFader()};
+    const Components wide{&nameLabelOf(strip), &strip.panControl(), &strip.volumeFader()};
+
+    CHECK(noneOverlap(all));
+    CHECK(allFitInside(strip, all));
+    CHECK(allWiderThanHalf(strip, wide));
+    CHECK(strip.volumeFader().getHeight() > 150);
+}
 TEST_CASE("master_fader_lines_up_with_the_channel_faders")
 {
     MixerFixture fixture;
