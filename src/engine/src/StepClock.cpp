@@ -47,7 +47,8 @@ int StepClock::advance(int numSamples, std::span<StepEvent> events)
     {
         if (static_cast<std::size_t>(count) < events.size())
         {
-            events[static_cast<std::size_t>(count)] = {static_cast<int>(firstSampleAt(start) - position), nextStep};
+            events[static_cast<std::size_t>(count)] = {
+                .sampleOffset = static_cast<int>(firstSampleAt(start) - position), .step = nextStep};
             ++count;
         }
         if (pendingBpm != bpm)
@@ -72,6 +73,6 @@ double StepClock::stepLength() const
 double StepClock::nextStepStart() const
 {
     // Multiplying instead of adding one step length per step keeps the rounding error from accumulating.
-    return segmentStart + static_cast<double>(segmentSteps) * stepLength();
+    return segmentStart + (static_cast<double>(segmentSteps) * stepLength());
 }
 } // namespace beatrix

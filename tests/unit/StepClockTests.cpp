@@ -28,7 +28,7 @@ std::vector<Step> render(beatrix::StepClock& clock, std::int64_t totalSamples, i
         for (int i = 0; i < count; ++i)
         {
             const auto& event = events.at(static_cast<std::size_t>(i));
-            steps.push_back({blockStart + event.sampleOffset, event.step});
+            steps.push_back({.sample = blockStart + event.sampleOffset, .step = event.step});
         }
     }
     return steps;
@@ -37,6 +37,7 @@ std::vector<Step> render(beatrix::StepClock& clock, std::int64_t totalSamples, i
 std::vector<std::int64_t> samplesOf(const std::vector<Step>& steps)
 {
     std::vector<std::int64_t> samples;
+    samples.reserve(steps.size());
     for (const auto& step : steps)
     {
         samples.push_back(step.sample);
@@ -149,7 +150,7 @@ TEST_CASE("pattern_wraps_from_step_16_to_step_1")
     beatrix::StepClock clock;
     clock.prepare(48000.0);
     clock.setTempo(120.0);
-    const auto steps = render(clock, 34 * 6000, 512);
+    const auto steps = render(clock, std::int64_t{34} * 6000, 512);
 
     REQUIRE(steps.size() == 34);
     for (std::size_t i = 0; i < steps.size(); ++i)
@@ -158,7 +159,7 @@ TEST_CASE("pattern_wraps_from_step_16_to_step_1")
     }
     CHECK(steps[15].step == 15);
     CHECK(steps[16].step == 0);
-    CHECK(steps[16].sample == 16 * 6000);
+    CHECK(steps[16].sample == std::int64_t{16} * 6000);
 }
 
 TEST_CASE("reset_restarts_at_step_zero")
@@ -166,7 +167,7 @@ TEST_CASE("reset_restarts_at_step_zero")
     beatrix::StepClock clock;
     clock.prepare(48000.0);
     clock.setTempo(120.0);
-    REQUIRE(render(clock, 5 * 6000 + 1234, 512).size() == 6);
+    REQUIRE(render(clock, (std::int64_t{5} * 6000) + 1234, 512).size() == 6);
 
     clock.reset();
 
