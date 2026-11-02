@@ -604,8 +604,10 @@ TEST_CASE("replacing_an_instrument_uses_the_new_one")
 
         engine.setInstrument(0, nullptr);
         renderBlocks(engine, 1);
-
-        CHECK(removedDestroyed);
         CHECK_FALSE(engine.isPlaying());
+
+        // The audio thread never frees an instrument; the next change on the message thread does.
+        engine.setProject(project);
+        CHECK(removedDestroyed);
     }
 }
