@@ -25,7 +25,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
 | GUI         | Channel rack step grid, playing step highlight  | Planned  | #29, #35        |                                                             |
 | GUI         | Play, stop and tempo controls                   | Done     | #31             | `TransportBar` over the `Transport` interface; no sound until #60, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
-| GUI         | Mixer strips, peak meters, clip indicator       | Planned  | #61, #40        |                                                             |
+| GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; no sound until #37-#39, see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
+| GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
 | GUI         | Instrument editor, rename channels              | Planned  | #43, #44        |                                                             |
 | GUI         | Audio settings, playback through the device     | Planned  | #36, #60        |                                                             |
 | Assets      | CC0 drum kit                                    | Planned  | #34             | `assets/` holds only the fonts                              |
@@ -45,5 +46,5 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
 - `engine` includes `juce_audio_basics` (`juce::AudioBuffer`) and `juce_core`, but links no JUCE module itself; it gets JUCE through `model` and `beatrix_juce`, which compiles all modules once (`cmake/JuceModules.cmake`). It does not use `juce_dsp` or `juce_audio_formats` yet, which [architecture.md](architecture.md#modules) lists as dependencies. No issue yet.
-- The channel rack and mixer in the [UI mockup](ui/README.md) are empty components in the app (#29, #61); the transport bar has play, stop and tempo but no file name, meter, Audio settings or Export WAV (#45, #40, #36, #47).
+- The channel rack in the [UI mockup](ui/README.md) is an empty component in the app (#29); the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop and tempo but no file name, meter, Audio settings or Export WAV (#45, #40, #36, #47).
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.
