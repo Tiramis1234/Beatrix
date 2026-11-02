@@ -29,6 +29,7 @@ private:
 
     void timerCallback() override;
     void refresh();
+    void nudgeTempo(double delta);
 
     ProjectDocument& document_;
     Transport& transport_;
@@ -36,6 +37,10 @@ private:
     IconButton play_;
     juce::Label stepCaption_;
     juce::Label stepCounter_;
+    juce::TextButton tempoDown_{"-"};
+    juce::Label tempo_;
+    juce::Label bpmCaption_;
+    juce::TextButton tempoUp_{"+"};
 
     JUCE_LEAK_DETECTOR(TransportBar)
 };

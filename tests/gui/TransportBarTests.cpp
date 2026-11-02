@@ -1,6 +1,7 @@
 #include <beatrix/gui/TransportBar.h>
 #include <beatrix/model/ProjectDocument.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "support/FakeTransport.h"
@@ -56,4 +57,22 @@ TEST_CASE("stop_button_stops_and_counter_shows_step_one")
     CHECK_FALSE(transport.isPlaying());
     CHECK_FALSE(play.getToggleState());
     CHECK(counter.getText() == "01 / 16");
+}
+
+TEST_CASE("plus_and_minus_change_tempo_by_a_tenth")
+{
+    beatrix::ProjectDocument document; // default tempo 120 BPM
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& tempo = child<juce::Label>(bar, "tempo");
+    REQUIRE(tempo.getText() == "120.0");
+
+    click(child<juce::Button>(bar, "tempoUp"));
+    CHECK(document.project().tempo() == Catch::Approx(120.1));
+    CHECK(tempo.getText() == "120.1");
+
+    click(child<juce::Button>(bar, "tempoDown"));
+    click(child<juce::Button>(bar, "tempoDown"));
+    CHECK(document.project().tempo() == Catch::Approx(119.9));
+    CHECK(tempo.getText() == "119.9");
 }

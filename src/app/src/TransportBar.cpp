@@ -14,6 +14,10 @@ constexpr int gap = 8;
 constexpr int counterWidth = 112;
 constexpr float captionHeight = 11.0F;
 constexpr float counterHeight = 22.0F;
+constexpr int tempoButtonWidth = 34;
+constexpr int tempoWidth = 84;
+constexpr int bpmCaptionWidth = 34;
+constexpr double tempoStep = 0.1; // BPM
 
 juce::Path stopIcon()
 {
@@ -79,6 +83,24 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     stepCounter_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
     addAndMakeVisible(stepCounter_);
 
+    tempoDown_.setComponentID("tempoDown");
+    tempoDown_.onClick = [this] { nudgeTempo(-tempoStep); };
+    addAndMakeVisible(tempoDown_);
+
+    tempo_.setComponentID("tempo");
+    tempo_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
+    tempo_.setJustificationType(juce::Justification::centredRight);
+    addAndMakeVisible(tempo_);
+
+    bpmCaption_.setText("BPM", juce::dontSendNotification);
+    bpmCaption_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, captionHeight, juce::Font::plain));
+    bpmCaption_.setColour(juce::Label::textColourId, colours::muted);
+    addAndMakeVisible(bpmCaption_);
+
+    tempoUp_.setComponentID("tempoUp");
+    tempoUp_.onClick = [this] { nudgeTempo(tempoStep); };
+    addAndMakeVisible(tempoUp_);
+
     refresh();
 }
 
@@ -93,6 +115,12 @@ void TransportBar::resized()
     auto counter = area.removeFromLeft(counterWidth);
     stepCaption_.setBounds(counter.removeFromTop(counter.getHeight() / 3));
     stepCounter_.setBounds(counter);
+    area.removeFromLeft(gap * 2);
+
+    tempoDown_.setBounds(area.removeFromLeft(tempoButtonWidth));
+    tempo_.setBounds(area.removeFromLeft(tempoWidth));
+    bpmCaption_.setBounds(area.removeFromLeft(bpmCaptionWidth));
+    tempoUp_.setBounds(area.removeFromLeft(tempoButtonWidth));
 }
 
 void TransportBar::timerCallback()
@@ -108,5 +136,14 @@ void TransportBar::refresh()
     const int step = juce::jmax(transport_.playheadStep(), 0) + 1;
     stepCounter_.setText(juce::String(step).paddedLeft('0', 2) + " / " + juce::String(stepsPerPattern),
                          juce::dontSendNotification);
+
+    tempo_.setText(juce::String(document_.project().tempo(), 1), juce::dontSendNotification);
+}
+
+void TransportBar::nudgeTempo(double delta)
+{
+    // Project::setTempo clamps to 40-300 BPM and rounds to 0.1 BPM.
+    document_.modify([delta](Project& project) { project.setTempo(project.tempo() + delta); });
+    refresh();
 }
 } // namespace beatrix
