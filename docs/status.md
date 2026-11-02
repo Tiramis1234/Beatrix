@@ -19,7 +19,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Lock-free project snapshots                     | Done     | #59             | `RealtimeSnapshot`, `EngineBridge`, see [engine](modules/engine.md) and [ADR-0024](adr/0024-realtime-snapshot-handoff.md); wired to the audio device in #60 |
 | Engine      | Sampler: load files, play one-shots             | Planned  | #32, #33, #58   |                                                             |
 | Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
-| Engine      | Volume, pan, mute, solo                         | Planned  | #37, #38, #39   |                                                             |
+| Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
+| Engine      | Pan, mute, solo                                 | Planned  | #38, #39        |                                                             |
 | Engine      | WAV export                                      | Planned  | #47             |                                                             |
 | GUI         | Main window layout, minimum size                | Done     | #28, #70        | Areas are empty placeholders, see [app](modules/app.md)     |
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |

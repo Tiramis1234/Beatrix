@@ -1,6 +1,7 @@
 add_library(engine STATIC
     src/Engine.cpp
     src/EngineBridge.cpp
+    src/MixerTrackProcessor.cpp
     src/StepClock.cpp
     src/WindowTitle.cpp)
 add_library(beatrix::engine ALIAS engine)
