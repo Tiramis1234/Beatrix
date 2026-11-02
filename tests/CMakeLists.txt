@@ -3,6 +3,7 @@ include(Catch)
 add_executable(beatrix_tests
     unit/ChannelTests.cpp
     unit/EngineRenderTests.cpp
+    unit/InstrumentFactoryTests.cpp
     unit/InstrumentParamsTests.cpp
     unit/MixerTrackTests.cpp
     unit/PatternTests.cpp
