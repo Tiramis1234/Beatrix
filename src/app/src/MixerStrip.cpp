@@ -1,0 +1,106 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/MixerStrip.h>
+#include <beatrix/model/InstrumentParams.h>
+
+namespace beatrix
+{
+namespace
+{
+constexpr float cornerSize = 6.0F;
+constexpr int padding = 8;
+constexpr int gap = 6;
+constexpr int nameHeight = 24;
+constexpr int panHeight = 20;
+constexpr int buttonHeight = 24;
+constexpr int buttonWidth = 28;
+constexpr int valueBoxHeight = 22;
+constexpr float nameFontHeight = 13.0F;
+} // namespace
+
+MixerStrip::MixerStrip(int channelIndex) : channelIndex_(channelIndex)
+{
+    name_.setComponentID("name");
+    name_.setJustificationType(juce::Justification::centred);
+    name_.setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight,
+                                    isMaster() ? juce::Font::bold : juce::Font::plain));
+    addAndMakeVisible(name_);
+
+    pan_.setSliderStyle(juce::Slider::LinearHorizontal);
+    pan_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
+    pan_.setRange(-1.0, 1.0);
+    addChildComponent(pan_);
+
+    mute_.setClickingTogglesState(true);
+    addChildComponent(mute_);
+
+    solo_.setClickingTogglesState(true);
+    addChildComponent(solo_);
+
+    fader_.setSliderStyle(juce::Slider::LinearVertical);
+    fader_.setTextBoxStyle(juce::Slider::TextBoxBelow, true, 80, valueBoxHeight);
+    fader_.setRange(minGainDb, maxGainDb);
+    addAndMakeVisible(fader_);
+
+    // The master has no pan, mute or solo (ADR-0021).
+    pan_.setVisible(!isMaster());
+    mute_.setVisible(!isMaster());
+    solo_.setVisible(!isMaster());
+}
+
+juce::Slider& MixerStrip::volumeFader()
+{
+    return fader_;
+}
+
+juce::Slider& MixerStrip::panControl()
+{
+    return pan_;
+}
+
+juce::Button& MixerStrip::muteButton()
+{
+    return mute_;
+}
+
+juce::Button& MixerStrip::soloButton()
+{
+    return solo_;
+}
+
+void MixerStrip::refresh(const Project& project)
+{
+    name_.setText(isMaster() ? "Master" : project.channel(channelIndex_).name(), juce::dontSendNotification);
+}
+
+void MixerStrip::paint(juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    g.setColour(colours::panel);
+    g.fillRoundedRectangle(bounds, cornerSize);
+    g.setColour(colours::line);
+    g.drawRoundedRectangle(bounds.reduced(0.5F), cornerSize, 1.0F);
+}
+
+void MixerStrip::resized()
+{
+    auto area = getLocalBounds().reduced(padding);
+    name_.setBounds(area.removeFromTop(nameHeight));
+    pan_.setBounds(area.removeFromTop(panHeight));
+    area.removeFromTop(gap);
+
+    auto buttons = area.removeFromTop(buttonHeight);
+    const auto buttonsWidth = (buttonWidth * 2) + gap;
+    buttons = buttons.withSizeKeepingCentre(buttonsWidth, buttonHeight);
+    mute_.setBounds(buttons.removeFromLeft(buttonWidth));
+    buttons.removeFromLeft(gap);
+    solo_.setBounds(buttons);
+    area.removeFromTop(gap);
+
+    fader_.setBounds(area);
+}
+
+bool MixerStrip::isMaster() const
+{
+    return channelIndex_ == masterIndex;
+}
+} // namespace beatrix
