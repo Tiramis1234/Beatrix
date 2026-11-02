@@ -27,6 +27,7 @@ public:
 
 private:
     void renderSegment(juce::AudioBuffer<float>& buffer, int start, int end);
+    void startStep(int step);
 
     std::atomic<bool> playing{false};
     Project project;

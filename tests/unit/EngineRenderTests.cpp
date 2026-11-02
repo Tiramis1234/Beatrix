@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -21,6 +22,17 @@ FakeInstrument& addFake(beatrix::Engine& engine, int channel, float level = 0.0F
     FakeInstrument& reference = *fake;
     engine.setInstrument(channel, std::move(fake));
     return reference;
+}
+
+// Renders the given number of 512-sample blocks.
+void renderBlocks(beatrix::Engine& engine, int blocks)
+{
+    constexpr int blockSize = 512;
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    for (int block = 0; block < blocks; ++block)
+    {
+        engine.render(buffer, blockSize);
+    }
 }
 
 void fill(juce::AudioBuffer<float>& buffer, float value)
@@ -135,4 +147,56 @@ TEST_CASE("instrument_output_is_added_to_a_cleared_buffer")
     // The old content is gone and both instruments are summed; beyond numSamples nothing is touched.
     CHECK(hasLevel(buffer, 0, 256, 0.75F));
     CHECK(hasLevel(buffer, 256, 512, 1.0F));
+}
+
+TEST_CASE("active_step_triggers_note_on_at_the_step_sample")
+{
+    // 120 BPM at 48 kHz: step 0 starts at sample 0 and step 2 at sample 12000.
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(0, true);
+    project.channel(0).pattern().setStep(2, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+
+    renderBlocks(engine, 24); // 12288 samples
+
+    CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{0, 12000});
+}
+
+TEST_CASE("inactive_step_does_not_trigger")
+{
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(1, true);
+    project.channel(1).pattern().setStep(2, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& first = addFake(engine, 0);
+    FakeInstrument& second = addFake(engine, 1);
+    engine.play();
+
+    renderBlocks(engine, 36); // 18432 samples: steps 0 to 3 have started
+
+    CHECK(first.noteOnSamples() == std::vector<std::int64_t>{6000});
+    CHECK(second.noteOnSamples() == std::vector<std::int64_t>{12000});
+}
+
+TEST_CASE("tempo_and_sample_rate_come_from_the_project_and_prepare")
+{
+    // 100 BPM at 48 kHz: a step is 7200 samples (the defaults would give 6000 or 6615).
+    beatrix::Project project;
+    project.setTempo(100.0);
+    project.channel(0).pattern().setStep(1, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+
+    renderBlocks(engine, 15); // 7680 samples
+
+    CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{7200});
 }

@@ -14,8 +14,9 @@ void Engine::prepare(double newSampleRate, int /*maximumBlockSize*/)
     clock.prepare(newSampleRate);
 }
 
-void Engine::setProject(const Project& /*snapshot*/)
+void Engine::setProject(const Project& snapshot)
 {
+    project = snapshot;
 }
 
 void Engine::setInstrument(int channelIndex, std::unique_ptr<Instrument> instrument)
@@ -51,15 +52,29 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
         return;
     }
 
+    clock.setTempo(project.tempo());
     const int eventCount = clock.advance(numSamples, events);
     int cursor = 0;
     for (int i = 0; i < eventCount; ++i)
     {
-        const int offset = events.at(static_cast<std::size_t>(i)).sampleOffset;
-        renderSegment(buffer, cursor, offset);
-        cursor = offset;
+        const StepEvent& event = events.at(static_cast<std::size_t>(i));
+        renderSegment(buffer, cursor, event.sampleOffset);
+        cursor = event.sampleOffset;
+        startStep(event.step);
     }
     renderSegment(buffer, cursor, numSamples);
+}
+
+void Engine::startStep(int step)
+{
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
+        if (instrument && project.channel(channel).pattern().isStepOn(step))
+        {
+            instrument->noteOn();
+        }
+    }
 }
 
 // Renders [start, end) with every instrument; an empty range does nothing.
