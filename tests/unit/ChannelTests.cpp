@@ -96,4 +96,10 @@ TEST_CASE("changed_fields_make_channels_differ")
     beatrix::Channel otherSynth;
     otherSynth.setSynth(synth);
     CHECK_FALSE(otherSynth == original);
+
+    beatrix::MixerTrack track;
+    track.mute = true;
+    beatrix::Channel otherMixer;
+    otherMixer.setMixer(track);
+    CHECK_FALSE(otherMixer == original);
 }

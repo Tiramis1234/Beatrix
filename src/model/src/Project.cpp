@@ -66,6 +66,16 @@ bool Project::removeChannel(int index)
     return true;
 }
 
+const MixerTrack& Project::master() const
+{
+    return masterTrack;
+}
+
+void Project::setMaster(const MixerTrack& track)
+{
+    masterTrack = clamped(track);
+}
+
 bool Project::isValidChannel(int index) const
 {
     return index >= 0 && index < channelCount();

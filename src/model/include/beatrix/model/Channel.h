@@ -1,6 +1,7 @@
 #pragma once
 
 #include <beatrix/model/InstrumentParams.h>
+#include <beatrix/model/MixerTrack.h>
 #include <beatrix/model/Pattern.h>
 
 #include <juce_core/juce_core.h>
@@ -28,9 +29,10 @@ public:
     void setSampler(const SamplerParams& params); // stores clamped(params)
     [[nodiscard]] const SynthParams& synth() const;
     void setSynth(const SynthParams& params); // stores clamped(params)
+    [[nodiscard]] const MixerTrack& mixer() const;
+    void setMixer(const MixerTrack& track); // stores clamped(track)
 
     bool operator==(const Channel&) const = default;
-    // #56 adds the mixer track
 
 private:
     Pattern stepPattern;
@@ -38,5 +40,6 @@ private:
     InstrumentType instrumentType = InstrumentType::sampler;
     SamplerParams samplerParams;
     SynthParams synthParams;
+    MixerTrack mixerTrack;
 };
 } // namespace beatrix

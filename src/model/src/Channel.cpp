@@ -49,4 +49,14 @@ void Channel::setSynth(const SynthParams& params)
 {
     synthParams = clamped(params);
 }
+
+const MixerTrack& Channel::mixer() const
+{
+    return mixerTrack;
+}
+
+void Channel::setMixer(const MixerTrack& track)
+{
+    mixerTrack = clamped(track);
+}
 } // namespace beatrix

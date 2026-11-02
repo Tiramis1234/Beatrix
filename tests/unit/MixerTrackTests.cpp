@@ -1,4 +1,6 @@
+#include <beatrix/model/Channel.h>
 #include <beatrix/model/MixerTrack.h>
+#include <beatrix/model/Project.h>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -71,4 +73,38 @@ TEST_CASE("changed_fields_make_mixer_tracks_differ")
     beatrix::MixerTrack soloed;
     soloed.solo = true;
     CHECK_FALSE(soloed == original);
+}
+
+TEST_CASE("channel_has_a_default_mixer_track")
+{
+    CHECK(beatrix::Channel().mixer() == beatrix::MixerTrack());
+    CHECK(beatrix::Project().channel(7).mixer() == beatrix::MixerTrack());
+}
+
+TEST_CASE("channel_set_mixer_stores_clamped_track")
+{
+    beatrix::MixerTrack track;
+    track.volumeDb = 100.0F;
+    track.pan = -3.0F;
+    track.mute = true;
+
+    beatrix::Channel channel;
+    channel.setMixer(track);
+
+    CHECK(channel.mixer() == beatrix::clamped(track));
+    CHECK(channel.mixer().volumeDb == 6.0F);
+    CHECK(channel.mixer().pan == -1.0F);
+    CHECK(channel.mixer().mute);
+}
+
+TEST_CASE("project_has_a_master_track")
+{
+    beatrix::Project project;
+    CHECK(project.master() == beatrix::MixerTrack());
+
+    project.setMaster(trackWithVolume(-100.0F));
+    CHECK(project.master().volumeDb == -60.0F);
+
+    project.setMaster(trackWithVolume(-12.0F));
+    CHECK(project.master().volumeDb == -12.0F);
 }
