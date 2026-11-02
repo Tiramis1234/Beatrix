@@ -146,4 +146,10 @@ TEST_CASE("copied_projects_compare_equal")
     beatrix::Project otherTempo = copy;
     otherTempo.setTempo(96.0);
     CHECK_FALSE(otherTempo == copy);
+
+    beatrix::MixerTrack quieter;
+    quieter.volumeDb = -6.0F;
+    beatrix::Project otherMaster = copy;
+    otherMaster.setMaster(quieter);
+    CHECK_FALSE(otherMaster == copy);
 }

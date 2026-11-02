@@ -1,6 +1,7 @@
 #pragma once
 
 #include <beatrix/model/Channel.h>
+#include <beatrix/model/MixerTrack.h>
 
 #include <juce_core/juce_core.h>
 
@@ -24,6 +25,8 @@ public:
     [[nodiscard]] const Channel& channel(int index) const;
     bool addChannel();             // false when there are already maxChannels
     bool removeChannel(int index); // false for the last channel or an invalid index
+    [[nodiscard]] const MixerTrack& master() const;
+    void setMaster(const MixerTrack& track); // stores clamped(track)
     bool operator==(const Project&) const = default;
 
 private:
@@ -32,5 +35,6 @@ private:
 
     double bpm = defaultTempo;
     std::vector<Channel> channels;
+    MixerTrack masterTrack;
 };
 } // namespace beatrix
