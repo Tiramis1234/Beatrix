@@ -1,15 +1,39 @@
 #pragma once
 
+#include <beatrix/gui/Transport.h>
+#include <beatrix/model/ProjectDocument.h>
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace beatrix
 {
-class TransportBar final : public juce::Component
+class TransportBar final : public juce::Component, private juce::Timer
 {
 public:
-    TransportBar();
+    TransportBar(ProjectDocument& document, Transport& transport);
+
+    void resized() override;
 
 private:
+    // A square button with a filled background (pink when toggled on) and an icon, as in the mockup.
+    class IconButton final : public juce::Button
+    {
+    public:
+        IconButton(const juce::String& name, juce::Path icon);
+
+    private:
+        void paintButton(juce::Graphics& g, bool highlighted, bool down) override;
+
+        juce::Path icon_;
+    };
+
+    void timerCallback() override;
+    void refresh();
+
+    ProjectDocument& document_;
+    Transport& transport_;
+    IconButton play_;
+
     JUCE_LEAK_DETECTOR(TransportBar)
 };
 } // namespace beatrix

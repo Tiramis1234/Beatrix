@@ -2,7 +2,9 @@
 
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/MixerView.h>
+#include <beatrix/gui/Transport.h>
 #include <beatrix/gui/TransportBar.h>
+#include <beatrix/model/ProjectDocument.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -16,7 +18,7 @@ public:
     static constexpr int minimumHeight = 640;
     static constexpr int transportBarHeight = 72;
 
-    MainComponent();
+    MainComponent(ProjectDocument& document, Transport& transport);
 
     TransportBar& transportBar();
     ChannelRack& channelRack();

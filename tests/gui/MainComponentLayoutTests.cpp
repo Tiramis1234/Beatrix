@@ -1,13 +1,24 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
+#include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 
+#include "support/FakeTransport.h"
+
 namespace
 {
+// MainComponent needs a document and a transport; the layout tests do not use them.
+struct MainFixture
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::MainComponent main{document, transport};
+};
+
 std::array<juce::Component*, 3> areasOf(beatrix::MainComponent& main)
 {
     return {&main.transportBar(), &main.channelRack(), &main.mixerView()};
@@ -50,7 +61,8 @@ void checkEmbeddedTypeface(beatrix::BeatrixLookAndFeel& lookAndFeel, const juce:
 
 TEST_CASE("areas_are_stacked_transport_rack_mixer")
 {
-    beatrix::MainComponent main;
+    MainFixture fixture;
+    auto& main = fixture.main;
     main.setSize(beatrix::MainComponent::minimumWidth, beatrix::MainComponent::minimumHeight);
 
     const auto transport = main.transportBar().getBounds();
@@ -70,7 +82,8 @@ TEST_CASE("areas_are_stacked_transport_rack_mixer")
 
 TEST_CASE("areas_keep_proportions_when_resized")
 {
-    beatrix::MainComponent main;
+    MainFixture fixture;
+    auto& main = fixture.main;
 
     for (const auto height : {beatrix::MainComponent::minimumHeight, 900, 1080})
     {
@@ -80,7 +93,8 @@ TEST_CASE("areas_keep_proportions_when_resized")
 
 TEST_CASE("window_enforces_minimum_size")
 {
-    beatrix::MainComponent main;
+    MainFixture fixture;
+    auto& main = fixture.main;
     // Not added to the desktop: the constrainer clamps the bounds without needing a native window,
     // which also keeps the test headless under xvfb.
     juce::ResizableWindow window("Beatrix", beatrix::colours::graphite, false);
