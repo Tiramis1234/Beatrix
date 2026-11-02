@@ -45,8 +45,11 @@ int StepClock::advance(int numSamples, std::span<StepEvent> events)
     int count = 0;
     for (double start = nextStepStart(); firstSampleAt(start) < blockEnd; start = nextStepStart())
     {
-        events[static_cast<std::size_t>(count)] = {static_cast<int>(firstSampleAt(start) - position), nextStep};
-        ++count;
+        if (static_cast<std::size_t>(count) < events.size())
+        {
+            events[static_cast<std::size_t>(count)] = {static_cast<int>(firstSampleAt(start) - position), nextStep};
+            ++count;
+        }
         if (pendingBpm != bpm)
         {
             // The step that starts now is the first one with the new length.

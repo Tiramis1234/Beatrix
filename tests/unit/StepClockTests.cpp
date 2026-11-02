@@ -160,3 +160,21 @@ TEST_CASE("pattern_wraps_from_step_16_to_step_1")
     CHECK(steps[16].step == 0);
     CHECK(steps[16].sample == 16 * 6000);
 }
+
+TEST_CASE("extra_steps_beyond_the_event_buffer_are_dropped")
+{
+    // 120 BPM at 48 kHz: four steps start in 24000 samples, but only two events fit.
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+
+    std::array<beatrix::StepEvent, 2> events{};
+    REQUIRE(clock.advance(24000, events) == 2);
+    CHECK(events[0].sampleOffset == 0);
+    CHECK(events[1].sampleOffset == 6000);
+
+    // The clock kept counting: the next block starts with step 4.
+    REQUIRE(clock.advance(6000, events) == 1);
+    CHECK(events[0].sampleOffset == 0);
+    CHECK(events[0].step == 4);
+}
