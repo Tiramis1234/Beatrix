@@ -1,15 +1,38 @@
 #pragma once
 
+#include <beatrix/gui/MixerStrip.h>
+#include <beatrix/model/ProjectDocument.h>
+
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <memory>
+#include <vector>
 
 namespace beatrix
 {
-class MixerView final : public juce::Component
+class MixerView final : public juce::Component, private ProjectDocument::Listener
 {
 public:
-    MixerView();
+    explicit MixerView(ProjectDocument& document);
+    ~MixerView() override;
+
+    MixerView(const MixerView&) = delete;
+    MixerView& operator=(const MixerView&) = delete;
+    MixerView(MixerView&&) = delete;
+    MixerView& operator=(MixerView&&) = delete;
+
+    [[nodiscard]] int stripCount() const; // channels + master
+    MixerStrip& strip(int index);         // channel strips first, master last
+
+    void resized() override;
 
 private:
+    void projectChanged(const Project& project) override;
+    void rebuildStrips(const Project& project); // one strip per channel plus the master, showing the project
+
+    ProjectDocument& document_;
+    std::vector<std::unique_ptr<MixerStrip>> strips_;
+
     JUCE_LEAK_DETECTOR(MixerView)
 };
 } // namespace beatrix

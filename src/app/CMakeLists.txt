@@ -16,6 +16,7 @@ add_library(gui STATIC
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
     src/MainComponent.cpp
+    src/MixerStrip.cpp
     src/MixerView.cpp
     src/TransportBar.cpp)
 add_library(beatrix::gui ALIAS gui)
