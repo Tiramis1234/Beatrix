@@ -5,7 +5,7 @@
 
 ## Purpose
 
-Holds the project state: tempo, channels with their names, 16-step patterns and instrument parameters, plus the product name and version. It has no audio, GUI or file I/O; playback belongs to [`engine`](engine.md) and the GUI to [`app`](app.md).
+Holds the project state: tempo, channels with their names, 16-step patterns, instrument parameters and mixer tracks, the master track, plus the product name and version. It has no audio, GUI or file I/O; playback belongs to [`engine`](engine.md) and the GUI to [`app`](app.md).
 
 ## Public API
 
@@ -15,8 +15,9 @@ Holds the project state: tempo, channels with their names, 16-step patterns and 
 | `beatrix::Pattern`                 | `src/model/include/beatrix/model/Pattern.h`  | 16 on/off steps: `isStepOn`, `setStep`, `toggleStep`; equality comparable                    |
 | `beatrix::InstrumentType`, `Waveform` | `src/model/include/beatrix/model/InstrumentParams.h` | Sampler or synth; sine, saw, square or triangle                                 |
 | `beatrix::SamplerParams`, `SynthParams` | `src/model/include/beatrix/model/InstrumentParams.h` | Parameters of each instrument; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#instruments) |
-| `beatrix::Channel`                 | `src/model/include/beatrix/model/Channel.h`  | One sequencer row: `pattern()`, `name()`, `instrument()`, `sampler()`, `synth()` and their setters; equality comparable |
-| `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo and the list of channels; equality comparable                                          |
+| `beatrix::MixerTrack`              | `src/model/include/beatrix/model/MixerTrack.h` | Volume, pan, mute and solo of one track; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#mixer) |
+| `beatrix::Channel`                 | `src/model/include/beatrix/model/Channel.h`  | One sequencer row: `pattern()`, `name()`, `instrument()`, `sampler()`, `synth()`, `mixer()` and their setters; equality comparable |
+| `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the list of channels and the `master()` track; equality comparable                    |
 | `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; notifies a nested `Listener` (`projectChanged`) |
 | `beatrix::productName()`           | `src/model/include/beatrix/model/ProductInfo.h` | Returns `"Beatrix"`                                                                       |
 | `beatrix::productVersion()`        | `src/model/include/beatrix/model/ProductInfo.h` | Returns the CMake `PROJECT_VERSION` (`BEATRIX_VERSION`), e.g. `0.1.0`                     |
@@ -28,14 +29,15 @@ Invariants a caller must know:
   - `setName` trims the name; it returns `false` and keeps the old name if the result is empty;
   - a channel created outside `Project` is named `Channel 1` and uses the sampler;
   - it keeps both parameter sets, so `setInstrument` does not change either of them;
-  - `setSampler` and `setSynth` store clamped values.
+  - `setSampler`, `setSynth` and `setMixer` store clamped values.
 - **`Project`**:
   - starts with `maxChannels` (8) channels named `Channel 1` to `Channel 8`, all steps off, tempo `defaultTempo` (120 BPM);
   - `addChannel` names the new channel `Channel N` with the lowest `N` no other channel uses, so names can come back after a removal;
   - `setTempo` clamps to `minTempo`–`maxTempo` (40–300 BPM) and rounds to 0.1 BPM;
   - `addChannel` returns `false` when there are already 8 channels;
   - `removeChannel` returns `false` for an invalid index or the last remaining channel, and keeps the other channels in order;
-  - `channel(index)` asserts (`jassert`) on an invalid index.
+  - `channel(index)` asserts (`jassert`) on an invalid index;
+  - `setMaster` stores a clamped track; only its volume is used in the MVP ([ADR-0021](../adr/0021-mixer-track-state.md)).
 - **`ProjectDocument`** ([ADR-0015](../adr/0015-value-type-model-and-project-document.md)):
   - `modify` and `replace` notify listeners once if the project changed, and not at all if it did not; the document already holds the new project during the callback;
   - `modify` edits a copy, so an edit that throws leaves the document unchanged;
@@ -61,6 +63,7 @@ Not used on the audio thread yet. `ProjectDocument` and its notifications run on
 | ----------------------------------- | -------------------------------------------------------------------------- |
 | `tests/unit/ChannelTests.cpp`       | Name rules, default instrument, switching keeps both parameter sets, setters clamp, equality |
 | `tests/unit/InstrumentParamsTests.cpp` | Defaults, every range limit, path and waveform unchanged by clamping |
+| `tests/unit/MixerTrackTests.cpp`    | Defaults, volume and pan limits, equality, channel and master tracks store clamped values |
 | `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality |
 | `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, copies |
 | `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners |
@@ -70,8 +73,7 @@ Part of the 90% line and branch coverage gate and of mutation testing (`beatrix_
 
 ## Status and open issues
 
-Implemented: tempo, channels, step patterns (#53), change notifications (#54), channel names, instruments and parameters (#55), product info. Planned:
+Implemented: tempo, channels, step patterns (#53), change notifications (#54), channel names, instruments and parameters (#55), mixer track state (#56), product info. Planned:
 
 - #27 – add project data model
-- #56 – mixer track state
 - #45, #46 – save and open `.btx` projects

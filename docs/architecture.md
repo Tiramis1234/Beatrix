@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: MVP target, partly implemented.** Agreed on 2026-10-11. The build, CI, test setup, the main window layout and the core project model (tempo, channels, step patterns, instrument parameters) exist; audio, instruments, mixer, `.btx` files and WAV export are still planned. See [status.md](status.md) for what is done and [modules/](README.md#modules) for the code as it is. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
+> **Status: MVP target, partly implemented.** Agreed on 2026-10-11. The build, CI, test setup, the main window layout and the core project model (tempo, channels, step patterns, instrument parameters, mixer state) exist; audio, instruments, mixer processing, `.btx` files and WAV export are still planned. See [status.md](status.md) for what is done and [modules/](README.md#modules) for the code as it is. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
 
 **Beatrix** is a step-sequencer DAW in the spirit of FL Studio, written in C++ with JUCE 8. It is an internal team project: private repository, no license, not distributed outside the team.
 
@@ -104,6 +104,7 @@ Note convention: MIDI 48 = C3, middle C = C4 = 60.
 - Per track: volume (−∞ to +6 dB, smoothed), constant-power pan, mute, solo (additive), peak meter.
 - Master: volume and peak meter with clip indicator; no hidden limiter.
 - No effects in the MVP; the engine reserves a per-track effect chain slot.
+- The model clamps volume to −60 to +6 dB (−60 dB means silence) and pan to −1 (hard left) to +1 (hard right). Defaults: 0 dB, centre, mute and solo off.
 
 ### Audio Device
 
