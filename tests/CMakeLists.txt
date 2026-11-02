@@ -5,6 +5,7 @@ add_executable(beatrix_tests
     unit/EngineBridgeTests.cpp
     unit/EngineMixTests.cpp
     unit/EngineRenderTests.cpp
+    unit/InstrumentFactoryTests.cpp
     unit/InstrumentParamsTests.cpp
     unit/MixerTrackProcessorTests.cpp
     unit/MixerTrackTests.cpp
@@ -13,6 +14,7 @@ add_executable(beatrix_tests
     unit/ProjectDocumentTests.cpp
     unit/ProjectTests.cpp
     unit/RealtimeSnapshotTests.cpp
+    unit/SamplerInstrumentTests.cpp
     unit/StepClockTests.cpp
     unit/WindowTitleTests.cpp)
 

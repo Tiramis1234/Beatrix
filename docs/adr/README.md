@@ -33,3 +33,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0023](0023-instrument-interface.md)                    | Instrument interface and the engine  | Accepted |
 | [0024](0024-realtime-snapshot-handoff.md)               | Realtime snapshot handoff            | Accepted |
 | [0025](0025-track-and-master-volume.md)                 | Track and master volume in the engine | Accepted |
+| [0026](0026-sampler-instrument.md)                      | One-shot sampler instrument and factory | Accepted |
