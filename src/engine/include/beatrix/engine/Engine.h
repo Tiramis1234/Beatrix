@@ -2,6 +2,7 @@
 
 #include <beatrix/engine/Instrument.h>
 #include <beatrix/engine/MixerTrackProcessor.h>
+#include <beatrix/engine/RealtimeSnapshot.h>
 #include <beatrix/engine/StepClock.h>
 #include <beatrix/model/Pattern.h>
 #include <beatrix/model/Project.h>
@@ -17,21 +18,23 @@ namespace beatrix
 // Renders a project: at every active step it starts the instrument of the channel, and it mixes their output with
 // the volume of each channel and of the master.
 //
-// render() runs on the audio thread and does not lock, allocate or do I/O. While it runs, only play(), stop(),
-// isPlaying() and playheadStep() may be called from the message thread: they use atomics and leave everything else to
-// the audio thread. prepare(), setProject() and setInstrument() change what render() reads, so until #59 makes them
-// real-time safe they may only be called while no block is being rendered.
+// render() runs on the audio thread and does not lock, allocate, free or do I/O. Every other function runs on the
+// message thread and may be called while render() runs, except prepare(), which the audio device calls while no block
+// is being rendered. setProject() and setInstrument() publish a new snapshot of the project and the instruments
+// (ADR-0024); render() takes the newest one at the start of each block. Only the message thread copies and destroys
+// snapshots, so a replaced instrument is freed there, by the next change after the audio thread has left it.
 class Engine
 {
 public:
     Engine();
-    // Also prepares the instruments and allocates the channel buffers. Until it is called the engine assumes 44.1 kHz
-    // and blocks of 512 samples.
+    // Also prepares the instruments and the mixer, and allocates the channel buffers. Until it is called the engine
+    // assumes 44.1 kHz and blocks of 512 samples.
     void prepare(double sampleRate, int maximumBlockSize);
-    // A plain setter here; #59 makes it real-time safe. Channels beyond the project's are not played.
+    // Channels beyond the project's are not played.
     void setProject(const Project& snapshot);
-    // Before playback; #59 makes swaps safe. Takes over the instrument and prepares it right away; a channel without
-    // an instrument stays silent. An invalid channel index is ignored and the instrument is destroyed.
+    // Takes over the instrument and prepares it right away; a channel without an instrument stays silent. The old
+    // instrument gets no more calls once the audio thread has taken the new one, so a note it was playing is dropped.
+    // An invalid channel index is ignored and the instrument is destroyed.
     void setInstrument(int channelIndex, std::unique_ptr<Instrument> instrument);
     // Starts at step 1; does nothing while playing.
     void play();
@@ -49,6 +52,17 @@ public:
     void render(juce::AudioBuffer<float>& buffer, int numSamples);
 
 private:
+    using Instruments = std::array<std::shared_ptr<Instrument>, Project::maxChannels>;
+
+    // What the message thread hands to the audio thread.
+    struct State
+    {
+        Project project;
+        Instruments instruments;
+    };
+
+    [[nodiscard]] Instrument* instrumentAt(int channel) const;
+    void takeNewestState();
     void prepareMixer();
     void clearChannelBuffers(int numSamples);
     void renderSegment(int start, int end);
@@ -57,18 +71,23 @@ private:
     void startStep(int step);
     void releaseGates();
 
+    // Message thread
     double sampleRate = 44100.0; // the same defaults as StepClock, until prepare() is called
     int maximumBlockSize = 512;
+    State pending; // the state the next snapshot publishes
+    RealtimeSnapshot<State> published;
+
+    // Audio thread, apart from the atomics
+    const State* current = nullptr; // the snapshot of the block being rendered
     std::atomic<bool> playing{false};
     std::atomic<bool> restartRequested{false}; // set by stop(), handled at the start of the next render()
     std::atomic<int> playhead{-1};             // the step that started last; only meaningful while playing
-    Project project;
     StepClock clock;
-    std::array<std::unique_ptr<Instrument>, Project::maxChannels> instruments;
     std::array<juce::AudioBuffer<float>, Project::maxChannels> channelBuffers; // stereo, one block each
     std::array<MixerTrackProcessor, Project::maxChannels> channelProcessors;
     MixerTrackProcessor masterProcessor;
-    std::array<bool, Project::maxChannels> gateOpen{}; // noteOn sent and noteOff not yet
+    std::array<const Instrument*, Project::maxChannels> gateOwner{}; // the instrument gateOpen refers to
+    std::array<bool, Project::maxChannels> gateOpen{};               // noteOn sent and noteOff not yet
     std::array<StepEvent, stepsPerPattern> events{};
 };
 } // namespace beatrix
