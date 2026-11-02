@@ -1,18 +1,49 @@
 #include <beatrix/engine/WindowTitle.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
+#include <beatrix/gui/Transport.h>
 #include <beatrix/model/ProductInfo.h>
+#include <beatrix/model/ProjectDocument.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace beatrix
 {
+// Stands in until #60 plays the engine (EngineTransport): remembers play/stop, makes no sound.
+class IdleTransport final : public Transport
+{
+public:
+    void play() override
+    {
+        playing = true;
+    }
+
+    void stop() override
+    {
+        playing = false;
+    }
+
+    [[nodiscard]] bool isPlaying() const override
+    {
+        return playing;
+    }
+
+    [[nodiscard]] int playheadStep() const override
+    {
+        return playing ? 0 : -1;
+    }
+
+private:
+    bool playing = false;
+};
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
-    explicit MainWindow(const juce::String& title) : DocumentWindow(title, colours::graphite, allButtons)
+    MainWindow(const juce::String& title, ProjectDocument& document, Transport& transport)
+        : DocumentWindow(title, colours::graphite, allButtons)
     {
-        auto content = std::make_unique<MainComponent>();
+        auto content = std::make_unique<MainComponent>(document, transport);
         content->setSize(MainComponent::minimumWidth, MainComponent::minimumHeight);
         auto* mainComponent = content.get();
 
@@ -50,7 +81,7 @@ public:
     {
         lookAndFeel = std::make_unique<BeatrixLookAndFeel>();
         juce::LookAndFeel::setDefaultLookAndFeel(lookAndFeel.get());
-        mainWindow = std::make_unique<MainWindow>(windowTitle());
+        mainWindow = std::make_unique<MainWindow>(windowTitle(), document, transport);
     }
 
     void shutdown() override
@@ -61,6 +92,8 @@ public:
     }
 
 private:
+    ProjectDocument document;
+    IdleTransport transport;
     std::unique_ptr<BeatrixLookAndFeel> lookAndFeel;
     std::unique_ptr<MainWindow> mainWindow;
 };
