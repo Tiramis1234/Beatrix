@@ -1,4 +1,5 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/MixerStrip.h>
 #include <beatrix/gui/MixerView.h>
 #include <beatrix/model/InstrumentParams.h>
@@ -6,7 +7,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+#include <cstdlib>
 #include <vector>
+
+#include "support/FakeTransport.h"
 
 namespace
 {
@@ -83,6 +88,13 @@ TEST_CASE("strips_are_laid_out_left_to_right_with_equal_widths")
             CHECK(bounds.getX() > strips[index - 1]->getRight()); // a gap between strips
         }
     }
+    CHECK(strips.front()->getX() == 14); // the view's padding
+    CHECK(strips.front()->getY() == 14);
+    CHECK(view.getHeight() - strips.front()->getBottom() == 14);
+    // Only the rounding remainder of the width (less than one pixel per strip) is left over on the right.
+    CHECK(view.getWidth() - 14 - strips.back()->getRight() < static_cast<int>(strips.size()));
+    CHECK(view.getWidth() - 14 - strips.back()->getRight() >= 0);
+    CHECK(strips[1]->getX() - strips[0]->getRight() == 10); // the gap between strips
     CHECK(strips.front()->getWidth() > 90);
     CHECK(strips.front()->getHeight() > 250);
 }
@@ -406,4 +418,113 @@ TEST_CASE("replacing_the_project_updates_the_strips")
     REQUIRE(fixture.view.stripCount() == 7);
     checkShows(fixture.view.strip(0), {-20.0F, -0.25F, false, true});
     checkShows(fixture.view.strip(6), {-1.0F, 0.0F, false, false});
+}
+
+namespace
+{
+juce::Component& nameLabelOf(beatrix::MixerStrip& strip)
+{
+    auto* label = strip.findChildWithID("name");
+    REQUIRE(label != nullptr);
+    return *label;
+}
+
+bool overlap(const juce::Component& first, const juce::Component& second)
+{
+    return first.getBounds().intersects(second.getBounds());
+}
+} // namespace
+
+TEST_CASE("channel_strip_stacks_name_pan_buttons_and_fader")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+    auto& strip = fixture.view.strip(0);
+    auto& name = nameLabelOf(strip);
+    auto& pan = strip.panControl();
+    auto& mute = strip.muteButton();
+    auto& solo = strip.soloButton();
+    auto& fader = strip.volumeFader();
+
+    CHECK(name.getY() > 0);
+    CHECK(pan.getY() >= name.getBottom());
+    CHECK(mute.getY() >= pan.getBottom());
+    CHECK(solo.getY() == mute.getY());
+    CHECK(mute.getRight() < solo.getX()); // M left of S, with a gap
+    CHECK(fader.getY() >= mute.getBottom());
+    CHECK(fader.getBottom() < strip.getHeight());
+    CHECK(fader.getHeight() > 150);
+    CHECK_FALSE(overlap(name, pan));
+    CHECK_FALSE(overlap(pan, mute));
+    CHECK_FALSE(overlap(mute, solo));
+    CHECK_FALSE(overlap(solo, fader));
+    CHECK_FALSE(overlap(mute, fader));
+
+    for (const auto* component : std::array<const juce::Component*, 3>{&name, &pan, &fader})
+    {
+        CHECK(strip.getLocalBounds().contains(component->getBounds()));
+        CHECK(component->getWidth() > strip.getWidth() / 2);
+    }
+    // The M and S pair is centred under the pan control.
+    CHECK(std::abs((mute.getX() + solo.getRight()) - strip.getWidth()) <= 1);
+}
+
+TEST_CASE("master_fader_lines_up_with_the_channel_faders")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+
+    auto& channel = fixture.view.strip(0).volumeFader();
+    auto& master = fixture.view.strip(8).volumeFader();
+
+    CHECK(master.getY() == channel.getY());
+    CHECK(master.getHeight() == channel.getHeight());
+    CHECK(master.getWidth() == channel.getWidth());
+}
+
+TEST_CASE("controls_have_the_mockup_styles")
+{
+    MixerFixture fixture;
+    auto& strip = fixture.view.strip(0);
+
+    CHECK(strip.volumeFader().getSliderStyle() == juce::Slider::LinearVertical);
+    CHECK(strip.volumeFader().getTextBoxPosition() == juce::Slider::TextBoxBelow);
+    CHECK_FALSE(strip.volumeFader().isTextBoxEditable()); // the dB value is shown, not typed
+    CHECK(strip.panControl().getSliderStyle() == juce::Slider::LinearHorizontal);
+    CHECK(strip.panControl().getTextBoxPosition() == juce::Slider::NoTextBox);
+    CHECK(static_cast<juce::Label&>(nameLabelOf(strip)).getFont().isBold() == false);
+    CHECK(static_cast<juce::Label&>(nameLabelOf(fixture.view.strip(8))).getFont().isBold());
+}
+
+TEST_CASE("strip_is_a_rounded_panel_with_an_outline")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+    auto& strip = fixture.view.strip(0);
+
+    const auto image = strip.createComponentSnapshot(strip.getLocalBounds(), false, 1.0F);
+
+    CHECK(image.getPixelAt(4, strip.getHeight() / 2) == beatrix::colours::panel);
+    CHECK(image.getPixelAt(0, strip.getHeight() / 2) == beatrix::colours::line);
+    CHECK(image.getPixelAt(strip.getWidth() - 1, strip.getHeight() / 2) == beatrix::colours::line);
+    CHECK(image.getPixelAt(strip.getWidth() / 2, 0) == beatrix::colours::line);
+    CHECK(image.getPixelAt(0, 0).getAlpha() == 0); // the corner is rounded
+}
+
+TEST_CASE("main_window_mixer_shows_the_project_strips")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::MainComponent main(document, transport);
+    main.setSize(beatrix::MainComponent::minimumWidth, beatrix::MainComponent::minimumHeight);
+
+    auto& mixer = main.mixerView();
+    CHECK(mixer.stripCount() == 9);
+    for (auto* strip : stripsOf(mixer))
+    {
+        CHECK(mixer.getLocalBounds().contains(strip->getBounds()));
+    }
+
+    mixer.strip(0).volumeFader().setValue(-6.0, juce::sendNotificationSync);
+    CHECK(document.project().channel(0).mixer().volumeDb == -6.0F);
 }
