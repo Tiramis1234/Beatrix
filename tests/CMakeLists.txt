@@ -9,6 +9,7 @@ add_executable(beatrix_tests
     unit/ProductInfoTests.cpp
     unit/ProjectDocumentTests.cpp
     unit/ProjectTests.cpp
+    unit/SamplerInstrumentTests.cpp
     unit/StepClockTests.cpp
     unit/WindowTitleTests.cpp)
 
