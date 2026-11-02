@@ -57,6 +57,18 @@ void checkEmbeddedTypeface(beatrix::BeatrixLookAndFeel& lookAndFeel, const juce:
     REQUIRE(typeface != nullptr);
     CHECK(typeface->getName().containsIgnoreCase(expected));
 }
+
+juce::Font namedFont(const juce::String& name, int style = juce::Font::plain)
+{
+    return {juce::FontOptions(name, 14.0F, style)};
+}
+
+void checkEmbeddedStyle(beatrix::BeatrixLookAndFeel& lookAndFeel, const juce::Font& font,
+                        const juce::String& expectedName, const juce::String& expectedStyle)
+{
+    checkEmbeddedTypeface(lookAndFeel, font, expectedName);
+    CHECK(lookAndFeel.getTypefaceForFont(font)->getStyle() == expectedStyle);
+}
 } // namespace
 
 TEST_CASE("areas_are_stacked_transport_rack_mixer")
@@ -141,4 +153,68 @@ TEST_CASE("look_and_feel_uses_mockup_colours")
     checkEmbeddedTypeface(
         lookAndFeel, juce::Font(juce::FontOptions(beatrix::BeatrixLookAndFeel::monoFontName, 14.0F, juce::Font::plain)),
         beatrix::BeatrixLookAndFeel::monoFontName);
+}
+
+TEST_CASE("look_and_feel_sets_remaining_mockup_colours")
+{
+    beatrix::BeatrixLookAndFeel lookAndFeel;
+
+    CHECK(lookAndFeel.findColour(juce::DocumentWindow::textColourId) == beatrix::colours::cream);
+    CHECK(lookAndFeel.findColour(juce::TextButton::textColourOnId) == beatrix::colours::graphite);
+    CHECK(lookAndFeel.findColour(juce::TextEditor::backgroundColourId) == beatrix::colours::panel);
+    CHECK(lookAndFeel.findColour(juce::TextEditor::textColourId) == beatrix::colours::cream);
+    CHECK(lookAndFeel.findColour(juce::TextEditor::highlightColourId) == beatrix::colours::accent);
+    CHECK(lookAndFeel.findColour(juce::ComboBox::backgroundColourId) == beatrix::colours::panel);
+    CHECK(lookAndFeel.findColour(juce::ComboBox::textColourId) == beatrix::colours::cream);
+    CHECK(lookAndFeel.findColour(juce::ComboBox::outlineColourId) == beatrix::colours::line);
+    CHECK(lookAndFeel.findColour(juce::PopupMenu::backgroundColourId) == beatrix::colours::panel);
+    CHECK(lookAndFeel.findColour(juce::PopupMenu::textColourId) == beatrix::colours::cream);
+    CHECK(lookAndFeel.findColour(juce::PopupMenu::highlightedBackgroundColourId) == beatrix::colours::accent);
+    CHECK(lookAndFeel.findColour(juce::Slider::thumbColourId) == beatrix::colours::cream);
+    CHECK(lookAndFeel.findColour(juce::Slider::trackColourId) == beatrix::colours::line);
+}
+
+TEST_CASE("bold_fonts_use_embedded_bold_faces")
+{
+    beatrix::BeatrixLookAndFeel lookAndFeel;
+
+    checkEmbeddedStyle(lookAndFeel, namedFont(beatrix::BeatrixLookAndFeel::uiFontName, juce::Font::bold),
+                       beatrix::BeatrixLookAndFeel::uiFontName, "Bold");
+    checkEmbeddedStyle(lookAndFeel, namedFont(beatrix::BeatrixLookAndFeel::monoFontName, juce::Font::bold),
+                       beatrix::BeatrixLookAndFeel::monoFontName, "Bold");
+}
+
+TEST_CASE("plain_fonts_use_embedded_regular_faces")
+{
+    beatrix::BeatrixLookAndFeel lookAndFeel;
+
+    checkEmbeddedStyle(lookAndFeel, namedFont(beatrix::BeatrixLookAndFeel::uiFontName),
+                       beatrix::BeatrixLookAndFeel::uiFontName, "Regular");
+    checkEmbeddedStyle(lookAndFeel, namedFont(beatrix::BeatrixLookAndFeel::monoFontName),
+                       beatrix::BeatrixLookAndFeel::monoFontName, "Regular");
+}
+
+TEST_CASE("unknown_font_does_not_use_embedded_faces")
+{
+    beatrix::BeatrixLookAndFeel lookAndFeel;
+
+    // Whatever the system falls back to, it must not be one of the objects the look and feel owns.
+    const auto typeface = lookAndFeel.getTypefaceForFont(namedFont("Beatrix Test Font That Is Not Installed"));
+
+    for (const auto* name : {beatrix::BeatrixLookAndFeel::uiFontName, beatrix::BeatrixLookAndFeel::monoFontName})
+    {
+        CHECK(typeface.get() != lookAndFeel.getTypefaceForFont(namedFont(name)).get());
+    }
+}
+
+TEST_CASE("default_and_named_fonts_share_the_embedded_face")
+{
+    beatrix::BeatrixLookAndFeel lookAndFeel;
+
+    // JUCE can also find the embedded faces by name, so only the identity shows that no lookup took place.
+    const auto ui = lookAndFeel.getTypefaceForFont(namedFont(beatrix::BeatrixLookAndFeel::uiFontName));
+    const auto mono = lookAndFeel.getTypefaceForFont(namedFont(beatrix::BeatrixLookAndFeel::monoFontName));
+
+    CHECK(lookAndFeel.getTypefaceForFont(namedFont(juce::Font::getDefaultSansSerifFontName())).get() == ui.get());
+    CHECK(lookAndFeel.getTypefaceForFont(namedFont(juce::Font::getDefaultMonospacedFontName())).get() == mono.get());
 }
