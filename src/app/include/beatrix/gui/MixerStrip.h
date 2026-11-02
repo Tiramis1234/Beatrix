@@ -1,8 +1,11 @@
 #pragma once
 
-#include <beatrix/model/Project.h>
+#include <beatrix/model/MixerTrack.h>
+#include <beatrix/model/ProjectDocument.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
 
 namespace beatrix
 {
@@ -12,7 +15,7 @@ class MixerStrip final : public juce::Component
 public:
     static constexpr int masterIndex = -1;
 
-    explicit MixerStrip(int channelIndex); // channelIndex or masterIndex
+    MixerStrip(ProjectDocument& document, int channelIndex); // channelIndex or masterIndex
 
     juce::Slider& volumeFader();
     juce::Slider& panControl();
@@ -26,7 +29,10 @@ public:
 
 private:
     [[nodiscard]] bool isMaster() const;
+    [[nodiscard]] MixerTrack trackOf(const Project& project) const;
+    void edit(const std::function<void(MixerTrack&)>& change); // writes the changed track through the document
 
+    ProjectDocument& document_;
     int channelIndex_;
     juce::Label name_;
     juce::Slider pan_;

@@ -15,9 +15,18 @@ constexpr int buttonHeight = 24;
 constexpr int buttonWidth = 28;
 constexpr int valueBoxHeight = 22;
 constexpr float nameFontHeight = 13.0F;
+
+juce::String decibelText(double decibels)
+{
+    if (decibels <= minGainDb)
+    {
+        return juce::String(juce::CharPointer_UTF8("-\xe2\x88\x9e dB")); // minus infinity
+    }
+    return juce::String(decibels, 1) + " dB";
+}
 } // namespace
 
-MixerStrip::MixerStrip(int channelIndex) : channelIndex_(channelIndex)
+MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex) : document_(document), channelIndex_(channelIndex)
 {
     name_.setComponentID("name");
     name_.setJustificationType(juce::Justification::centred);
@@ -39,6 +48,10 @@ MixerStrip::MixerStrip(int channelIndex) : channelIndex_(channelIndex)
     fader_.setSliderStyle(juce::Slider::LinearVertical);
     fader_.setTextBoxStyle(juce::Slider::TextBoxBelow, true, 80, valueBoxHeight);
     fader_.setRange(minGainDb, maxGainDb);
+    fader_.setDoubleClickReturnValue(true, 0.0);
+    fader_.textFromValueFunction = decibelText;
+    fader_.onValueChange = [this]
+    { edit([value = static_cast<float>(fader_.getValue())](MixerTrack& track) { track.volumeDb = value; }); };
     addAndMakeVisible(fader_);
 
     // The master has no pan, mute or solo (ADR-0021).
@@ -102,5 +115,28 @@ void MixerStrip::resized()
 bool MixerStrip::isMaster() const
 {
     return channelIndex_ == masterIndex;
+}
+
+MixerTrack MixerStrip::trackOf(const Project& project) const
+{
+    return isMaster() ? project.master() : project.channel(channelIndex_).mixer();
+}
+
+void MixerStrip::edit(const std::function<void(MixerTrack&)>& change)
+{
+    document_.modify(
+        [this, &change](Project& project)
+        {
+            auto track = trackOf(project);
+            change(track);
+            if (isMaster())
+            {
+                project.setMaster(track);
+            }
+            else
+            {
+                project.channel(channelIndex_).setMixer(track);
+            }
+        });
 }
 } // namespace beatrix

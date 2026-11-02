@@ -13,9 +13,9 @@ MixerView::MixerView(ProjectDocument& document)
     const auto& project = document.project();
     for (int index = 0; index < project.channelCount(); ++index)
     {
-        strips_.push_back(std::make_unique<MixerStrip>(index));
+        strips_.push_back(std::make_unique<MixerStrip>(document, index));
     }
-    strips_.push_back(std::make_unique<MixerStrip>(MixerStrip::masterIndex));
+    strips_.push_back(std::make_unique<MixerStrip>(document, MixerStrip::masterIndex));
 
     for (const auto& strip : strips_)
     {

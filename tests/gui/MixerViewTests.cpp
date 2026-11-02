@@ -1,5 +1,6 @@
 #include <beatrix/gui/MixerStrip.h>
 #include <beatrix/gui/MixerView.h>
+#include <beatrix/model/InstrumentParams.h>
 #include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -102,4 +103,80 @@ TEST_CASE("master_strip_has_only_a_volume_fader")
     CHECK(channel.panControl().isVisible());
     CHECK(channel.muteButton().isVisible());
     CHECK(channel.soloButton().isVisible());
+}
+
+TEST_CASE("fader_ranges_from_silence_to_plus_six_decibels")
+{
+    MixerFixture fixture;
+
+    for (auto* strip : stripsOf(fixture.view))
+    {
+        auto& fader = strip->volumeFader();
+        CHECK(fader.getMinimum() == -60.0);
+        CHECK(fader.getMaximum() == 6.0);
+    }
+}
+
+TEST_CASE("fader_shows_its_value_in_decibels")
+{
+    MixerFixture fixture;
+    auto& fader = fixture.view.strip(0).volumeFader();
+
+    CHECK(fader.getTextFromValue(0.0) == "0.0 dB");
+    CHECK(fader.getTextFromValue(-3.0) == "-3.0 dB");
+    CHECK(fader.getTextFromValue(-6.54) == "-6.5 dB");
+    CHECK(fader.getTextFromValue(6.0) == "6.0 dB");
+    CHECK(fader.getTextFromValue(-59.9) == "-59.9 dB");
+    CHECK(fader.getTextFromValue(-60.0) == juce::String(juce::CharPointer_UTF8("-\xe2\x88\x9e dB")));
+}
+
+TEST_CASE("moving_a_fader_sets_the_track_volume")
+{
+    MixerFixture fixture;
+
+    fixture.view.strip(2).volumeFader().setValue(-3.0, juce::sendNotificationSync);
+
+    const auto& project = fixture.document.project();
+    CHECK(project.channel(2).mixer().volumeDb == -3.0F);
+    for (const auto index : {0, 1, 3, 4, 5, 6, 7})
+    {
+        INFO("channel " << index);
+        CHECK(project.channel(index).mixer() == beatrix::MixerTrack{});
+    }
+    CHECK(project.master() == beatrix::MixerTrack{});
+}
+
+TEST_CASE("moving_the_master_fader_sets_the_master_volume")
+{
+    MixerFixture fixture;
+
+    fixture.view.strip(8).volumeFader().setValue(-7.5, juce::sendNotificationSync);
+
+    const auto& project = fixture.document.project();
+    CHECK(project.master().volumeDb == -7.5F);
+    CHECK(project.master().pan == 0.0F);
+    for (int index = 0; index < project.channelCount(); ++index)
+    {
+        CHECK(project.channel(index).mixer() == beatrix::MixerTrack{});
+    }
+}
+
+TEST_CASE("fader_at_the_bottom_stores_silence")
+{
+    MixerFixture fixture;
+
+    fixture.view.strip(0).volumeFader().setValue(-60.0, juce::sendNotificationSync);
+    CHECK(fixture.document.project().channel(0).mixer().volumeDb == beatrix::minGainDb);
+
+    fixture.view.strip(0).volumeFader().setValue(6.0, juce::sendNotificationSync);
+    CHECK(fixture.document.project().channel(0).mixer().volumeDb == beatrix::maxGainDb);
+}
+
+TEST_CASE("double_click_resets_the_fader_to_zero_decibels")
+{
+    MixerFixture fixture;
+    auto& fader = fixture.view.strip(0).volumeFader();
+
+    CHECK(fader.isDoubleClickReturnEnabled());
+    CHECK(fader.getDoubleClickReturnValue() == 0.0);
 }
