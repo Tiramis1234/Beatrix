@@ -22,6 +22,12 @@ public:
     int advance(int numSamples, std::span<StepEvent> events);
 
 private:
-    std::int64_t position = 0; // samples since reset()
+    [[nodiscard]] double stepLength() const;
+
+    double sampleRate = 44100.0;
+    double bpm = 120.0;
+    std::int64_t position = 0;  // samples since reset()
+    double nextStepStart = 0.0; // exact sample of the next step since reset(), may be fractional
+    int nextStep = 0;
 };
 } // namespace beatrix
