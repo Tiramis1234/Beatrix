@@ -25,6 +25,7 @@ target_include_directories(gui PUBLIC include)
 target_link_libraries(gui PUBLIC beatrix::engine beatrix::model PRIVATE beatrix_binary_data)
 
 beatrix_set_warnings(gui)
+beatrix_enable_mutation(gui)
 
 juce_add_gui_app(app
     PRODUCT_NAME Beatrix

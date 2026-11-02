@@ -29,4 +29,5 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0019](0019-transport-interface-for-the-gui.md)         | Transport interface for the GUI      | Accepted |
 | [0020](0020-channel-instruments-and-naming.md)          | Channel instruments and naming       | Accepted |
 | [0021](0021-mixer-track-state.md)                       | Mixer track state in the model       | Accepted |
+| [0022](0022-mutation-testing-for-the-gui.md)            | Mutation testing for the GUI         | Accepted |
 | [0023](0023-instrument-interface.md)                    | Instrument interface and the engine  | Accepted |

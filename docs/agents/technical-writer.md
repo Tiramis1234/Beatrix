@@ -17,6 +17,7 @@ If the scope is unclear, ask (or, as a subagent, list the question in the report
 
 ## Hard limits
 
+- Never delete files, directories, branches, worktrees, build output or anything else, including temporary files you created (`rm`, `rm -rf`, `git clean`, `git branch -d` and similar), without the co-author's explicit approval. If deletion is needed, stop and ask; as a subagent, return the request in your report.
 - Edit documentation only: `README.md` and files under `docs/`. Never edit source, tests, build files, scripts or [protected files](../../AGENTS.md#protected-files).
 - Accepted ADRs are immutable. Never edit them; write a new ADR only when the co-author asks.
 - Never commit, push, open PRs, comment on issues or move board cards.

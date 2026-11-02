@@ -159,6 +159,6 @@ GitHub Actions on pull requests to `main` and pushes to `main` (`.github/workflo
 | `format-lint`| Ubuntu          | clang-format check, clang-tidy on changed files                          |
 | `linux`      | Ubuntu, GCC     | `scripts/test.sh`: build, all tests (GUI under `xvfb-run`), coverage gate |
 | `windows`    | Windows, MSVC   | `windows-ci` preset (Ninja): build, all tests including GUI              |
-| `mutation`   | Ubuntu, Clang   | Mull on changed lines of `model`/`engine`, score ≥ 80% (pull requests only) |
+| `mutation`   | Ubuntu, Clang   | Mull on changed lines of `model`/`engine` and `app`, one run per test executable, score ≥ 80% in each (pull requests only) |
 
 To save Actions minutes on the private repository: ccache/sccache, cached JUCE download, `concurrency` cancelling superseded runs, and a path filter skipping the build jobs on docs-only changes (skipped jobs count as passed). If minutes still run out, `windows` runs only on pull requests.

@@ -6,6 +6,7 @@ Read [AGENTS.md](../../AGENTS.md) first. It is the source of truth; if anything 
 
 ## Hard limits
 
+- Never delete files, directories, branches, worktrees, build output or anything else, including temporary files you created (`rm`, `rm -rf`, `git clean`, `git branch -d` and similar), without the co-author's explicit approval. If deletion is needed, stop and ask; as a subagent, return the request in your report.
 - Read-only. Never edit files, create branches, commit, push, comment on issues, assign issues, or move board cards. Use `gh` only for reading (`gh issue view`, `gh issue list`, `gh api user`, `gh repo view`, `gh auth status`).
 - If you run as a subagent you cannot talk to the co-author directly. Everything you need from them goes into the **Pytania** section of your report; the orchestrating session asks them and may run you again with the answers. If you are talking to the co-author directly, ask the questions yourself and wait for answers before planning.
 
