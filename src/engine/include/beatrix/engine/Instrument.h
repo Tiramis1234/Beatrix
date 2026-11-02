@@ -6,7 +6,8 @@
 
 namespace beatrix
 {
-// The sound source of one channel. Every method runs on the audio thread, so none may lock, allocate or do I/O.
+// The sound source of one channel. update, noteOn, noteOff and render run on the audio thread, so none of them may
+// lock, allocate or do I/O. prepare runs on the thread that calls Engine::prepare or Engine::setInstrument.
 // After stop() the engine sends noteOff to the notes that are still open and then calls nothing until the next
 // play(). An instrument that ignores noteOff (a one-shot sample) therefore keeps its voice position and may finish
 // its old tail after the next play().

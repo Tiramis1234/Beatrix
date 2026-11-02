@@ -17,7 +17,7 @@ Everything about Beatrix beyond the [README](../README.md). Working rules live i
 | Document                          | Module                                              |
 | --------------------------------- | --------------------------------------------------- |
 | [modules/model.md](modules/model.md)   | `model`: project state                         |
-| [modules/engine.md](modules/engine.md) | `engine`: audio engine (step clock so far)     |
+| [modules/engine.md](modules/engine.md) | `engine`: step clock, instrument interface, render |
 | [modules/app.md](modules/app.md)       | `app`: `beatrix_gui` library and the executable |
 
 ## Guides

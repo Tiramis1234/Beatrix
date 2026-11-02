@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-10-30, `main` at `8d83392`
+- **Last updated:** 2026-11-02, `main` at `87d3202`
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -15,7 +15,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Model       | Mixer track state                               | Done     | #56             | `MixerTrack`, [ADR-0021](adr/0021-mixer-track-state.md)     |
 | Model       | Save and open `.btx` projects                   | Planned  | #45, #46        |                                                             |
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
-| Engine      | Instrument interface, lock-free snapshots       | Planned  | #57, #59        |                                                             |
+| Engine      | Instrument interface and engine render         | Done     | #57             | `Instrument`, `Engine`, see [engine](modules/engine.md) and [ADR-0023](adr/0023-instrument-interface.md); no concrete instruments or audio output yet |
+| Engine      | Lock-free project snapshots                     | Planned  | #59             | `Engine::prepare`, `setProject` and `setInstrument` must not run while a block is rendered until then |
 | Engine      | Sampler: load files, play one-shots             | Planned  | #32, #33, #58   |                                                             |
 | Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
 | Engine      | Volume, pan, mute, solo                         | Planned  | #37, #38, #39   |                                                             |
@@ -43,6 +44,6 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- `engine` does not yet link the JUCE audio modules itself; it gets JUCE through `model` and `beatrix_juce`, which compiles all modules once (`cmake/JuceModules.cmake`). No issue yet.
+- `engine` includes `juce_audio_basics` (`juce::AudioBuffer`) and `juce_core`, but links no JUCE module itself; it gets JUCE through `model` and `beatrix_juce`, which compiles all modules once (`cmake/JuceModules.cmake`). It does not use `juce_dsp` or `juce_audio_formats` yet, which [architecture.md](architecture.md#modules) lists as dependencies. No issue yet.
 - The channel rack and mixer in the [UI mockup](ui/README.md) are empty components in the app (#29, #61); the transport bar has play, stop and tempo but no file name, meter, Audio settings or Export WAV (#45, #40, #36, #47).
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.
