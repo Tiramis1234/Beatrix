@@ -1,4 +1,4 @@
-# ADR-0022: Instrument interface and the engine
+# ADR-0023: Instrument interface and the engine
 
 - **Status:** Accepted
 - **Date:** 2026-11-02
