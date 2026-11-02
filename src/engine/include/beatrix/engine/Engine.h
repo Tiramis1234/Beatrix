@@ -1,10 +1,13 @@
 #pragma once
 
 #include <beatrix/engine/Instrument.h>
+#include <beatrix/engine/StepClock.h>
+#include <beatrix/model/Pattern.h>
 #include <beatrix/model/Project.h>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <array>
 #include <atomic>
 #include <memory>
 
@@ -23,6 +26,12 @@ public:
     void render(juce::AudioBuffer<float>& buffer, int numSamples);
 
 private:
+    void renderSegment(juce::AudioBuffer<float>& buffer, int start, int end);
+
     std::atomic<bool> playing{false};
+    Project project;
+    StepClock clock;
+    std::array<std::unique_ptr<Instrument>, Project::maxChannels> instruments;
+    std::array<StepEvent, stepsPerPattern> events{};
 };
 } // namespace beatrix
