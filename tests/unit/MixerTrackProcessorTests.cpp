@@ -1,0 +1,200 @@
+#include <beatrix/engine/MixerTrackProcessor.h>
+#include <beatrix/model/InstrumentParams.h>
+#include <beatrix/model/MixerTrack.h>
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+namespace
+{
+constexpr double sampleRate = 48000.0;
+constexpr float level = 0.5F;
+
+// The gain of -6 dB, which is a little more than one half.
+const float minusSixDbGain = juce::Decibels::decibelsToGain(-6.0F);
+
+beatrix::MixerTrack trackWithVolume(float volumeDb)
+{
+    beatrix::MixerTrack track;
+    track.volumeDb = volumeDb;
+    return track;
+}
+
+juce::AudioBuffer<float> filledBuffer(int numSamples, float left, float right)
+{
+    juce::AudioBuffer<float> buffer(2, numSamples);
+    juce::FloatVectorOperations::fill(buffer.getWritePointer(0), left, numSamples);
+    juce::FloatVectorOperations::fill(buffer.getWritePointer(1), right, numSamples);
+    return buffer;
+}
+
+juce::AudioBuffer<float> filledBuffer(int numSamples)
+{
+    return filledBuffer(numSamples, level, level);
+}
+
+// True when both channels hold exactly value in [start, end).
+bool hasLevel(const juce::AudioBuffer<float>& buffer, int start, int end, float value)
+{
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        for (int i = start; i < end; ++i)
+        {
+            if (buffer.getSample(channel, i) != value)
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+} // namespace
+
+TEST_CASE("zero_db_leaves_the_signal_unchanged")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(256, 0.25F, -0.75F);
+
+    processor.process(buffer, 0, 256, trackWithVolume(0.0F));
+
+    for (int i = 0; i < 256; ++i)
+    {
+        REQUIRE(buffer.getSample(0, i) == 0.25F);
+        REQUIRE(buffer.getSample(1, i) == -0.75F);
+    }
+}
+
+TEST_CASE("minus_six_db_halves_the_amplitude")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(256, 0.5F, -1.0F);
+
+    processor.process(buffer, 0, 256, trackWithVolume(-6.0F));
+
+    // The first block takes the volume at once: the track does not fade in when playback starts.
+    for (int i = 0; i < 256; ++i)
+    {
+        REQUIRE(buffer.getSample(0, i) == Catch::Approx(0.5F * minusSixDbGain).margin(1e-6));
+        REQUIRE(buffer.getSample(1, i) == Catch::Approx(-1.0F * minusSixDbGain).margin(1e-6));
+    }
+    CHECK(buffer.getSample(0, 0) == Catch::Approx(0.25F).margin(0.002));
+}
+
+TEST_CASE("maximum_volume_boosts_by_six_db")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(64);
+
+    processor.process(buffer, 0, 64, trackWithVolume(beatrix::maxGainDb));
+
+    CHECK(buffer.getSample(0, 63) == Catch::Approx(level * juce::Decibels::decibelsToGain(6.0F)).margin(1e-6));
+    CHECK(buffer.getSample(1, 63) == Catch::Approx(1.0F).margin(0.01));
+}
+
+TEST_CASE("minimum_volume_is_silent")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+
+    SECTION("at_the_minimum")
+    {
+        auto buffer = filledBuffer(256);
+
+        processor.process(buffer, 0, 256, trackWithVolume(beatrix::minGainDb));
+
+        CHECK(hasLevel(buffer, 0, 256, 0.0F));
+    }
+
+    SECTION("just_above_the_minimum")
+    {
+        auto buffer = filledBuffer(256);
+
+        processor.process(buffer, 0, 256, trackWithVolume(beatrix::minGainDb + 1.0F));
+
+        CHECK(buffer.getSample(0, 255) > 0.0F);
+        CHECK(buffer.getSample(0, 255) < 0.001F);
+    }
+}
+
+TEST_CASE("only_the_given_range_is_changed")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(128);
+
+    processor.process(buffer, 32, 64, trackWithVolume(beatrix::minGainDb));
+
+    CHECK(hasLevel(buffer, 0, 32, level));
+    CHECK(hasLevel(buffer, 32, 96, 0.0F));
+    CHECK(hasLevel(buffer, 96, 128, level));
+}
+
+TEST_CASE("volume_change_is_smoothed_without_jumps")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate); // 20 ms are 960 samples
+    auto settle = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(settle, 0, 64, trackWithVolume(0.0F));
+
+    auto buffer = filledBuffer(2048, 1.0F, 1.0F);
+    processor.process(buffer, 0, 2048, trackWithVolume(beatrix::minGainDb));
+
+    // The gain falls in even steps from 1 to 0 over about 20 ms, then stays at 0.
+    CHECK(buffer.getSample(0, 0) > 0.99F);
+    CHECK(buffer.getSample(0, 480) == Catch::Approx(0.5F).margin(0.02));
+    CHECK(buffer.getSample(0, 960) < 0.01F);
+    CHECK(hasLevel(buffer, 1000, 2048, 0.0F));
+    float previous = 1.0F;
+    for (int i = 0; i < 2048; ++i)
+    {
+        const float value = buffer.getSample(0, i);
+        REQUIRE(value <= previous);
+        REQUIRE(previous - value < 0.0015F); // 1 / 960 per sample, so no click
+        REQUIRE(buffer.getSample(1, i) == value);
+        previous = value;
+    }
+}
+
+TEST_CASE("smoothing_goes_up_too_and_continues_across_blocks")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto settle = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(settle, 0, 64, trackWithVolume(beatrix::minGainDb));
+
+    auto first = filledBuffer(480, 1.0F, 1.0F);
+    auto second = filledBuffer(480, 1.0F, 1.0F);
+    processor.process(first, 0, 480, trackWithVolume(0.0F));
+    processor.process(second, 0, 480, trackWithVolume(0.0F));
+
+    // Halfway up after the first block, and the second block carries on from there.
+    CHECK(first.getSample(0, 0) < 0.01F);
+    CHECK(first.getSample(0, 479) == Catch::Approx(0.5F).margin(0.02));
+    CHECK(second.getSample(0, 0) == Catch::Approx(first.getSample(0, 479) + (1.0F / 960.0F)).margin(1e-4));
+    CHECK(second.getSample(0, 479) > 0.99F);
+}
+
+TEST_CASE("prepare_sets_the_ramp_length_and_forgets_the_old_volume")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto settle = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(settle, 0, 64, trackWithVolume(0.0F));
+
+    processor.prepare(96000.0); // 20 ms are 1920 samples
+    auto buffer = filledBuffer(2048, 1.0F, 1.0F);
+    processor.process(buffer, 0, 2048, trackWithVolume(-6.0F));
+    // The first block after prepare() starts at the new volume.
+    CHECK(hasLevel(buffer, 0, 2048, buffer.getSample(0, 0)));
+    CHECK(buffer.getSample(0, 0) == Catch::Approx(minusSixDbGain).margin(1e-6));
+
+    auto ramp = filledBuffer(2048, 1.0F, 1.0F);
+    processor.process(ramp, 0, 2048, trackWithVolume(beatrix::minGainDb));
+    CHECK(ramp.getSample(0, 960) > 0.2F);
+    CHECK(ramp.getSample(0, 960) < 0.35F);
+    CHECK(ramp.getSample(0, 1919) < 0.01F);
+}
