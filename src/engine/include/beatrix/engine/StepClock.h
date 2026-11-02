@@ -1,5 +1,7 @@
 #pragma once
 
+#include <beatrix/model/Project.h>
+
 #include <cstdint>
 #include <span>
 
@@ -26,11 +28,11 @@ private:
     [[nodiscard]] double nextStepStart() const;
 
     double sampleRate = 44100.0;
-    double bpm = 120.0;            // tempo of the current step
-    double pendingBpm = 120.0;     // set by setTempo(), applied when the next step starts
-    std::int64_t position = 0;     // samples since reset()
-    double segmentStart = 0.0;     // exact sample where the current tempo started, since reset()
-    std::int64_t segmentSteps = 0; // steps started since segmentStart
+    double bpm = Project::defaultTempo;        // tempo of the current step
+    double pendingBpm = Project::defaultTempo; // set by setTempo(), applied when the next step starts
+    std::int64_t position = 0;                 // samples since reset()
+    double segmentStart = 0.0;                 // exact sample where the current tempo started, since reset()
+    std::int64_t segmentSteps = 0;             // steps started since segmentStart
     int nextStep = 0;
 };
 } // namespace beatrix
