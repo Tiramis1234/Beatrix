@@ -37,3 +37,23 @@ TEST_CASE("play_button_starts_the_transport")
     CHECK(transport.isPlaying());
     CHECK(play.getToggleState()); // pink while playing
 }
+
+TEST_CASE("stop_button_stops_and_counter_shows_step_one")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& play = child<juce::Button>(bar, "play");
+    auto& counter = child<juce::Label>(bar, "stepCounter");
+
+    transport.step = 5;
+    click(play);
+    REQUIRE(counter.getText() == "06 / 16");
+
+    click(child<juce::Button>(bar, "stop"));
+
+    CHECK(transport.stopCalls == 1);
+    CHECK_FALSE(transport.isPlaying());
+    CHECK_FALSE(play.getToggleState());
+    CHECK(counter.getText() == "01 / 16");
+}

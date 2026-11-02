@@ -32,7 +32,10 @@ private:
 
     ProjectDocument& document_;
     Transport& transport_;
+    IconButton stop_;
     IconButton play_;
+    juce::Label stepCaption_;
+    juce::Label stepCounter_;
 
     JUCE_LEAK_DETECTOR(TransportBar)
 };
