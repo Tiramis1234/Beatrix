@@ -1,5 +1,4 @@
 #include <beatrix/engine/InstrumentFactory.h>
-
 #include <beatrix/engine/SamplerInstrument.h>
 #include <beatrix/model/InstrumentParams.h>
 
