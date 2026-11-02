@@ -180,3 +180,46 @@ TEST_CASE("double_click_resets_the_fader_to_zero_decibels")
     CHECK(fader.isDoubleClickReturnEnabled());
     CHECK(fader.getDoubleClickReturnValue() == 0.0);
 }
+
+TEST_CASE("pan_control_ranges_from_hard_left_to_hard_right")
+{
+    MixerFixture fixture;
+    auto& pan = fixture.view.strip(0).panControl();
+
+    CHECK(pan.getMinimum() == -1.0);
+    CHECK(pan.getMaximum() == 1.0);
+    CHECK(pan.isDoubleClickReturnEnabled());
+    CHECK(pan.getDoubleClickReturnValue() == 0.0);
+}
+
+TEST_CASE("moving_the_pan_control_sets_the_track_pan")
+{
+    MixerFixture fixture;
+
+    fixture.view.strip(4).panControl().setValue(-0.5, juce::sendNotificationSync);
+
+    const auto& project = fixture.document.project();
+    CHECK(project.channel(4).mixer().pan == -0.5F);
+    CHECK(project.channel(4).mixer().volumeDb == 0.0F);
+    for (const auto index : {0, 1, 2, 3, 5, 6, 7})
+    {
+        INFO("channel " << index);
+        CHECK(project.channel(index).mixer() == beatrix::MixerTrack{});
+    }
+    CHECK(project.master() == beatrix::MixerTrack{});
+
+    fixture.view.strip(4).panControl().setValue(1.0, juce::sendNotificationSync);
+    CHECK(fixture.document.project().channel(4).mixer().pan == 1.0F);
+}
+
+TEST_CASE("pan_and_volume_edits_keep_each_other")
+{
+    MixerFixture fixture;
+
+    fixture.view.strip(1).volumeFader().setValue(-9.0, juce::sendNotificationSync);
+    fixture.view.strip(1).panControl().setValue(0.25, juce::sendNotificationSync);
+
+    const auto track = fixture.document.project().channel(1).mixer();
+    CHECK(track.volumeDb == -9.0F);
+    CHECK(track.pan == 0.25F);
+}

@@ -37,6 +37,9 @@ MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex) : document_(
     pan_.setSliderStyle(juce::Slider::LinearHorizontal);
     pan_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
     pan_.setRange(-1.0, 1.0);
+    pan_.setDoubleClickReturnValue(true, 0.0);
+    pan_.onValueChange = [this]
+    { edit([value = static_cast<float>(pan_.getValue())](MixerTrack& track) { track.pan = value; }); };
     addChildComponent(pan_);
 
     mute_.setClickingTogglesState(true);
