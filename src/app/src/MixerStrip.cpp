@@ -92,6 +92,12 @@ juce::Button& MixerStrip::soloButton()
 void MixerStrip::refresh(const Project& project)
 {
     name_.setText(isMaster() ? "Master" : project.channel(channelIndex_).name(), juce::dontSendNotification);
+
+    const auto track = trackOf(project);
+    fader_.setValue(track.volumeDb, juce::dontSendNotification);
+    pan_.setValue(track.pan, juce::dontSendNotification);
+    mute_.setToggleState(track.mute, juce::dontSendNotification);
+    solo_.setToggleState(track.solo, juce::dontSendNotification);
 }
 
 void MixerStrip::paint(juce::Graphics& g)

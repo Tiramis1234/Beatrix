@@ -273,3 +273,137 @@ TEST_CASE("mute_and_solo_buttons_are_labelled_and_coloured_like_the_mockup")
     CHECK(strip.muteButton().findColour(juce::TextButton::buttonOnColourId) == beatrix::colours::accent);
     CHECK(strip.soloButton().findColour(juce::TextButton::buttonOnColourId) == beatrix::colours::cream);
 }
+
+namespace
+{
+struct ChangeCounter final : beatrix::ProjectDocument::Listener
+{
+    void projectChanged(const beatrix::Project& /*project*/) override
+    {
+        ++changes;
+    }
+
+    int changes = 0;
+};
+
+void checkShows(beatrix::MixerStrip& strip, const beatrix::MixerTrack& track)
+{
+    CHECK(static_cast<float>(strip.volumeFader().getValue()) == track.volumeDb);
+    CHECK(static_cast<float>(strip.panControl().getValue()) == track.pan);
+    CHECK(strip.muteButton().getToggleState() == track.mute);
+    CHECK(strip.soloButton().getToggleState() == track.solo);
+}
+} // namespace
+
+TEST_CASE("model_change_updates_the_strip_controls")
+{
+    MixerFixture fixture;
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+
+    fixture.document.modify(
+        [](beatrix::Project& project)
+        {
+            project.channel(1).setMixer({-8.0F, 0.5F, true, true});
+            project.channel(1).setName("Snare");
+            project.channel(5).setMixer({-1.5F, -1.0F, false, true});
+            project.setMaster({-2.0F, 0.0F, false, false});
+        });
+
+    CHECK(counter.changes == 1); // updating the controls does not write back to the model
+    checkShows(fixture.view.strip(0), beatrix::MixerTrack{});
+    checkShows(fixture.view.strip(1), {-8.0F, 0.5F, true, true});
+    checkShows(fixture.view.strip(5), {-1.5F, -1.0F, false, true});
+    checkShows(fixture.view.strip(8), {-2.0F, 0.0F, false, false});
+    CHECK(nameOf(fixture.view.strip(1)) == "Snare");
+    CHECK(nameOf(fixture.view.strip(0)) == "Channel 1");
+    CHECK(fixture.view.strip(1).volumeFader().getTextFromValue(fixture.view.strip(1).volumeFader().getValue()) ==
+          "-8.0 dB");
+
+    fixture.document.modify([](beatrix::Project& project) { project.channel(1).setMixer(beatrix::MixerTrack{}); });
+    checkShows(fixture.view.strip(1), beatrix::MixerTrack{});
+    CHECK(counter.changes == 2);
+    fixture.document.removeListener(&counter);
+}
+
+TEST_CASE("controls_show_the_model_when_the_view_opens")
+{
+    beatrix::ProjectDocument document;
+    document.modify(
+        [](beatrix::Project& project)
+        {
+            project.channel(2).setMixer({-4.5F, 0.75F, true, false});
+            project.setMaster({3.0F, 0.0F, false, false});
+        });
+
+    beatrix::MixerView view(document);
+
+    checkShows(view.strip(2), {-4.5F, 0.75F, true, false});
+    checkShows(view.strip(8), {3.0F, 0.0F, false, false});
+    checkShows(view.strip(0), beatrix::MixerTrack{});
+}
+
+TEST_CASE("a_mixer_edit_shows_in_the_other_controls_of_the_strip")
+{
+    MixerFixture fixture;
+    auto& strip = fixture.view.strip(2);
+
+    strip.volumeFader().setValue(-5.0, juce::sendNotificationSync);
+    strip.muteButton().setToggleState(true, juce::sendNotificationSync);
+
+    checkShows(strip, {-5.0F, 0.0F, true, false});
+    CHECK(fixture.document.project().channel(2).mixer() == beatrix::MixerTrack{-5.0F, 0.0F, true, false});
+}
+
+TEST_CASE("unrelated_project_changes_keep_the_strips")
+{
+    MixerFixture fixture;
+    const auto before = stripsOf(fixture.view);
+
+    fixture.document.modify([](beatrix::Project& project) { project.setTempo(133.0); });
+
+    CHECK(stripsOf(fixture.view) == before);
+}
+
+TEST_CASE("removing_and_adding_a_channel_updates_the_strips")
+{
+    MixerFixture fixture;
+    auto& view = fixture.view;
+    view.setSize(1024, 380);
+
+    fixture.document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(7)); });
+
+    REQUIRE(view.stripCount() == 8);
+    CHECK(nameOf(view.strip(6)) == "Channel 7");
+    CHECK(nameOf(view.strip(7)) == "Master");
+    CHECK(view.getNumChildComponents() == 8);
+    CHECK(view.strip(0).getWidth() > 105); // the remaining strips share the width
+    CHECK(view.strip(7).getRight() <= view.getWidth());
+
+    fixture.document.modify([](beatrix::Project& project) { REQUIRE(project.addChannel()); });
+
+    REQUIRE(view.stripCount() == 9);
+    CHECK(nameOf(view.strip(7)) == "Channel 8");
+    CHECK(nameOf(view.strip(8)) == "Master");
+    CHECK(view.getNumChildComponents() == 9);
+    CHECK(view.strip(7).isVisible());
+
+    view.strip(7).volumeFader().setValue(-12.0, juce::sendNotificationSync);
+    CHECK(fixture.document.project().channel(7).mixer().volumeDb == -12.0F);
+}
+
+TEST_CASE("replacing_the_project_updates_the_strips")
+{
+    MixerFixture fixture;
+    beatrix::Project project;
+    REQUIRE(project.removeChannel(7));
+    REQUIRE(project.removeChannel(6));
+    project.channel(0).setMixer({-20.0F, -0.25F, false, true});
+    project.setMaster({-1.0F, 0.0F, false, false});
+
+    fixture.document.replace(project);
+
+    REQUIRE(fixture.view.stripCount() == 7);
+    checkShows(fixture.view.strip(0), {-20.0F, -0.25F, false, true});
+    checkShows(fixture.view.strip(6), {-1.0F, 0.0F, false, false});
+}
