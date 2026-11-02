@@ -14,7 +14,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Model       | Channel names, instruments and parameters       | Planned  | #55             |                                                             |
 | Model       | Mixer track state                               | Planned  | #56             |                                                             |
 | Model       | Save and open `.btx` projects                   | Planned  | #45, #46        |                                                             |
-| Engine      | Sample-accurate step clock                      | Planned  | #30             | The engine has no audio code yet, see [engine](modules/engine.md) |
+| Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
 | Engine      | Instrument interface, lock-free snapshots       | Planned  | #57, #59        |                                                             |
 | Engine      | Sampler: load files, play one-shots             | Planned  | #32, #33, #58   |                                                             |
 | Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
