@@ -1,7 +1,12 @@
 #include <beatrix/engine/Engine.h>
 
+#include <atomic>
+
 namespace beatrix
 {
+// What the message thread shares with the audio thread must never block it.
+static_assert(std::atomic<bool>::is_always_lock_free);
+
 void Engine::prepare(double /*sampleRate*/, int /*maximumBlockSize*/)
 {
 }
@@ -14,9 +19,19 @@ void Engine::setInstrument(int /*channelIndex*/, std::unique_ptr<Instrument> /*i
 {
 }
 
+void Engine::play()
+{
+    playing = true;
+}
+
+void Engine::stop()
+{
+    playing = false;
+}
+
 bool Engine::isPlaying() const
 {
-    return false;
+    return playing;
 }
 
 int Engine::playheadStep() const

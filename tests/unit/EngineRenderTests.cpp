@@ -66,3 +66,21 @@ TEST_CASE("stopped_engine_renders_silence")
     CHECK_FALSE(engine.isPlaying());
     CHECK(engine.playheadStep() == -1);
 }
+
+TEST_CASE("play_and_stop_change_is_playing")
+{
+    beatrix::Engine engine;
+    CHECK_FALSE(engine.isPlaying());
+
+    engine.stop();
+    CHECK_FALSE(engine.isPlaying());
+
+    engine.play();
+    CHECK(engine.isPlaying());
+
+    engine.play();
+    CHECK(engine.isPlaying());
+
+    engine.stop();
+    CHECK_FALSE(engine.isPlaying());
+}
