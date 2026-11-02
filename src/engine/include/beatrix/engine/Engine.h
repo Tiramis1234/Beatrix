@@ -32,7 +32,7 @@ public:
     // Starts at step 1; does nothing while playing.
     void play();
     // The next play() starts at step 1 again. The notes that are still open get noteOff at the next render(), which
-    // only clears the buffer while stopped. Does nothing while stopped.
+    // only clears the buffer while stopped. Stopping a stopped engine has no visible effect.
     void stop();
     [[nodiscard]] bool isPlaying() const;
     // The step (0 to 15) that started last, 0 right after play(), or -1 when stopped. After a quick stop() and play()

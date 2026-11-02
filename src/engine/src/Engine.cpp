@@ -59,11 +59,8 @@ void Engine::play()
 
 void Engine::stop()
 {
-    if (playing)
-    {
-        playing = false;
-        restartRequested = true;
-    }
+    playing = false;
+    restartRequested = true;
 }
 
 bool Engine::isPlaying() const
