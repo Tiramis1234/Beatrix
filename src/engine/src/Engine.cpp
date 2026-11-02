@@ -1,5 +1,7 @@
 #include <beatrix/engine/Engine.h>
 
+#include <juce_core/juce_core.h>
+
 #include <atomic>
 #include <cstddef>
 #include <utility>
@@ -30,7 +32,15 @@ void Engine::setProject(const Project& snapshot)
 
 void Engine::setInstrument(int channelIndex, std::unique_ptr<Instrument> instrument)
 {
-    auto& slot = instruments.at(static_cast<std::size_t>(channelIndex));
+    if (channelIndex < 0 || channelIndex >= Project::maxChannels)
+    {
+        jassertfalse; // GCOVR_EXCL_BR_LINE: the branch that breaks into a debugger is never taken in tests
+        return;
+    }
+
+    const auto index = static_cast<std::size_t>(channelIndex);
+    gateOpen.at(index) = false; // a note of the old instrument is dropped with it
+    auto& slot = instruments.at(index);
     slot = std::move(instrument);
     if (slot)
     {

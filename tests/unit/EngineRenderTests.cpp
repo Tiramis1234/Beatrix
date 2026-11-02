@@ -434,3 +434,115 @@ TEST_CASE("prepare_reaches_every_instrument")
     CHECK(second.preparedMaximumBlockSize == 128);
     CHECK(second.prepareCalls == 2);
 }
+TEST_CASE("channel_without_instrument_is_skipped")
+{
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(0, true);
+    project.channel(1).pattern().setStep(0, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 1); // channel 0 has no instrument
+    engine.play();
+
+    renderBlocks(engine, 2);
+
+    CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{0});
+}
+
+TEST_CASE("instruments_beyond_the_project_channels_are_ignored")
+{
+    beatrix::Project project;
+    REQUIRE(project.removeChannel(7)); // 7 channels are left
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& last = addFake(engine, 6, 0.25F);
+    FakeInstrument& beyond = addFake(engine, 7, 0.5F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, 512);
+
+    engine.render(buffer, 512);
+
+    CHECK_FALSE(last.calls.empty());
+    CHECK(beyond.calls.empty());
+    CHECK(hasLevel(buffer, 0, 512, 0.25F));
+}
+
+TEST_CASE("set_instrument_ignores_invalid_channel_index")
+{
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(0, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& valid = addFake(engine, 0, 0.5F);
+
+    bool negativeDestroyed = false;
+    bool tooLargeDestroyed = false;
+    engine.setInstrument(-1, std::make_unique<FakeInstrument>(0.25F, &negativeDestroyed));
+    engine.setInstrument(beatrix::Project::maxChannels, std::make_unique<FakeInstrument>(0.25F, &tooLargeDestroyed));
+
+    // The engine does not keep them, and the instrument of the valid channel is not touched.
+    CHECK(negativeDestroyed);
+    CHECK(tooLargeDestroyed);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, 512);
+    engine.render(buffer, 512);
+    CHECK(valid.noteOnSamples() == std::vector<std::int64_t>{0});
+    CHECK(hasLevel(buffer, 0, 512, 0.5F));
+}
+
+TEST_CASE("replacing_an_instrument_uses_the_new_one")
+{
+    beatrix::Project project;
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+
+    SECTION("the_new_instrument_plays_and_the_old_one_is_destroyed")
+    {
+        project.channel(0).pattern().setStep(0, true);
+        engine.setProject(project);
+        bool replacedDestroyed = false;
+        engine.setInstrument(0, std::make_unique<FakeInstrument>(0.0F, &replacedDestroyed));
+        FakeInstrument& replacement = addFake(engine, 0);
+        CHECK(replacedDestroyed);
+
+        engine.play();
+        renderBlocks(engine, 1);
+
+        CHECK(replacement.noteOnSamples() == std::vector<std::int64_t>{0});
+    }
+
+    SECTION("an_open_gate_is_not_closed_on_the_new_instrument")
+    {
+        project.channel(0).pattern().setStep(1, true);
+        engine.setProject(project);
+        addFake(engine, 0);
+        engine.play();
+        renderBlocks(engine, 14); // 7168 samples: the gate of step 1 is open
+        engine.stop();
+
+        FakeInstrument& replacement = addFake(engine, 0);
+        renderBlocks(engine, 1); // a stopped block closes the open gates
+
+        CHECK(replacement.calls.empty());
+    }
+
+    SECTION("removing_an_instrument_with_an_open_gate_does_not_break_the_engine")
+    {
+        project.channel(0).pattern().setStep(1, true);
+        engine.setProject(project);
+        bool removedDestroyed = false;
+        engine.setInstrument(0, std::make_unique<FakeInstrument>(0.0F, &removedDestroyed));
+        engine.play();
+        renderBlocks(engine, 14); // 7168 samples: the gate of step 1 is open
+        engine.stop();
+
+        engine.setInstrument(0, nullptr);
+        renderBlocks(engine, 1);
+
+        CHECK(removedDestroyed);
+        CHECK_FALSE(engine.isPlaying());
+    }
+}
