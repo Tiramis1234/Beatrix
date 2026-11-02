@@ -31,7 +31,11 @@ void Engine::play()
 
 void Engine::stop()
 {
-    playing = false;
+    if (playing)
+    {
+        playing = false;
+        restartRequested = true;
+    }
 }
 
 bool Engine::isPlaying() const
@@ -47,6 +51,13 @@ int Engine::playheadStep() const
 void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
 {
     buffer.clear(0, numSamples);
+    // stop() leaves the clock alone because only the audio thread may touch it: the restart happens here.
+    if (restartRequested.exchange(false))
+    {
+        releaseGates();
+        clock.reset();
+    }
+
     if (!playing)
     {
         return;
@@ -86,6 +97,19 @@ void Engine::startStep(int step)
         if (isOn)
         {
             instrument->noteOn();
+        }
+    }
+}
+
+// A gate is only open while its instrument exists, so no instrument is missing here.
+void Engine::releaseGates()
+{
+    for (std::size_t index = 0; index < gateOpen.size(); ++index)
+    {
+        if (gateOpen.at(index))
+        {
+            instruments.at(index)->noteOff();
+            gateOpen.at(index) = false;
         }
     }
 }

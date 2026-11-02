@@ -28,8 +28,10 @@ public:
 private:
     void renderSegment(juce::AudioBuffer<float>& buffer, int start, int end);
     void startStep(int step);
+    void releaseGates();
 
     std::atomic<bool> playing{false};
+    std::atomic<bool> restartRequested{false}; // set by stop(), handled at the start of the next render()
     Project project;
     StepClock clock;
     std::array<std::unique_ptr<Instrument>, Project::maxChannels> instruments;

@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -234,4 +235,97 @@ TEST_CASE("consecutive_active_steps_send_note_off_before_note_on")
     CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 6000},
                                           {.on = false, .sample = 12000},
                                           {.on = true, .sample = 12000}});
+}
+TEST_CASE("play_after_stop_starts_at_step_one")
+{
+    using Note = FakeInstrument::Note;
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(0, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+    renderBlocks(engine, 14); // 7168 samples, a bit more than one step
+    REQUIRE(fake.notes == std::vector<Note>{{.on = true, .sample = 0}, {.on = false, .sample = 6000}});
+    engine.stop();
+
+    SECTION("play_right_after_stop")
+    {
+        engine.play();
+    }
+
+    SECTION("play_after_a_stopped_block")
+    {
+        renderBlocks(engine, 1);
+        engine.play();
+    }
+
+    // Either way playback starts again with step 1 at the first sample.
+    fake.clearRecording();
+    renderBlocks(engine, 12); // 6144 samples
+    CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 0}, {.on = false, .sample = 6000}});
+}
+
+TEST_CASE("play_while_playing_does_not_restart")
+{
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(2, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+    renderBlocks(engine, 14); // 7168 samples
+
+    // Already playing, so nothing changes: step 2 still starts at sample 12000 of the run (12288 samples in all).
+    // A restart would have moved it to 7168 + 12000.
+    engine.play();
+    renderBlocks(engine, 10);
+
+    CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{12000});
+}
+
+TEST_CASE("stop_sends_note_off_to_open_gates")
+{
+    using Call = FakeInstrument::Call;
+    using Note = FakeInstrument::Note;
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(1, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0, 0.5F);
+    engine.play();
+    renderBlocks(engine, 14); // 7168 samples: step 1 started at 6000 and its gate is still open
+    REQUIRE(fake.notes == std::vector<Note>{{.on = true, .sample = 6000}});
+
+    SECTION("a_stopped_block_closes_the_gate_and_stays_silent")
+    {
+        const std::size_t callsBefore = fake.calls.size();
+        engine.stop();
+        juce::AudioBuffer<float> buffer(2, 512);
+        fill(buffer, 0.25F);
+
+        engine.render(buffer, 512);
+
+        CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 6000}, {.on = false, .sample = 7168}});
+        CHECK(fake.calls.size() == callsBefore + 1); // only the noteOff: no update and no render
+        CHECK(hasLevel(buffer, 0, 512, 0.0F));
+
+        engine.render(buffer, 512); // the gate is closed now, so a second stopped block does nothing
+        CHECK(fake.calls.size() == callsBefore + 1);
+    }
+
+    SECTION("a_restart_closes_the_gate_before_anything_else")
+    {
+        fake.clearRecording();
+        engine.stop();
+        engine.play(); // no block in between
+
+        renderBlocks(engine, 1);
+
+        REQUIRE_FALSE(fake.calls.empty());
+        CHECK(fake.calls.front() == Call::noteOff);
+    }
 }
