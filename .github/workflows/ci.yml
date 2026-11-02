@@ -167,8 +167,20 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
+          set -o pipefail
+          # Mull skips files missing from gitDiffRef, so diff against the base plus empty copies of added files (ADR-0018).
+          export GIT_INDEX_FILE="$RUNNER_TEMP/mull-base-index"
+          git read-tree "origin/$BASE_REF"
+          empty=$(git hash-object -w /dev/null)
+          git diff --name-only --no-renames --diff-filter=A -z "origin/$BASE_REF" HEAD |
+            while IFS= read -r -d '' file; do
+              git update-index --add --cacheinfo "100644,$empty,$file"
+            done
+          tree=$(git write-tree)
+          unset GIT_INDEX_FILE
+          base=$(git -c user.name=ci -c user.email=ci@localhost commit-tree "$tree" -p "origin/$BASE_REF" -m "mull base")
           config="$RUNNER_TEMP/mull.yml"
-          { cat mull.yml; echo "gitDiffRef: origin/$BASE_REF"; echo "gitProjectRoot: $GITHUB_WORKSPACE"; } > "$config"
+          { cat mull.yml; echo "gitDiffRef: $base"; echo "gitProjectRoot: $GITHUB_WORKSPACE"; } > "$config"
           echo "MULL_CONFIG=$config" >> "$GITHUB_ENV"
       - name: Configure
         run: cmake --preset linux-mutation -DFETCHCONTENT_BASE_DIR="$DEPS_DIR"
