@@ -1,0 +1,32 @@
+#pragma once
+
+#include <beatrix/engine/Instrument.h>
+#include <beatrix/model/Channel.h>
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <memory>
+
+namespace beatrix
+{
+// Plays one sample from start to end on every noteOn. There is one voice: a new noteOn cuts the previous one, and
+// noteOff is ignored. A mono sample plays on both output channels.
+class SamplerInstrument final : public Instrument
+{
+public:
+    // The buffer is already at the engine sample rate (see #32). Call it before playback; it cuts a playing voice.
+    // A buffer without channels counts as no sample.
+    void setSample(std::shared_ptr<const juce::AudioBuffer<float>> newSample);
+    void prepare(double sampleRate, int maximumBlockSize) override;
+    void update(const Channel& channel) override;
+    void noteOn() override;
+    void noteOff() override;
+    void render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
+
+private:
+    std::shared_ptr<const juce::AudioBuffer<float>> sample;
+    float gain = 1.0F;
+    int position = 0;
+    bool voiceActive = false;
+};
+} // namespace beatrix

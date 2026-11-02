@@ -2,13 +2,19 @@ include(Catch)
 
 add_executable(beatrix_tests
     unit/ChannelTests.cpp
+    unit/EngineBridgeTests.cpp
+    unit/EngineMixTests.cpp
     unit/EngineRenderTests.cpp
+    unit/InstrumentFactoryTests.cpp
     unit/InstrumentParamsTests.cpp
+    unit/MixerTrackProcessorTests.cpp
     unit/MixerTrackTests.cpp
     unit/PatternTests.cpp
     unit/ProductInfoTests.cpp
     unit/ProjectDocumentTests.cpp
     unit/ProjectTests.cpp
+    unit/RealtimeSnapshotTests.cpp
+    unit/SamplerInstrumentTests.cpp
     unit/StepClockTests.cpp
     unit/WindowTitleTests.cpp)
 
