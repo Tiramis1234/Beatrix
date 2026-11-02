@@ -26,6 +26,6 @@ A sampler channel has to play its sample on every active step. The `Instrument` 
 ## Consequences
 
 - After `stop()` the engine calls the sampler no more until the next `play()`, and `noteOff` does not stop it, so a sample that was still playing at `stop()` can finish its tail after the next `play()` unless a `noteOn` cuts it first. This is the limitation described in [ADR-0023](0023-instrument-interface.md).
-- `setSample` changes data that `render` reads, so it must not be called while a block is rendered. Making it safe during playback is #59.
+- `setSample` changes data that `render` reads, so it must not be called while a block is rendered. To swap a sample during playback, give the engine a new instrument with `Engine::setInstrument`, which is safe since [ADR-0024](0024-realtime-snapshot-handoff.md); keeping the sample in a `RealtimeSnapshot` inside the instrument is a follow-up.
 - The factory test for synth channels (`nullptr`) has to change when #41 adds the synth.
-- The mixer settings of the channel (volume, pan, mute and solo) are not applied here; they belong to the mixer (#37 to #39).
+- The mixer settings of the channel (volume, and later pan, mute and solo) are not applied here; the engine applies them to the output of the instrument ([ADR-0025](0025-track-and-master-volume.md)).

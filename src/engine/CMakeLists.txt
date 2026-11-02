@@ -1,6 +1,8 @@
 add_library(engine STATIC
     src/Engine.cpp
+    src/EngineBridge.cpp
     src/InstrumentFactory.cpp
+    src/MixerTrackProcessor.cpp
     src/SamplerInstrument.cpp
     src/StepClock.cpp
     src/WindowTitle.cpp)
