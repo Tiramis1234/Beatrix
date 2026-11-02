@@ -125,3 +125,20 @@ TEST_CASE("fractional_step_lengths_do_not_drift")
         CHECK(sample < exactStart + 1.0);
     }
 }
+
+TEST_CASE("tempo_change_applies_from_the_next_step")
+{
+    // 120 BPM at 48 kHz: 6000 samples per step; 240 BPM: 3000.
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+
+    std::array<beatrix::StepEvent, 16> events{};
+    REQUIRE(clock.advance(3000, events) == 1); // step 0 at sample 0; step 1 is due at 6000
+
+    clock.setTempo(240.0);
+    const auto steps = render(clock, 12000, 512); // samples 3000..15000
+
+    // Step 1 keeps its start; the steps after it are 3000 samples apart.
+    CHECK(samplesOf(steps) == std::vector<std::int64_t>{3000, 6000, 9000});
+}
