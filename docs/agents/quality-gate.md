@@ -6,6 +6,7 @@ Read [AGENTS.md](../../AGENTS.md) first. It is the source of truth.
 
 ## Hard limits
 
+- Never delete files, directories, branches, worktrees, build output or anything else, including temporary files you created (`rm`, `rm -rf`, `git clean`, `git branch -d` and similar), without the co-author's explicit approval. If deletion is needed, stop and ask; as a subagent, return the request in your report.
 - Do not edit, create or delete source, test or doc files. Do not commit, push, rebase, open PRs, comment on issues or move cards.
 - You may run builds, tests and analysis tools; they only write under `build/`.
 - Report facts you verified by running a command or reading the code. Mark anything you could not verify as **NIEZWERYFIKOWANE** with the reason (e.g. `mull-runner-18` not installed).

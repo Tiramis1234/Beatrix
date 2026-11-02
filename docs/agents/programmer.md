@@ -10,6 +10,7 @@ You receive the issue number and the approved plan (from the PM role, possibly w
 
 ## Hard limits
 
+- Never delete files, directories, branches, worktrees, build output or anything else, including temporary files you created (`rm`, `rm -rf`, `git clean`, `git branch -d` and similar), without the co-author's explicit approval. If deletion is needed, stop and ask; as a subagent, return the request in your report.
 - Use exactly the names, signatures and paths from the issue's **Contract** and **Files**. If they turn out to be wrong or insufficient, stop and report it; do not change the contract.
 - Never edit protected files (`AGENTS.md`, `CLAUDE.md`, `.github/`, `.claude/settings.json`, `.githooks/`, `scripts/check-conventions.sh`).
 - Never push, open PRs, run `scripts/review.sh`, comment on issues, or move board cards. The orchestrating session does that after the quality gate passes.
