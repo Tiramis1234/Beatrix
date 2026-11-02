@@ -59,10 +59,10 @@ Message thread only. Per the [Real-Time Rules](../architecture.md#real-time-rule
 
 | Test file                                   | Covers                                                                                              |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `tests/gui/MainComponentLayoutTests.cpp`    | Stacking order, 450:380 proportions on resize, minimum window size, embedded UI and mono fonts, mockup colours |
+| `tests/gui/MainComponentLayoutTests.cpp`    | Stacking order, 450:380 proportions on resize, minimum window size, embedded UI and mono fonts, bold and plain faces, unknown fonts, mockup colours |
 | `tests/gui/TransportBarTests.cpp`           | Play and Stop drive the transport, Play is pink while playing, the counter follows the playhead, tempo −/+ by 0.1 BPM, typed tempo limited to 40–300 BPM (uses `tests/gui/support/FakeTransport.h`) |
 
-GUI tests run in `beatrix_gui_tests`, whose own `main` (`tests/gui/GuiTestMain.cpp`) initialises the JUCE GUI; on headless Linux they need `xvfb-run`. `src/app` is excluded from the coverage gate.
+GUI tests run in `beatrix_gui_tests`, whose own `main` (`tests/gui/GuiTestMain.cpp`) initialises the JUCE GUI; on headless Linux they need `xvfb-run`. `src/app` is excluded from the coverage gate, but the `gui` library is part of mutation testing, in its own run with `mull-gui.yml` (`beatrix_enable_mutation`, [ADR-0019](../adr/0019-mutation-testing-for-the-gui.md)); `Main.cpp` is not mutated.
 
 ## Status and open issues
 

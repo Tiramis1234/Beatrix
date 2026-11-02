@@ -6,7 +6,7 @@ Runs the same checks as the pre-push hook and CI, so a branch is green before it
 
 - A working build, see [Getting started](getting-started.md).
 - `xvfb-run` and `gcovr` on Linux.
-- For mutation testing only: Mull for LLVM 18 (`mull-runner-18`, plugin at `/usr/lib/mull-ir-frontend-18`).
+- For mutation testing only: Mull for LLVM 18 (`mull-runner-18`, plugin at `/usr/lib/mull-ir-frontend-18`) and `xvfb-run` for the GUI run.
 
 ## Test suites
 
@@ -56,11 +56,12 @@ E2E tests (`tests/e2e/`) do not exist yet (#48). New test files must be added to
 
    ```bash
    cmake --preset linux-mutation
-   cmake --build --preset linux-mutation --target beatrix_tests
+   cmake --build --preset linux-mutation --target beatrix_tests beatrix_gui_tests
    mull-runner-18 --mutation-score-threshold 80 build/linux-mutation/tests/beatrix_tests
+   MULL_CONFIG=mull-gui.yml xvfb-run -a mull-runner-18 --mutation-score-threshold 80 build/linux-mutation/tests/beatrix_gui_tests
    ```
 
-   Expected result: a mutation score of at least 80%. Configuration is in `mull.yml`.
+   Expected result: a mutation score of at least 80% in each run. `beatrix_tests` uses `mull.yml` and scores `src/model` and `src/engine`; `beatrix_gui_tests` uses `mull-gui.yml` and scores `src/app` without `src/app/Main.cpp` ([ADR-0019](../adr/0019-mutation-testing-for-the-gui.md)).
 
 6. **Check format and lint** of changed C++ files.
 
@@ -80,6 +81,7 @@ E2E tests (`tests/e2e/`) do not exist yet (#48). New test files must be added to
 | `xvfb-run not found; GUI tests need it`              | Xvfb not installed                            | Fedora: `sudo dnf install xorg-x11-server-Xvfb`                      |
 | GUI tests are not listed at build time               | Discovery runs when CTest runs (`PRE_TEST`), because it needs a display | Expected; run `ctest` under `xvfb-run`                  |
 | `BEATRIX_MUTATION needs Mull; ... not found`         | Mull not installed or in another location     | Install Mull 18 or pass `-DBEATRIX_MULL_PLUGIN=<path>`               |
+| The GUI mutation run lists mutants in `src/model` or `src/engine` | `MULL_CONFIG=mull-gui.yml` is missing, so the run used `mull.yml` | Set `MULL_CONFIG=mull-gui.yml` as in step 5 |
 | Coverage looks stale                                 | Old `.gcda` files                             | `scripts/test.sh` deletes them; run it instead of `ctest` alone      |
 
 ## Related
@@ -87,4 +89,5 @@ E2E tests (`tests/e2e/`) do not exist yet (#48). New test files must be added to
 - [ADR-0004: Test-driven development](../adr/0004-test-driven-development.md)
 - [ADR-0011: GUI library and GUI test runner](../adr/0011-gui-library-and-gui-tests.md)
 - [ADR-0012: CI workflow](../adr/0012-ci-workflow.md)
+- [ADR-0019: Mutation testing for the GUI](../adr/0019-mutation-testing-for-the-gui.md)
 - [Regression tests](../../tests/regression/README.md)
