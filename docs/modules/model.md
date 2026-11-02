@@ -55,7 +55,7 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 
 ## Threading and real-time rules
 
-Not used on the audio thread yet. `ProjectDocument` and its notifications run on the message thread only; the planned hand-over of project snapshots to the audio thread is #59. See [Real-Time Rules](../architecture.md#real-time-rules).
+Not used on the audio thread yet. `ProjectDocument` and its notifications run on the message thread only; `EngineBridge` in the [engine](engine.md) hands project snapshots to the audio thread ([ADR-0024](../adr/0024-realtime-snapshot-handoff.md)). See [Real-Time Rules](../architecture.md#real-time-rules).
 
 ## Tests
 

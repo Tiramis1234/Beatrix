@@ -8,7 +8,7 @@
 
 namespace beatrix
 {
-// The single entry point for edits. Message thread only; the audio thread gets snapshots through #59.
+// The single entry point for edits. Message thread only; the audio thread gets snapshots through EngineBridge.
 class ProjectDocument
 {
 public:
