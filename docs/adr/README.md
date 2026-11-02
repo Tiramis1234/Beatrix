@@ -24,3 +24,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0014](0014-tool-agnostic-agent-roles.md)               | Tool-agnostic agent roles            | Accepted |
 | [0015](0015-value-type-model-and-project-document.md)   | Value type model, ProjectDocument    | Accepted |
 | [0016](0016-install-mull-from-github-releases.md)       | Install Mull from GitHub Releases    | Accepted |
+| [0017](0017-sample-accurate-step-clock.md)              | Sample-accurate step clock           | Accepted |
