@@ -44,14 +44,17 @@ jobs:
               - 'CMakePresets.json'
               - 'scripts/test.sh'
               - 'mull.yml'
+              - 'mull-gui.yml'
               - '.clang-format'
               - '.clang-tidy'
               - '.github/workflows/ci.yml'
             mutable:
               - 'src/model/**'
               - 'src/engine/**'
+              - 'src/app/**'
               - 'cmake/**'
               - 'mull.yml'
+              - 'mull-gui.yml'
               - '.github/workflows/ci.yml'
 
   format-lint:
@@ -179,12 +182,16 @@ jobs:
           tree=$(git write-tree)
           unset GIT_INDEX_FILE
           base=$(git -c user.name=ci -c user.email=ci@localhost commit-tree "$tree" -p "origin/$BASE_REF" -m "mull base")
-          config="$RUNNER_TEMP/mull.yml"
-          { cat mull.yml; echo "gitDiffRef: $base"; echo "gitProjectRoot: $GITHUB_WORKSPACE"; } > "$config"
-          echo "MULL_CONFIG=$config" >> "$GITHUB_ENV"
+          for name in mull mull-gui; do
+            { cat "$name.yml"; echo "gitDiffRef: $base"; echo "gitProjectRoot: $GITHUB_WORKSPACE"; } > "$RUNNER_TEMP/$name.yml"
+          done
+          echo "MULL_CONFIG=$RUNNER_TEMP/mull.yml" >> "$GITHUB_ENV"
+          echo "MULL_GUI_CONFIG=$RUNNER_TEMP/mull-gui.yml" >> "$GITHUB_ENV"
       - name: Configure
         run: cmake --preset linux-mutation -DFETCHCONTENT_BASE_DIR="$DEPS_DIR"
       - name: Build
-        run: cmake --build --preset linux-mutation --target beatrix_tests
+        run: cmake --build --preset linux-mutation --target beatrix_tests beatrix_gui_tests
       - name: Mull
         run: mull-runner-18 --mutation-score-threshold 80 build/linux-mutation/tests/beatrix_tests
+      - name: Mull (GUI)
+        run: MULL_CONFIG="$MULL_GUI_CONFIG" xvfb-run -a mull-runner-18 --mutation-score-threshold 80 build/linux-mutation/tests/beatrix_gui_tests
