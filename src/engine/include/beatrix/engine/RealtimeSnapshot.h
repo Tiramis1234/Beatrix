@@ -14,11 +14,13 @@ template <typename T>
 class RealtimeSnapshot
 {
 public:
-    // Writer thread; may allocate.
+    // Writer thread; may allocate. Also frees the value it gets back from the middle slot (one the reader has left or
+    // never took), so an old value does not outlive the next publish().
     void publish(const T& value)
     {
         slots.at(back) = value;
         back = middle.exchange(static_cast<std::uint8_t>(back | freshBit), std::memory_order_acq_rel) & indexMask;
+        slots.at(back) = T{};
     }
 
     // Reader thread; wait-free. The reference stays valid and unchanged until the next read().
