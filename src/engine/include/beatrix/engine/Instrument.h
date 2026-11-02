@@ -1,0 +1,26 @@
+#pragma once
+
+#include <beatrix/model/Channel.h>
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+namespace beatrix
+{
+// The sound source of one channel. Every method runs on the audio thread, so none may lock, allocate or do I/O.
+class Instrument
+{
+public:
+    Instrument() = default;
+    Instrument(const Instrument&) = default;
+    Instrument(Instrument&&) = default;
+    Instrument& operator=(const Instrument&) = default;
+    Instrument& operator=(Instrument&&) = default;
+    virtual ~Instrument() = default;
+    virtual void prepare(double sampleRate, int maximumBlockSize) = 0;
+    virtual void update(const Channel& channel) = 0; // start of every block, with the current snapshot
+    virtual void noteOn() = 0;                       // the note starts at the next rendered sample
+    virtual void noteOff() = 0;
+    // Adds (does not replace) stereo output into buffer[startSample, startSample + numSamples).
+    virtual void render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) = 0;
+};
+} // namespace beatrix
