@@ -1,4 +1,5 @@
 add_library(model STATIC
+    src/Channel.cpp
     src/InstrumentParams.cpp
     src/Pattern.cpp
     src/ProductInfo.cpp
