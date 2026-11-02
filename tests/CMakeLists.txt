@@ -3,12 +3,15 @@ include(Catch)
 add_executable(beatrix_tests
     unit/PatternTests.cpp
     unit/ProductInfoTests.cpp
+    unit/ProjectDocumentTests.cpp
     unit/ProjectTests.cpp
     unit/WindowTitleTests.cpp)
 
 target_link_libraries(beatrix_tests PRIVATE beatrix::engine beatrix::model Catch2::Catch2WithMain)
 
 beatrix_set_warnings(beatrix_tests)
+# The linker may keep the tests' copy of an inline model function, so it has to be instrumented too.
+beatrix_enable_coverage(beatrix_tests)
 
 catch_discover_tests(beatrix_tests)
 
