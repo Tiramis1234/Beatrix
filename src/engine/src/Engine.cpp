@@ -92,14 +92,7 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     }
 
     clock.setTempo(project.tempo());
-    for (int channel = 0; channel < project.channelCount(); ++channel)
-    {
-        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
-        if (instrument)
-        {
-            instrument->update(project.channel(channel));
-        }
-    }
+    updateInstruments();
 
     const int eventCount = clock.advance(numSamples, events);
     int cursor = 0;
@@ -114,6 +107,20 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     renderSegment(buffer, cursor, numSamples);
 }
 
+// Hands every instrument its channel of the current project, once per block and before any note.
+void Engine::updateInstruments()
+{
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
+        if (instrument)
+        {
+            instrument->update(project.channel(channel));
+        }
+    }
+}
+
+// Closes the gates that are open, then opens those of the channels whose step is on.
 void Engine::startStep(int step)
 {
     for (int channel = 0; channel < project.channelCount(); ++channel)
@@ -125,7 +132,7 @@ void Engine::startStep(int step)
             continue;
         }
 
-        // The gate lasts one step: it closes at the next boundary, before a new note can start.
+        // The gate lasts one step, even if the next step is off.
         if (gateOpen.at(index))
         {
             instrument->noteOff();

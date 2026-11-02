@@ -27,6 +27,7 @@ public:
 
 private:
     void renderSegment(juce::AudioBuffer<float>& buffer, int start, int end);
+    void updateInstruments();
     void startStep(int step);
     void releaseGates();
 

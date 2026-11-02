@@ -16,7 +16,7 @@ namespace beatrix::test
 class FakeInstrument final : public Instrument
 {
 public:
-    enum class Call
+    enum class Call : std::uint8_t
     {
         update,
         noteOn,

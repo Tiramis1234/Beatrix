@@ -25,6 +25,18 @@ FakeInstrument& addFake(beatrix::Engine& engine, int channel, float level = 0.0F
     return reference;
 }
 
+using Note = FakeInstrument::Note;
+
+Note on(std::int64_t sample)
+{
+    return {.on = true, .sample = sample};
+}
+
+Note off(std::int64_t sample)
+{
+    return {.on = false, .sample = sample};
+}
+
 // Renders the given number of 512-sample blocks.
 void renderBlocks(beatrix::Engine& engine, int blocks)
 {
@@ -201,9 +213,9 @@ TEST_CASE("tempo_and_sample_rate_come_from_the_project_and_prepare")
 
     CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{7200});
 }
+
 TEST_CASE("note_off_follows_one_step_after_note_on")
 {
-    using Note = FakeInstrument::Note;
     beatrix::Project project;
     project.channel(0).pattern().setStep(1, true);
     beatrix::Engine engine;
@@ -215,12 +227,11 @@ TEST_CASE("note_off_follows_one_step_after_note_on")
     renderBlocks(engine, 36); // 18432 samples
 
     // The gate closes at the next step boundary even though step 2 is off.
-    CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 6000}, {.on = false, .sample = 12000}});
+    CHECK(fake.notes == std::vector<Note>{on(6000), off(12000)});
 }
 
 TEST_CASE("consecutive_active_steps_send_note_off_before_note_on")
 {
-    using Note = FakeInstrument::Note;
     beatrix::Project project;
     project.channel(0).pattern().setStep(1, true);
     project.channel(0).pattern().setStep(2, true);
@@ -232,13 +243,11 @@ TEST_CASE("consecutive_active_steps_send_note_off_before_note_on")
 
     renderBlocks(engine, 30); // 15360 samples
 
-    CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 6000},
-                                          {.on = false, .sample = 12000},
-                                          {.on = true, .sample = 12000}});
+    CHECK(fake.notes == std::vector<Note>{on(6000), off(12000), on(12000)});
 }
+
 TEST_CASE("play_after_stop_starts_at_step_one")
 {
-    using Note = FakeInstrument::Note;
     beatrix::Project project;
     project.channel(0).pattern().setStep(0, true);
     beatrix::Engine engine;
@@ -247,7 +256,7 @@ TEST_CASE("play_after_stop_starts_at_step_one")
     FakeInstrument& fake = addFake(engine, 0);
     engine.play();
     renderBlocks(engine, 14); // 7168 samples, a bit more than one step
-    REQUIRE(fake.notes == std::vector<Note>{{.on = true, .sample = 0}, {.on = false, .sample = 6000}});
+    REQUIRE(fake.notes == std::vector<Note>{on(0), off(6000)});
     engine.stop();
 
     SECTION("play_right_after_stop")
@@ -264,7 +273,7 @@ TEST_CASE("play_after_stop_starts_at_step_one")
     // Either way playback starts again with step 1 at the first sample.
     fake.clearRecording();
     renderBlocks(engine, 12); // 6144 samples
-    CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 0}, {.on = false, .sample = 6000}});
+    CHECK(fake.notes == std::vector<Note>{on(0), off(6000)});
 }
 
 TEST_CASE("play_while_playing_does_not_restart")
@@ -289,7 +298,6 @@ TEST_CASE("play_while_playing_does_not_restart")
 TEST_CASE("stop_sends_note_off_to_open_gates")
 {
     using Call = FakeInstrument::Call;
-    using Note = FakeInstrument::Note;
     beatrix::Project project;
     project.channel(0).pattern().setStep(1, true);
     beatrix::Engine engine;
@@ -298,7 +306,7 @@ TEST_CASE("stop_sends_note_off_to_open_gates")
     FakeInstrument& fake = addFake(engine, 0, 0.5F);
     engine.play();
     renderBlocks(engine, 14); // 7168 samples: step 1 started at 6000 and its gate is still open
-    REQUIRE(fake.notes == std::vector<Note>{{.on = true, .sample = 6000}});
+    REQUIRE(fake.notes == std::vector<Note>{on(6000)});
 
     SECTION("a_stopped_block_closes_the_gate_and_stays_silent")
     {
@@ -309,7 +317,7 @@ TEST_CASE("stop_sends_note_off_to_open_gates")
 
         engine.render(buffer, 512);
 
-        CHECK(fake.notes == std::vector<Note>{{.on = true, .sample = 6000}, {.on = false, .sample = 7168}});
+        CHECK(fake.notes == std::vector<Note>{on(6000), off(7168)});
         CHECK(fake.calls.size() == callsBefore + 1); // only the noteOff: no update and no render
         CHECK(hasLevel(buffer, 0, 512, 0.0F));
 
@@ -329,6 +337,7 @@ TEST_CASE("stop_sends_note_off_to_open_gates")
         CHECK(fake.calls.front() == Call::noteOff);
     }
 }
+
 TEST_CASE("playhead_reports_the_sounding_step")
 {
     // 120 BPM at 48 kHz: a step is 6000 samples, so a block of 512 can end anywhere inside a step.
@@ -358,6 +367,7 @@ TEST_CASE("playhead_reports_the_sounding_step")
         CHECK(other.playheadStep() == (lastSample / 6000) % 16);
     }
 }
+
 TEST_CASE("playhead_is_minus_one_when_stopped_and_zero_after_play")
 {
     beatrix::Engine engine;
@@ -381,6 +391,7 @@ TEST_CASE("playhead_is_minus_one_when_stopped_and_zero_after_play")
     renderBlocks(engine, 1);
     CHECK(engine.playheadStep() == 0);
 }
+
 TEST_CASE("update_runs_once_per_block_before_any_note")
 {
     using enum FakeInstrument::Call;
@@ -434,6 +445,7 @@ TEST_CASE("prepare_reaches_every_instrument")
     CHECK(second.preparedMaximumBlockSize == 128);
     CHECK(second.prepareCalls == 2);
 }
+
 TEST_CASE("channel_without_instrument_is_skipped")
 {
     beatrix::Project project;
