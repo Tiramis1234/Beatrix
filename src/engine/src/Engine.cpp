@@ -11,11 +11,17 @@ namespace beatrix
 // What the message thread shares with the audio thread must never block it.
 static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
 
+Engine::Engine()
+{
+    prepareMixer();
+}
+
 void Engine::prepare(double newSampleRate, int newMaximumBlockSize)
 {
     sampleRate = newSampleRate;
     maximumBlockSize = newMaximumBlockSize;
     clock.prepare(newSampleRate);
+    prepareMixer();
     for (const auto& instrument : instruments)
     {
         if (instrument)
@@ -96,20 +102,36 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
 
     clock.setTempo(project.tempo());
     updateInstruments();
+    clearChannelBuffers(numSamples);
 
     const int eventCount = clock.advance(numSamples, events);
     int cursor = 0;
     for (int i = 0; i < eventCount; ++i)
     {
         const StepEvent& event = events.at(static_cast<std::size_t>(i));
-        renderSegment(buffer, cursor, event.sampleOffset);
+        renderSegment(cursor, event.sampleOffset);
         cursor = event.sampleOffset;
         startStep(event.step);
         playhead = event.step;
     }
-    renderSegment(buffer, cursor, numSamples);
+    renderSegment(cursor, numSamples);
+    mixChannels(buffer, numSamples);
 }
 
+// Gives every mixer processor the sample rate and every channel a stereo buffer of one block. This is the only place
+// that allocates, and it never runs on the audio thread.
+void Engine::prepareMixer()
+{
+    for (auto& channelBuffer : channelBuffers)
+    {
+        channelBuffer.setSize(2, maximumBlockSize);
+    }
+    for (auto& processor : channelProcessors)
+    {
+        processor.prepare(sampleRate);
+    }
+    masterProcessor.prepare(sampleRate);
+}
 // Hands every instrument its channel of the current project, once per block and before any note.
 void Engine::updateInstruments()
 {
@@ -162,8 +184,21 @@ void Engine::releaseGates()
     }
 }
 
-// Renders [start, end) with every instrument; an empty range does nothing.
-void Engine::renderSegment(juce::AudioBuffer<float>& buffer, int start, int end)
+// The instruments add to their buffers, so the part of the block they will render starts from silence.
+void Engine::clearChannelBuffers(int numSamples)
+{
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        const auto index = static_cast<std::size_t>(channel);
+        if (instruments.at(index))
+        {
+            channelBuffers.at(index).clear(0, numSamples);
+        }
+    }
+}
+
+// Renders [start, end) with every instrument into the buffer of its channel; an empty range does nothing.
+void Engine::renderSegment(int start, int end)
 {
     if (end <= start)
     {
@@ -172,11 +207,29 @@ void Engine::renderSegment(juce::AudioBuffer<float>& buffer, int start, int end)
 
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        const auto& instrument = instruments.at(static_cast<std::size_t>(channel));
+        const auto index = static_cast<std::size_t>(channel);
+        const auto& instrument = instruments.at(index);
         if (instrument)
         {
-            instrument->render(buffer, start, end - start);
+            instrument->render(channelBuffers.at(index), start, end - start);
         }
     }
+}
+
+// Applies the volume of each channel, adds the channels to the output, then applies the master volume to the sum.
+void Engine::mixChannels(juce::AudioBuffer<float>& buffer, int numSamples)
+{
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        const auto index = static_cast<std::size_t>(channel);
+        if (instruments.at(index))
+        {
+            auto& channelBuffer = channelBuffers.at(index);
+            channelProcessors.at(index).process(channelBuffer, 0, numSamples, project.channel(channel).mixer());
+            buffer.addFrom(0, 0, channelBuffer, 0, 0, numSamples);
+            buffer.addFrom(1, 0, channelBuffer, 1, 0, numSamples);
+        }
+    }
+    masterProcessor.process(buffer, 0, numSamples, project.master());
 }
 } // namespace beatrix

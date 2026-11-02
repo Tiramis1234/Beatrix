@@ -1,6 +1,7 @@
 #pragma once
 
 #include <beatrix/engine/Instrument.h>
+#include <beatrix/engine/MixerTrackProcessor.h>
 #include <beatrix/engine/StepClock.h>
 #include <beatrix/model/Pattern.h>
 #include <beatrix/model/Project.h>
@@ -13,7 +14,8 @@
 
 namespace beatrix
 {
-// Renders a project: at every active step it starts the instrument of the channel, and it mixes their output.
+// Renders a project: at every active step it starts the instrument of the channel, and it mixes their output with
+// the volume of each channel and of the master.
 //
 // render() runs on the audio thread and does not lock, allocate or do I/O. While it runs, only play(), stop(),
 // isPlaying() and playheadStep() may be called from the message thread: they use atomics and leave everything else to
@@ -22,7 +24,9 @@ namespace beatrix
 class Engine
 {
 public:
-    // Also prepares the instruments. Until it is called the engine assumes 44.1 kHz and blocks of 512 samples.
+    Engine();
+    // Also prepares the instruments and allocates the channel buffers. Until it is called the engine assumes 44.1 kHz
+    // and blocks of 512 samples.
     void prepare(double sampleRate, int maximumBlockSize);
     // A plain setter here; #59 makes it real-time safe. Channels beyond the project's are not played.
     void setProject(const Project& snapshot);
@@ -38,13 +42,17 @@ public:
     // The step (0 to 15) that started last, 0 right after play(), or -1 when stopped. After a quick stop() and play()
     // it may show the previous step until the next block starts.
     [[nodiscard]] int playheadStep() const;
-    // Clears the first numSamples samples of the buffer, then adds the output of the instruments to channels 0 and 1.
-    // numSamples must not exceed the block size given to prepare() or the buffer's size. A block may start at most
-    // 16 steps; the clock drops the ones beyond that.
+    // Clears the first numSamples samples of the buffer, then writes the mix to its channels 0 and 1: every instrument
+    // renders into its own buffer, the volume of its channel is applied, the channels are summed and the master volume
+    // is applied last. numSamples must not exceed the block size given to prepare() or the buffer's size. A block may
+    // start at most 16 steps; the clock drops the ones beyond that.
     void render(juce::AudioBuffer<float>& buffer, int numSamples);
 
 private:
-    void renderSegment(juce::AudioBuffer<float>& buffer, int start, int end);
+    void prepareMixer();
+    void clearChannelBuffers(int numSamples);
+    void renderSegment(int start, int end);
+    void mixChannels(juce::AudioBuffer<float>& buffer, int numSamples);
     void updateInstruments();
     void startStep(int step);
     void releaseGates();
@@ -57,6 +65,9 @@ private:
     Project project;
     StepClock clock;
     std::array<std::unique_ptr<Instrument>, Project::maxChannels> instruments;
+    std::array<juce::AudioBuffer<float>, Project::maxChannels> channelBuffers; // stereo, one block each
+    std::array<MixerTrackProcessor, Project::maxChannels> channelProcessors;
+    MixerTrackProcessor masterProcessor;
     std::array<bool, Project::maxChannels> gateOpen{}; // noteOn sent and noteOff not yet
     std::array<StepEvent, stepsPerPattern> events{};
 };
