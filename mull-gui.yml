@@ -1,4 +1,4 @@
-# Mull config for the beatrix_gui_tests run (ADR-0019): scores only src/app, although the tests link model and engine.
+# Mull config for the beatrix_gui_tests run (ADR-0022): scores only src/app, although the tests link model and engine.
 # CI adds gitDiffRef/gitProjectRoot to mutate only lines changed against main.
 mutators:
   - cxx_all

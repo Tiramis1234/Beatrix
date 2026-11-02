@@ -8,7 +8,7 @@
 
 Mull mutated only `src/model` and `src/engine` (ADR-0012), so GUI code could change without the 80% threshold applying to it. The GUI issues still to come (#29, #35, #36, #43, #44, #60, #61) will add most of their logic to `src/app`.
 
-GUI code is tested by `beatrix_gui_tests`, a separate executable from `beatrix_tests`. It links `model` and `engine`, and both are instrumented in the mutation build. Once `src/app` calls into them, a single filter would report their mutants in the GUI run too. Those tests do not aim to cover `model` or `engine`, so survivors there would lower the GUI score and could fail a pull request for the wrong reason.
+GUI code is tested by `beatrix_gui_tests`, a separate executable from `beatrix_tests`. It links `model` and `engine`, and both are instrumented in the mutation build. `src/app` already calls into `model`, so a single filter reports model mutants in the GUI run too (165 mutants instead of 116). Those tests do not aim to cover `model` or `engine`, so survivors there would lower the GUI score and could fail a pull request for the wrong reason.
 
 ## Decision
 
@@ -34,4 +34,5 @@ The `app` executable is not instrumented, so `src/app/Main.cpp` stays outside mu
 - The `mutation` job gets a second run and needs `xvfb-run`, like the other GUI test runs.
 - The two configs must keep the same mutators and timeout. A new mutable directory goes in `mull.yml`, and in `mull-gui.yml` only if it belongs to the GUI.
 - Mutants of `src/app` are compiled into `beatrix_gui_tests` from the config in force during the build. Ninja does not track `MULL_CONFIG`, so changing the config requires recompiling the sources.
+- A full run on `src/app` scores 55% (64 of 116) when this decision is made, below the 80% threshold. The job scores only changed lines, so it does not report this. Most survivors are in `TransportBar.cpp` from #31.
 - Three mutants in `BeatrixLookAndFeel.cpp` survive because no test can reach them without changing production code: `int size = 0` is overwritten by `getNamedResource`, `size <= 0` differs from `size < 0` only for an empty resource and no font file is empty, and `setDefaultSansSerifTypefaceName` has no effect because `getTypefaceForFont` handles the default name first.

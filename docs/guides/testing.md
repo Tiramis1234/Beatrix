@@ -61,7 +61,7 @@ E2E tests (`tests/e2e/`) do not exist yet (#48). New test files must be added to
    MULL_CONFIG=mull-gui.yml xvfb-run -a mull-runner-18 --mutation-score-threshold 80 build/linux-mutation/tests/beatrix_gui_tests
    ```
 
-   Expected result: a mutation score of at least 80% in each run. `beatrix_tests` uses `mull.yml` and scores `src/model` and `src/engine`; `beatrix_gui_tests` uses `mull-gui.yml` and scores `src/app` without `src/app/Main.cpp` ([ADR-0019](../adr/0019-mutation-testing-for-the-gui.md)).
+   Expected result: a mutation score of at least 80% in each run. `beatrix_tests` uses `mull.yml` and scores `src/model` and `src/engine`; `beatrix_gui_tests` uses `mull-gui.yml` and scores `src/app` without `src/app/Main.cpp` ([ADR-0022](../adr/0022-mutation-testing-for-the-gui.md)).
 
 6. **Check format and lint** of changed C++ files.
 
@@ -89,5 +89,5 @@ E2E tests (`tests/e2e/`) do not exist yet (#48). New test files must be added to
 - [ADR-0004: Test-driven development](../adr/0004-test-driven-development.md)
 - [ADR-0011: GUI library and GUI test runner](../adr/0011-gui-library-and-gui-tests.md)
 - [ADR-0012: CI workflow](../adr/0012-ci-workflow.md)
-- [ADR-0019: Mutation testing for the GUI](../adr/0019-mutation-testing-for-the-gui.md)
+- [ADR-0022: Mutation testing for the GUI](../adr/0022-mutation-testing-for-the-gui.md)
 - [Regression tests](../../tests/regression/README.md)

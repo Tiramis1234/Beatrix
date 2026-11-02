@@ -1,4 +1,4 @@
-# Mull mutation testing (ADR-0012, ADR-0019): model, engine and the GUI library are instrumented.
+# Mull mutation testing (ADR-0012, ADR-0022): model, engine and the GUI library are instrumented.
 # Default config for beatrix_tests; the beatrix_gui_tests run scores src/app through mull-gui.yml.
 # CI adds gitDiffRef/gitProjectRoot to mutate only lines changed against main.
 mutators:
