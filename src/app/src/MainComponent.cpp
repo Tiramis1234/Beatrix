@@ -9,7 +9,7 @@ constexpr int channelRackWeight = 450;
 constexpr int mixerWeight = 380;
 } // namespace
 
-MainComponent::MainComponent()
+MainComponent::MainComponent(ProjectDocument& document, Transport& transport) : transportBar_(document, transport)
 {
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 

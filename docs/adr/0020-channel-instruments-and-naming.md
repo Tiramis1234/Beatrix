@@ -1,4 +1,4 @@
-# ADR-0018: Channel instruments and default channel names
+# ADR-0020: Channel instruments and default channel names
 
 - **Status:** Accepted
 - **Date:** 2026-11-02

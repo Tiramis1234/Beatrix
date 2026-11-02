@@ -24,7 +24,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns and 
 Invariants a caller must know:
 
 - **`Pattern`**: steps are indexed `0`–`15` and start off. `isStepOn` returns `false` and `setStep` / `toggleStep` do nothing for an out-of-range index.
-- **`Channel`** ([ADR-0018](../adr/0018-channel-instruments-and-naming.md)):
+- **`Channel`** ([ADR-0020](../adr/0020-channel-instruments-and-naming.md)):
   - `setName` trims the name; it returns `false` and keeps the old name if the result is empty;
   - a channel created outside `Project` is named `Channel 1` and uses the sampler;
   - it keeps both parameter sets, so `setInstrument` does not change either of them;

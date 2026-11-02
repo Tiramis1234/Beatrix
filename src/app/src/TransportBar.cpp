@@ -1,6 +1,182 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/TransportBar.h>
+#include <beatrix/model/Pattern.h>
+
+#include <utility>
 
 namespace beatrix
 {
-TransportBar::TransportBar() = default;
+namespace
+{
+constexpr int buttonSize = 46;
+constexpr float cornerSize = 6.0F;
+constexpr int gap = 8;
+constexpr int padding = 16;
+constexpr int panelInset = 10;
+constexpr int counterWidth = 112;
+constexpr float captionHeight = 11.0F;
+constexpr float counterHeight = 22.0F;
+constexpr int tempoButtonWidth = 34;
+constexpr int tempoWidth = 84;
+constexpr int bpmCaptionWidth = 34;
+constexpr double tempoStep = 0.1; // BPM
+constexpr int refreshRateHz = 30;
+
+juce::Path stopIcon()
+{
+    juce::Path path;
+    path.addRectangle(0.0F, 0.0F, 1.0F, 1.0F);
+    return path;
+}
+
+juce::Path playIcon()
+{
+    juce::Path path;
+    path.addTriangle(0.0F, 0.0F, 0.0F, 1.0F, 0.87F, 0.5F);
+    return path;
+}
+} // namespace
+
+TransportBar::IconButton::IconButton(const juce::String& name, juce::Path icon)
+    : juce::Button(name), icon_(std::move(icon))
+{
+}
+
+void TransportBar::IconButton::paintButton(juce::Graphics& g, bool highlighted, bool down)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    auto background = getToggleState() ? colours::accent : colours::panel;
+    if (highlighted || down)
+    {
+        background = background.brighter(0.1F);
+    }
+    g.setColour(background);
+    g.fillRoundedRectangle(bounds, cornerSize);
+
+    const auto iconArea = bounds.withSizeKeepingCentre(bounds.getWidth() * 0.32F, bounds.getHeight() * 0.32F);
+    g.setColour(colours::cream);
+    g.fillPath(icon_, icon_.getTransformToScaleToFit(iconArea, true));
+}
+
+TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
+    : document_(document), transport_(transport), stop_("Stop", stopIcon()), play_("Play", playIcon())
+{
+    stop_.setComponentID("stop");
+    stop_.onClick = [this]
+    {
+        transport_.stop();
+        refresh();
+    };
+    addAndMakeVisible(stop_);
+
+    play_.setComponentID("play");
+    play_.onClick = [this]
+    {
+        transport_.play();
+        refresh();
+    };
+    addAndMakeVisible(play_);
+
+    stepCaption_.setText("STEP", juce::dontSendNotification);
+    stepCaption_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, captionHeight, juce::Font::plain));
+    stepCaption_.setColour(juce::Label::textColourId, colours::muted);
+    addAndMakeVisible(stepCaption_);
+
+    stepCounter_.setComponentID("stepCounter");
+    stepCounter_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
+    addAndMakeVisible(stepCounter_);
+
+    tempoDown_.setComponentID("tempoDown");
+    tempoDown_.onClick = [this] { nudgeTempo(-tempoStep); };
+    addAndMakeVisible(tempoDown_);
+
+    tempo_.setComponentID("tempo");
+    tempo_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
+    tempo_.setJustificationType(juce::Justification::centredRight);
+    tempo_.setEditable(false, true, false); // double-click to type a tempo
+    tempo_.onTextChange = [this] { applyTypedTempo(); };
+    addAndMakeVisible(tempo_);
+
+    bpmCaption_.setText("BPM", juce::dontSendNotification);
+    bpmCaption_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, captionHeight, juce::Font::plain));
+    bpmCaption_.setColour(juce::Label::textColourId, colours::muted);
+    addAndMakeVisible(bpmCaption_);
+
+    tempoUp_.setComponentID("tempoUp");
+    tempoUp_.onClick = [this] { nudgeTempo(tempoStep); };
+    addAndMakeVisible(tempoUp_);
+
+    refresh();
+    // The playhead moves on the audio thread; polling at about 30 Hz keeps the counter in step (architecture.md).
+    startTimerHz(refreshRateHz);
+}
+
+void TransportBar::paint(juce::Graphics& g)
+{
+    for (const auto& panel : {counterPanel_, tempoPanel_})
+    {
+        g.setColour(colours::panel);
+        g.fillRoundedRectangle(panel.toFloat(), cornerSize);
+        g.setColour(colours::line);
+        g.drawRoundedRectangle(panel.toFloat().reduced(0.5F), cornerSize, 1.0F);
+    }
+}
+
+void TransportBar::resized()
+{
+    auto area = getLocalBounds().reduced(padding, (getHeight() - buttonSize) / 2);
+    stop_.setBounds(area.removeFromLeft(buttonSize));
+    area.removeFromLeft(gap);
+    play_.setBounds(area.removeFromLeft(buttonSize));
+    area.removeFromLeft(gap * 2);
+
+    counterPanel_ = area.removeFromLeft(counterWidth);
+    auto counter = counterPanel_.reduced(panelInset, 0);
+    stepCaption_.setBounds(counter.removeFromTop(counter.getHeight() / 3));
+    stepCounter_.setBounds(counter);
+    area.removeFromLeft(gap * 2);
+
+    tempoPanel_ = area.removeFromLeft((tempoButtonWidth * 2) + tempoWidth + bpmCaptionWidth);
+    auto tempo = tempoPanel_;
+    tempoDown_.setBounds(tempo.removeFromLeft(tempoButtonWidth));
+    tempoUp_.setBounds(tempo.removeFromRight(tempoButtonWidth));
+    bpmCaption_.setBounds(tempo.removeFromRight(bpmCaptionWidth));
+    tempo_.setBounds(tempo);
+}
+
+void TransportBar::timerCallback()
+{
+    refresh();
+}
+
+void TransportBar::refresh()
+{
+    play_.setToggleState(transport_.isPlaying(), juce::dontSendNotification);
+
+    // Stopped (−1) shows step 1, where playback starts.
+    const int step = juce::jmax(transport_.playheadStep(), 0) + 1;
+    stepCounter_.setText(juce::String(step).paddedLeft('0', 2) + " / " + juce::String(stepsPerPattern),
+                         juce::dontSendNotification);
+
+    tempo_.setText(juce::String(document_.project().tempo(), 1), juce::dontSendNotification);
+}
+
+void TransportBar::nudgeTempo(double delta)
+{
+    // Project::setTempo clamps to 40-300 BPM and rounds to 0.1 BPM.
+    document_.modify([delta](Project& project) { project.setTempo(project.tempo() + delta); });
+    refresh();
+}
+
+void TransportBar::applyTypedTempo()
+{
+    const auto text = tempo_.getText().trim();
+    // getDoubleValue() reads anything that is not a number as 0, which would clamp to 40 BPM.
+    if (text.containsOnly("0123456789.") && text.containsAnyOf("0123456789"))
+    {
+        const double bpm = text.getDoubleValue();
+        document_.modify([bpm](Project& project) { project.setTempo(bpm); });
+    }
+    refresh(); // shows the clamped and rounded tempo, or the old one for text that is not a number
+}
 } // namespace beatrix
