@@ -43,9 +43,15 @@ MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex) : document_(
     addChildComponent(pan_);
 
     mute_.setClickingTogglesState(true);
+    mute_.setColour(juce::TextButton::buttonOnColourId, colours::accent); // pink when on, as in the mockup
+    mute_.onClick = [this]
+    { edit([on = mute_.getToggleState()](MixerTrack& track) { track.mute = on; }); };
     addChildComponent(mute_);
 
     solo_.setClickingTogglesState(true);
+    solo_.setColour(juce::TextButton::buttonOnColourId, colours::cream); // cream when on
+    solo_.onClick = [this]
+    { edit([on = solo_.getToggleState()](MixerTrack& track) { track.solo = on; }); };
     addChildComponent(solo_);
 
     fader_.setSliderStyle(juce::Slider::LinearVertical);

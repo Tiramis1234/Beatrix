@@ -1,3 +1,4 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MixerStrip.h>
 #include <beatrix/gui/MixerView.h>
 #include <beatrix/model/InstrumentParams.h>
@@ -222,4 +223,53 @@ TEST_CASE("pan_and_volume_edits_keep_each_other")
     const auto track = fixture.document.project().channel(1).mixer();
     CHECK(track.volumeDb == -9.0F);
     CHECK(track.pan == 0.25F);
+}
+
+TEST_CASE("mute_and_solo_buttons_set_the_track_flags")
+{
+    MixerFixture fixture;
+    auto& strip = fixture.view.strip(3);
+
+    strip.muteButton().setToggleState(true, juce::sendNotificationSync);
+    CHECK(fixture.document.project().channel(3).mixer().mute);
+    CHECK_FALSE(fixture.document.project().channel(3).mixer().solo);
+
+    strip.soloButton().setToggleState(true, juce::sendNotificationSync);
+    CHECK(fixture.document.project().channel(3).mixer().mute);
+    CHECK(fixture.document.project().channel(3).mixer().solo);
+
+    strip.muteButton().setToggleState(false, juce::sendNotificationSync);
+    CHECK_FALSE(fixture.document.project().channel(3).mixer().mute);
+    CHECK(fixture.document.project().channel(3).mixer().solo);
+
+    strip.soloButton().setToggleState(false, juce::sendNotificationSync);
+    CHECK(fixture.document.project().channel(3).mixer() == beatrix::MixerTrack{});
+}
+
+TEST_CASE("mute_and_solo_only_change_their_own_channel")
+{
+    MixerFixture fixture;
+
+    fixture.view.strip(6).muteButton().setToggleState(true, juce::sendNotificationSync);
+
+    const auto& project = fixture.document.project();
+    for (int index = 0; index < project.channelCount(); ++index)
+    {
+        INFO("channel " << index);
+        CHECK(project.channel(index).mixer().mute == (index == 6));
+    }
+    CHECK_FALSE(project.master().mute);
+}
+
+TEST_CASE("mute_and_solo_buttons_are_labelled_and_coloured_like_the_mockup")
+{
+    MixerFixture fixture;
+    auto& strip = fixture.view.strip(0);
+
+    CHECK(strip.muteButton().getButtonText() == "M");
+    CHECK(strip.soloButton().getButtonText() == "S");
+    CHECK(strip.muteButton().getClickingTogglesState());
+    CHECK(strip.soloButton().getClickingTogglesState());
+    CHECK(strip.muteButton().findColour(juce::TextButton::buttonOnColourId) == beatrix::colours::accent);
+    CHECK(strip.soloButton().findColour(juce::TextButton::buttonOnColourId) == beatrix::colours::cream);
 }
