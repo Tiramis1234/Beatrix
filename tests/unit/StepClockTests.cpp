@@ -142,3 +142,21 @@ TEST_CASE("tempo_change_applies_from_the_next_step")
     // Step 1 keeps its start; the steps after it are 3000 samples apart.
     CHECK(samplesOf(steps) == std::vector<std::int64_t>{3000, 6000, 9000});
 }
+
+TEST_CASE("pattern_wraps_from_step_16_to_step_1")
+{
+    // 120 BPM at 48 kHz: 6000 samples per step, so 34 steps start in 34 * 6000 samples.
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+    const auto steps = render(clock, 34 * 6000, 512);
+
+    REQUIRE(steps.size() == 34);
+    for (std::size_t i = 0; i < steps.size(); ++i)
+    {
+        CHECK(steps[i].step == static_cast<int>(i % 16));
+    }
+    CHECK(steps[15].step == 15);
+    CHECK(steps[16].step == 0);
+    CHECK(steps[16].sample == 16 * 6000);
+}

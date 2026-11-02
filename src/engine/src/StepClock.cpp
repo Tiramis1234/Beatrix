@@ -1,4 +1,5 @@
 #include <beatrix/engine/StepClock.h>
+#include <beatrix/model/Pattern.h>
 
 #include <cmath>
 #include <cstddef>
@@ -54,7 +55,7 @@ int StepClock::advance(int numSamples, std::span<StepEvent> events)
             bpm = pendingBpm;
         }
         ++segmentSteps;
-        ++nextStep;
+        nextStep = (nextStep + 1) % stepsPerPattern;
     }
     position = blockEnd;
     return count;
