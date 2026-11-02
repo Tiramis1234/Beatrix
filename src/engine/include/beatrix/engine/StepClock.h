@@ -23,11 +23,13 @@ public:
 
 private:
     [[nodiscard]] double stepLength() const;
+    [[nodiscard]] double nextStepStart() const;
 
     double sampleRate = 44100.0;
     double bpm = 120.0;
-    std::int64_t position = 0;  // samples since reset()
-    double nextStepStart = 0.0; // exact sample of the next step since reset(), may be fractional
+    std::int64_t position = 0;     // samples since reset()
+    double segmentStart = 0.0;     // exact sample where the current tempo started, since reset()
+    std::int64_t segmentSteps = 0; // steps started since segmentStart
     int nextStep = 0;
 };
 } // namespace beatrix

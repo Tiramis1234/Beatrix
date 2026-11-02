@@ -78,3 +78,50 @@ TEST_CASE("step_length_matches_tempo_and_sample_rate")
     clock.setTempo(100.0);
     CHECK(samplesOf(render(clock, 20000, 20000)) == std::vector<std::int64_t>{0, 7200, 14400});
 }
+
+TEST_CASE("steps_are_identical_for_any_block_size")
+{
+    for (const double sampleRate : {44100.0, 48000.0})
+    {
+        for (const double bpm : {120.0, 133.7})
+        {
+            beatrix::StepClock reference;
+            reference.prepare(sampleRate);
+            reference.setTempo(bpm);
+            const auto totalSamples = static_cast<std::int64_t>(sampleRate) * 10;
+            const auto expected = render(reference, totalSamples, 1);
+            REQUIRE(expected.size() > 16);
+
+            for (const int blockSize : {64, 441, 512, 4096, 8192})
+            {
+                beatrix::StepClock clock;
+                clock.prepare(sampleRate);
+                clock.setTempo(bpm);
+                CHECK(render(clock, totalSamples, blockSize) == expected);
+            }
+        }
+    }
+}
+
+TEST_CASE("fractional_step_lengths_do_not_drift")
+{
+    // 133.7 BPM at 48 kHz: 5385.191... samples per step. Rounding each step would drift by many samples
+    // over ten minutes; the accumulated position keeps every step within one sample of its exact start.
+    constexpr double sampleRate = 48000.0;
+    constexpr double bpm = 133.7;
+    const double stepLength = sampleRate * 60.0 / bpm / 4.0;
+
+    beatrix::StepClock clock;
+    clock.prepare(sampleRate);
+    clock.setTempo(bpm);
+    const auto steps = render(clock, static_cast<std::int64_t>(sampleRate) * 600, 512);
+
+    REQUIRE(steps.size() > 5000);
+    for (std::size_t k = 0; k < steps.size(); ++k)
+    {
+        const double exactStart = static_cast<double>(k) * stepLength;
+        const auto sample = static_cast<double>(steps[k].sample);
+        CHECK(sample >= exactStart - 1e-6);
+        CHECK(sample < exactStart + 1.0);
+    }
+}
