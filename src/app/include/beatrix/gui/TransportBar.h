@@ -12,6 +12,7 @@ class TransportBar final : public juce::Component, private juce::Timer
 public:
     TransportBar(ProjectDocument& document, Transport& transport);
 
+    void paint(juce::Graphics& g) override;
     void resized() override;
 
 private:
@@ -34,6 +35,8 @@ private:
 
     ProjectDocument& document_;
     Transport& transport_;
+    juce::Rectangle<int> counterPanel_; // rounded boxes behind the counter and the tempo, as in the mockup
+    juce::Rectangle<int> tempoPanel_;
     IconButton stop_;
     IconButton play_;
     juce::Label stepCaption_;

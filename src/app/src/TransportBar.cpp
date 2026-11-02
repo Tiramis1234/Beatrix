@@ -11,6 +11,8 @@ namespace
 constexpr int buttonSize = 46;
 constexpr float cornerSize = 6.0F;
 constexpr int gap = 8;
+constexpr int padding = 16;
+constexpr int panelInset = 10;
 constexpr int counterWidth = 112;
 constexpr float captionHeight = 11.0F;
 constexpr float counterHeight = 22.0F;
@@ -109,23 +111,37 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     startTimerHz(refreshRateHz);
 }
 
+void TransportBar::paint(juce::Graphics& g)
+{
+    for (const auto& panel : {counterPanel_, tempoPanel_})
+    {
+        g.setColour(colours::panel);
+        g.fillRoundedRectangle(panel.toFloat(), cornerSize);
+        g.setColour(colours::line);
+        g.drawRoundedRectangle(panel.toFloat().reduced(0.5F), cornerSize, 1.0F);
+    }
+}
+
 void TransportBar::resized()
 {
-    auto area = getLocalBounds().reduced(0, (getHeight() - buttonSize) / 2);
+    auto area = getLocalBounds().reduced(padding, (getHeight() - buttonSize) / 2);
     stop_.setBounds(area.removeFromLeft(buttonSize));
     area.removeFromLeft(gap);
     play_.setBounds(area.removeFromLeft(buttonSize));
     area.removeFromLeft(gap * 2);
 
-    auto counter = area.removeFromLeft(counterWidth);
+    counterPanel_ = area.removeFromLeft(counterWidth);
+    auto counter = counterPanel_.reduced(panelInset, 0);
     stepCaption_.setBounds(counter.removeFromTop(counter.getHeight() / 3));
     stepCounter_.setBounds(counter);
     area.removeFromLeft(gap * 2);
 
-    tempoDown_.setBounds(area.removeFromLeft(tempoButtonWidth));
-    tempo_.setBounds(area.removeFromLeft(tempoWidth));
-    bpmCaption_.setBounds(area.removeFromLeft(bpmCaptionWidth));
-    tempoUp_.setBounds(area.removeFromLeft(tempoButtonWidth));
+    tempoPanel_ = area.removeFromLeft((tempoButtonWidth * 2) + tempoWidth + bpmCaptionWidth);
+    auto tempo = tempoPanel_;
+    tempoDown_.setBounds(tempo.removeFromLeft(tempoButtonWidth));
+    tempoUp_.setBounds(tempo.removeFromRight(tempoButtonWidth));
+    bpmCaption_.setBounds(tempo.removeFromRight(bpmCaptionWidth));
+    tempo_.setBounds(tempo);
 }
 
 void TransportBar::timerCallback()
