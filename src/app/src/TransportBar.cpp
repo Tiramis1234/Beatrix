@@ -18,6 +18,7 @@ constexpr int tempoButtonWidth = 34;
 constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
 constexpr double tempoStep = 0.1; // BPM
+constexpr int refreshRateHz = 30;
 
 juce::Path stopIcon()
 {
@@ -104,6 +105,8 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     addAndMakeVisible(tempoUp_);
 
     refresh();
+    // The playhead moves on the audio thread; polling at about 30 Hz keeps the counter in step (architecture.md).
+    startTimerHz(refreshRateHz);
 }
 
 void TransportBar::resized()

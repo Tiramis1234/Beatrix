@@ -16,6 +16,18 @@ T& child(juce::Component& parent, const juce::String& id)
     return *component;
 }
 
+// Lets the bar's ~30 Hz timer fire without running the message loop. Gives up after a second.
+template <typename Condition>
+bool waitForTimer(Condition condition)
+{
+    for (int attempt = 0; attempt < 100 && !condition(); ++attempt)
+    {
+        juce::Thread::sleep(10);
+        juce::Timer::callPendingTimersSynchronously();
+    }
+    return condition();
+}
+
 void click(juce::Button& button)
 {
     REQUIRE(button.onClick != nullptr);
@@ -104,4 +116,28 @@ TEST_CASE("tempo_field_is_limited_to_40_and_300_bpm")
     tempo.setText("fast", juce::sendNotificationSync); // not a number: keeps the tempo
     CHECK(document.project().tempo() == Catch::Approx(40.0));
     CHECK(tempo.getText() == "40.0");
+}
+
+TEST_CASE("counter_shows_the_playhead_step")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& counter = child<juce::Label>(bar, "stepCounter");
+    auto& play = child<juce::Button>(bar, "play");
+    REQUIRE(counter.getText() == "01 / 16");
+
+    // The transport moves on its own (the engine plays); the bar polls it.
+    transport.playing = true;
+    transport.step = 6;
+    CHECK(waitForTimer([&] { return counter.getText() == "07 / 16"; }));
+    CHECK(play.getToggleState());
+
+    transport.step = 15;
+    CHECK(waitForTimer([&] { return counter.getText() == "16 / 16"; }));
+
+    transport.playing = false;
+    transport.step = -1;
+    CHECK(waitForTimer([&] { return counter.getText() == "01 / 16"; }));
+    CHECK_FALSE(play.getToggleState());
 }
