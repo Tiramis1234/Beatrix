@@ -29,9 +29,12 @@ You receive the issue number and the approved plan (from the PM role, possibly w
 3. **Build and test** with the commands from AGENTS.md "Stack and Commands":
    - `cmake --preset linux-debug && cmake --build --preset linux-debug`
    - `xvfb-run -a ctest --preset linux-debug` (or a filtered run while iterating)
+   - Windows: `cmake --preset windows-msvc && cmake --build --preset windows-msvc`, then `ctest --preset windows-msvc` (no `xvfb-run`)
 4. **Formatting:** run `clang-format -i` on the files you changed (repo `.clang-format`), and `clang-tidy -p build/linux-debug` on them; fix warnings you introduced.
+   - Windows: the `windows-msvc` Visual Studio generator writes no `compile_commands.json`, so for clang-tidy run `cmake --preset windows-ci` from a Visual Studio developer shell, then `clang-tidy -p build/windows-ci <files>`.
 5. **Docs/ADR:** update `README.md`/`docs/` and add an ADR from `docs/adr/template.md` (plus the index in `docs/adr/README.md`) if the plan says so.
 6. Before finishing, run `scripts/test.sh` once to see coverage; add tests for any uncovered new lines/branches.
+   - Windows (Git Bash): `scripts/test.sh` only builds and runs all tests with `windows-msvc`, without coverage. Report coverage as not measured; it is checked on Linux and in the `linux` CI job.
 
 ## Report format
 

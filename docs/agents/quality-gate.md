@@ -31,8 +31,11 @@ Run from the repository root on the issue branch. `<n>` is the issue number from
 4. **Build and tests**
    - `scripts/test.sh` passes (build, all tests under `xvfb-run`, 90% coverage gate on `src/model`, `src/engine`).
    - 100% line and branch coverage on new and changed lines: use gcovr on `build/linux-coverage` (e.g. `gcovr --root . build/linux-coverage --filter src/model/ --filter src/engine/ --exclude-throw-branches --exclude-unreachable-branches --txt`) and compare against the changed lines in the diff. Every coverage exclusion needs an inline justification.
+   - Windows (Git Bash): `scripts/test.sh` builds and runs all tests with `windows-msvc` (equivalent: `cmake --preset windows-msvc && cmake --build --preset windows-msvc && ctest --preset windows-msvc`), without `xvfb-run` and without the coverage gate. Mark both coverage checks as **NIEZWERYFIKOWANE**: they run only on Linux and in the `linux` CI job.
 5. **Mutation** (if `mull-runner-18` is available): run the command from AGENTS.md "Stack and Commands"; score on changed code must be at least 80%. List surviving mutants in changed code.
+   - Windows: the mutation preset is Linux-only. Mark this check as **NIEZWERYFIKOWANE**; the result comes from the `mutation` CI job.
 6. **Format and lint** on changed C++ files: `clang-format --dry-run --Werror <files>` and `clang-tidy -p build/linux-debug <files>`.
+   - Windows: `clang-format` is the same. The `windows-msvc` Visual Studio generator writes no `compile_commands.json`, so for clang-tidy run `cmake --preset windows-ci` from a Visual Studio developer shell, then `clang-tidy -p build/windows-ci <files>`.
 7. **Docs and ADR**: README/docs updated if setup, commands or behaviour changed; ADR added (and indexed in `docs/adr/README.md`) if the change adds functionality or an architectural decision.
 8. **Code review** of the diff: correctness bugs, edge cases from the issue, audio-thread safety in `src/engine` (no allocation/locks/IO on the audio thread), logic leaking into `src/app`.
 
