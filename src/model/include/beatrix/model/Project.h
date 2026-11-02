@@ -2,6 +2,8 @@
 
 #include <beatrix/model/Channel.h>
 
+#include <juce_core/juce_core.h>
+
 #include <vector>
 
 namespace beatrix
@@ -14,7 +16,7 @@ public:
     static constexpr double defaultTempo = 120.0;
     static constexpr int maxChannels = 8;
 
-    Project(); // 8 channels, all steps off, default tempo
+    Project(); // 8 channels named "Channel 1" to "Channel 8", all steps off, default tempo
     [[nodiscard]] double tempo() const;
     void setTempo(double bpm); // clamps to [minTempo, maxTempo], rounds to 0.1 BPM
     [[nodiscard]] int channelCount() const;
@@ -26,6 +28,7 @@ public:
 
 private:
     [[nodiscard]] bool isValidChannel(int index) const;
+    [[nodiscard]] juce::String nextChannelName() const; // "Channel N" with the lowest free N
 
     double bpm = defaultTempo;
     std::vector<Channel> channels;

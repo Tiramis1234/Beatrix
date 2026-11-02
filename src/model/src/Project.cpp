@@ -7,8 +7,12 @@
 
 namespace beatrix
 {
-Project::Project() : channels(static_cast<size_t>(maxChannels))
+Project::Project()
 {
+    for (int count = 0; count < maxChannels; ++count)
+    {
+        addChannel();
+    }
 }
 
 double Project::tempo() const
@@ -45,7 +49,9 @@ bool Project::addChannel()
         return false;
     }
 
-    channels.emplace_back();
+    const juce::String nextName = nextChannelName();
+    Channel& added = channels.emplace_back();
+    added.setName(nextName);
     return true;
 }
 
@@ -63,5 +69,21 @@ bool Project::removeChannel(int index)
 bool Project::isValidChannel(int index) const
 {
     return index >= 0 && index < channelCount();
+}
+
+juce::String Project::nextChannelName() const
+{
+    // Ends because there are fewer channels than numbers to try.
+    for (int number = 1;; ++number)
+    {
+        const juce::String candidate = "Channel " + juce::String(number);
+        const bool isTaken =
+            std::ranges::any_of(channels, [&candidate](const Channel& channel) { return channel.name() == candidate; });
+
+        if (!isTaken)
+        {
+            return candidate;
+        }
+    }
 }
 } // namespace beatrix

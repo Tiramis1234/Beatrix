@@ -27,3 +27,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0017](0017-sample-accurate-step-clock.md)              | Sample-accurate step clock           | Accepted |
 | [0018](0018-mutate-files-added-by-a-pull-request.md)    | Mutate files added by a pull request | Accepted |
 | [0019](0019-transport-interface-for-the-gui.md)         | Transport interface for the GUI      | Accepted |
+| [0020](0020-channel-instruments-and-naming.md)          | Channel instruments and naming       | Accepted |

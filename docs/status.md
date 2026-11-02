@@ -11,7 +11,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Model       | Tempo and 16-step patterns, up to 8 channels    | Done     | #53             | `Project`, `Channel`, `Pattern`, see [model](modules/model.md) |
 | Model       | Project data model                              | Planned  | #27             |                                                             |
 | Model       | Change notifications                            | Done     | #54             | `ProjectDocument`, [ADR-0015](adr/0015-value-type-model-and-project-document.md) |
-| Model       | Channel names, instruments and parameters       | Planned  | #55             |                                                             |
+| Model       | Channel names, instruments and parameters       | Done     | #55             | `Channel`, `InstrumentParams`, [ADR-0020](adr/0020-channel-instruments-and-naming.md) |
 | Model       | Mixer track state                               | Planned  | #56             |                                                             |
 | Model       | Save and open `.btx` projects                   | Planned  | #45, #46        |                                                             |
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |

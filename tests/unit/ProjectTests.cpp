@@ -1,6 +1,7 @@
 #include <beatrix/model/Project.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <juce_core/juce_core.h>
 
 #include <utility>
 
@@ -42,7 +43,44 @@ TEST_CASE("project_starts_with_eight_channels")
     const beatrix::Project project;
 
     CHECK(project.channelCount() == 8);
-    CHECK(project.channel(7) == beatrix::Channel());
+
+    beatrix::Channel expected;
+    REQUIRE(expected.setName("Channel 8"));
+    CHECK(project.channel(7) == expected);
+}
+
+TEST_CASE("new_channels_are_named_channel_n")
+{
+    beatrix::Project project;
+
+    for (int index = 0; index < project.channelCount(); ++index)
+    {
+        CHECK(project.channel(index).name() == "Channel " + juce::String(index + 1));
+    }
+
+    REQUIRE(project.removeChannel(7));
+    REQUIRE(project.addChannel());
+    CHECK(project.channel(7).name() == "Channel 8");
+}
+
+TEST_CASE("added_channel_takes_the_lowest_free_number")
+{
+    beatrix::Project project;
+    REQUIRE(project.removeChannel(0));
+    REQUIRE(project.addChannel());
+
+    CHECK(project.channel(0).name() == "Channel 2");
+    CHECK(project.channel(7).name() == "Channel 1");
+}
+
+TEST_CASE("added_channel_skips_a_number_taken_by_a_renamed_channel")
+{
+    beatrix::Project project;
+    REQUIRE(project.removeChannel(0));
+    REQUIRE(project.channel(0).setName("Channel 1"));
+    REQUIRE(project.addChannel());
+
+    CHECK(project.channel(7).name() == "Channel 2");
 }
 
 TEST_CASE("adding_a_ninth_channel_is_refused")
