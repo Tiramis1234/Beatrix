@@ -7,7 +7,7 @@
 namespace beatrix
 {
 // What the message thread shares with the audio thread must never block it.
-static_assert(std::atomic<bool>::is_always_lock_free);
+static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
 
 void Engine::prepare(double newSampleRate, int /*maximumBlockSize*/)
 {
@@ -26,7 +26,11 @@ void Engine::setInstrument(int channelIndex, std::unique_ptr<Instrument> instrum
 
 void Engine::play()
 {
-    playing = true;
+    if (!playing)
+    {
+        playhead = 0;
+        playing = true;
+    }
 }
 
 void Engine::stop()
@@ -45,7 +49,7 @@ bool Engine::isPlaying() const
 
 int Engine::playheadStep() const
 {
-    return -1;
+    return playing ? playhead.load() : -1;
 }
 
 void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
@@ -72,6 +76,7 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
         renderSegment(buffer, cursor, event.sampleOffset);
         cursor = event.sampleOffset;
         startStep(event.step);
+        playhead = event.step;
     }
     renderSegment(buffer, cursor, numSamples);
 }

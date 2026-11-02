@@ -32,6 +32,7 @@ private:
 
     std::atomic<bool> playing{false};
     std::atomic<bool> restartRequested{false}; // set by stop(), handled at the start of the next render()
+    std::atomic<int> playhead{-1};             // the step that started last; only meaningful while playing
     Project project;
     StepClock clock;
     std::array<std::unique_ptr<Instrument>, Project::maxChannels> instruments;

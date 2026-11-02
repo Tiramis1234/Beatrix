@@ -329,3 +329,55 @@ TEST_CASE("stop_sends_note_off_to_open_gates")
         CHECK(fake.calls.front() == Call::noteOff);
     }
 }
+TEST_CASE("playhead_reports_the_sounding_step")
+{
+    // 120 BPM at 48 kHz: a step is 6000 samples, so a block of 512 can end anywhere inside a step.
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.play();
+    CHECK(engine.playheadStep() == 0); // before the first block
+
+    // {blocks rendered so far, sounding step}: the blocks end at 5632, 6144, 11776, 12288, 95744 and 96256 samples.
+    const std::vector<std::pair<int, int>> expectations{{11, 0}, {12, 1}, {23, 1}, {24, 2}, {187, 15}, {188, 0}};
+    int blocks = 0;
+    for (const auto& [target, step] : expectations)
+    {
+        renderBlocks(engine, target - blocks);
+        blocks = target;
+        CHECK(engine.playheadStep() == step);
+    }
+
+    // The same rule at the end of every one of the first 200 blocks.
+    beatrix::Engine other;
+    other.prepare(48000.0, 512);
+    other.play();
+    for (int block = 1; block <= 200; ++block)
+    {
+        renderBlocks(other, 1);
+        const int lastSample = (block * 512) - 1;
+        CHECK(other.playheadStep() == (lastSample / 6000) % 16);
+    }
+}
+TEST_CASE("playhead_is_minus_one_when_stopped_and_zero_after_play")
+{
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    CHECK(engine.playheadStep() == -1);
+
+    engine.play();
+    CHECK(engine.playheadStep() == 0);
+
+    renderBlocks(engine, 12); // 6144 samples: step 1 has started
+    CHECK(engine.playheadStep() == 1);
+
+    engine.play(); // already playing, so the playhead stays
+    CHECK(engine.playheadStep() == 1);
+
+    engine.stop();
+    CHECK(engine.playheadStep() == -1);
+
+    engine.play();
+    CHECK(engine.playheadStep() == 0); // right away, before the next block
+    renderBlocks(engine, 1);
+    CHECK(engine.playheadStep() == 0);
+}
