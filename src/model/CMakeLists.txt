@@ -1,7 +1,8 @@
 add_library(model STATIC
     src/Pattern.cpp
     src/ProductInfo.cpp
-    src/Project.cpp)
+    src/Project.cpp
+    src/ProjectDocument.cpp)
 add_library(beatrix::model ALIAS model)
 
 target_include_directories(model PUBLIC include)
