@@ -12,8 +12,7 @@ void SamplerInstrument::setSample(std::shared_ptr<const juce::AudioBuffer<float>
 {
     const bool usable = newSample != nullptr && newSample->getNumChannels() > 0;
     sample = usable ? std::move(newSample) : nullptr;
-    voiceActive = false;
-    position = 0;
+    voiceActive = false; // the next noteOn starts from the first frame, so the position needs no reset
 }
 
 void SamplerInstrument::prepare(double /*sampleRate*/, int /*maximumBlockSize*/)
