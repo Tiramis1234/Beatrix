@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cmath>
+
 namespace
 {
 constexpr double sampleRate = 48000.0;
@@ -49,6 +51,36 @@ bool hasLevel(const juce::AudioBuffer<float>& buffer, int start, int end, float 
     }
     return true;
 }
+
+// True when every sample of the channel is within margin of value.
+bool channelIsWithin(const juce::AudioBuffer<float>& buffer, int channel, float value, float margin)
+{
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    {
+        if (std::abs(buffer.getSample(channel, i) - value) > margin)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// True when the first channel never rises, never falls by more than a little in one sample, and the second channel
+// is identical to it.
+bool fallsInSmallSteps(const juce::AudioBuffer<float>& buffer)
+{
+    float previous = 1.0F;
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    {
+        const float value = buffer.getSample(0, i);
+        if (value > previous || previous - value >= 0.0015F || buffer.getSample(1, i) != value)
+        {
+            return false;
+        }
+        previous = value;
+    }
+    return true;
+}
 } // namespace
 
 TEST_CASE("zero_db_leaves_the_signal_unchanged")
@@ -59,11 +91,8 @@ TEST_CASE("zero_db_leaves_the_signal_unchanged")
 
     processor.process(buffer, 0, 256, trackWithVolume(0.0F));
 
-    for (int i = 0; i < 256; ++i)
-    {
-        REQUIRE(buffer.getSample(0, i) == 0.25F);
-        REQUIRE(buffer.getSample(1, i) == -0.75F);
-    }
+    CHECK(channelIsWithin(buffer, 0, 0.25F, 0.0F));
+    CHECK(channelIsWithin(buffer, 1, -0.75F, 0.0F));
 }
 
 TEST_CASE("minus_six_db_halves_the_amplitude")
@@ -75,11 +104,8 @@ TEST_CASE("minus_six_db_halves_the_amplitude")
     processor.process(buffer, 0, 256, trackWithVolume(-6.0F));
 
     // The first block takes the volume at once: the track does not fade in when playback starts.
-    for (int i = 0; i < 256; ++i)
-    {
-        REQUIRE(buffer.getSample(0, i) == Catch::Approx(0.5F * minusSixDbGain).margin(1e-6));
-        REQUIRE(buffer.getSample(1, i) == Catch::Approx(-1.0F * minusSixDbGain).margin(1e-6));
-    }
+    CHECK(channelIsWithin(buffer, 0, 0.5F * minusSixDbGain, 1e-6F));
+    CHECK(channelIsWithin(buffer, 1, -1.0F * minusSixDbGain, 1e-6F));
     CHECK(buffer.getSample(0, 0) == Catch::Approx(0.25F).margin(0.002));
 }
 
@@ -148,15 +174,8 @@ TEST_CASE("volume_change_is_smoothed_without_jumps")
     CHECK(buffer.getSample(0, 480) == Catch::Approx(0.5F).margin(0.02));
     CHECK(buffer.getSample(0, 960) < 0.01F);
     CHECK(hasLevel(buffer, 1000, 2048, 0.0F));
-    float previous = 1.0F;
-    for (int i = 0; i < 2048; ++i)
-    {
-        const float value = buffer.getSample(0, i);
-        REQUIRE(value <= previous);
-        REQUIRE(previous - value < 0.0015F); // 1 / 960 per sample, so no click
-        REQUIRE(buffer.getSample(1, i) == value);
-        previous = value;
-    }
+    // 1 / 960 per sample, so no click.
+    CHECK(fallsInSmallSteps(buffer));
 }
 
 TEST_CASE("smoothing_goes_up_too_and_continues_across_blocks")
