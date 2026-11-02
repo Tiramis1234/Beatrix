@@ -338,6 +338,57 @@ TEST_CASE("stop_sends_note_off_to_open_gates")
     }
 }
 
+TEST_CASE("stop_sends_note_off_to_every_open_gate")
+{
+    beatrix::Project project;
+    for (const int channel : {0, 2, 7})
+    {
+        project.channel(channel).pattern().setStep(1, true);
+    }
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& first = addFake(engine, 0);
+    FakeInstrument& idle = addFake(engine, 1); // its pattern is empty, so its gate never opens
+    FakeInstrument& third = addFake(engine, 2);
+    FakeInstrument& last = addFake(engine, 7);
+    engine.play();
+    renderBlocks(engine, 14); // 7168 samples: step 1 started at 6000 and three gates are open
+
+    engine.stop();
+    renderBlocks(engine, 1); // the stopped block closes every open gate
+
+    CHECK(first.notes == std::vector<Note>{on(6000), off(7168)});
+    CHECK(third.notes == std::vector<Note>{on(6000), off(7168)});
+    CHECK(last.notes == std::vector<Note>{on(6000), off(7168)});
+    CHECK(idle.notes.empty());
+}
+
+TEST_CASE("a_released_gate_is_not_released_twice")
+{
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(1, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+    renderBlocks(engine, 14); // 7168 samples: step 1 started at 6000 and its gate is open
+    engine.stop();
+    renderBlocks(engine, 1);
+    REQUIRE(fake.noteOffSamples() == std::vector<std::int64_t>{7168});
+
+    // Every restart after this one finds the gate closed: stopping again, and playing and stopping without a note.
+    engine.stop();
+    renderBlocks(engine, 1);
+    engine.play();
+    renderBlocks(engine, 1);
+    engine.stop();
+    renderBlocks(engine, 1);
+
+    CHECK(fake.noteOffSamples() == std::vector<std::int64_t>{7168});
+}
+
 TEST_CASE("playhead_reports_the_sounding_step")
 {
     // 120 BPM at 48 kHz: a step is 6000 samples, so a block of 512 can end anywhere inside a step.
