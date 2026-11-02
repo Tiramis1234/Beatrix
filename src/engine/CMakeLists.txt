@@ -1,4 +1,5 @@
 add_library(engine STATIC
+    src/StepClock.cpp
     src/WindowTitle.cpp)
 add_library(beatrix::engine ALIAS engine)
 
