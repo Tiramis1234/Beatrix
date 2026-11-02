@@ -161,6 +161,23 @@ TEST_CASE("pattern_wraps_from_step_16_to_step_1")
     CHECK(steps[16].sample == 16 * 6000);
 }
 
+TEST_CASE("reset_restarts_at_step_zero")
+{
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+    REQUIRE(render(clock, 5 * 6000 + 1234, 512).size() == 6);
+
+    clock.reset();
+
+    std::array<beatrix::StepEvent, 16> events{};
+    REQUIRE(clock.advance(7000, events) == 2);
+    CHECK(events[0].sampleOffset == 0);
+    CHECK(events[0].step == 0);
+    CHECK(events[1].sampleOffset == 6000);
+    CHECK(events[1].step == 1);
+}
+
 TEST_CASE("extra_steps_beyond_the_event_buffer_are_dropped")
 {
     // 120 BPM at 48 kHz: four steps start in 24000 samples, but only two events fit.
@@ -177,4 +194,11 @@ TEST_CASE("extra_steps_beyond_the_event_buffer_are_dropped")
     REQUIRE(clock.advance(6000, events) == 1);
     CHECK(events[0].sampleOffset == 0);
     CHECK(events[0].step == 4);
+}
+
+TEST_CASE("unprepared_clock_runs_at_44_1_khz_and_the_default_tempo")
+{
+    // 120 BPM at 44.1 kHz: 5512.5 samples per step.
+    beatrix::StepClock clock;
+    CHECK(samplesOf(render(clock, 12000, 12000)) == std::vector<std::int64_t>{0, 5513, 11025});
 }
