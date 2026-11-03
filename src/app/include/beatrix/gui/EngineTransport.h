@@ -17,6 +17,6 @@ public:
     [[nodiscard]] int playheadStep() const override;
 
 private:
-    Engine& engine_;
+    Engine* engine_;
 };
 } // namespace beatrix

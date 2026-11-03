@@ -98,12 +98,12 @@ public:
         return 32;
     }
 
-    juce::BigInteger getActiveOutputChannels() const override
+    [[nodiscard]] juce::BigInteger getActiveOutputChannels() const override
     {
         return activeOutputs;
     }
 
-    juce::BigInteger getActiveInputChannels() const override
+    [[nodiscard]] juce::BigInteger getActiveInputChannels() const override
     {
         return {};
     }
@@ -124,59 +124,5 @@ public:
     bool opened = false;
     juce::AudioIODeviceCallback* callback = nullptr; // what the device manager gave to start()
     juce::BigInteger activeOutputs;
-};
-
-// A device type with one fake output device, or none, so the device manager never looks at the real hardware.
-class FakeAudioDeviceType final : public juce::AudioIODeviceType
-{
-public:
-    FakeAudioDeviceType(double sampleRate, int blockSize, bool deviceAvailable = true, juce::String openError = {})
-        : juce::AudioIODeviceType("Fake"), rate(sampleRate), block(blockSize), available(deviceAvailable),
-          error(std::move(openError))
-    {
-    }
-
-    void scanForDevices() override
-    {
-    }
-
-    juce::StringArray getDeviceNames(bool wantInputNames = false) const override
-    {
-        return (available && !wantInputNames) ? juce::StringArray{"Fake output"} : juce::StringArray{};
-    }
-
-    int getDefaultDeviceIndex(bool forInput) const override
-    {
-        return (available && !forInput) ? 0 : -1;
-    }
-
-    int getIndexOfDevice(juce::AudioIODevice* /*device*/, bool asInput) const override
-    {
-        return asInput ? -1 : 0;
-    }
-
-    bool hasSeparateInputsAndOutputs() const override
-    {
-        return true;
-    }
-
-    juce::AudioIODevice* createDevice(const juce::String& outputDeviceName,
-                                      const juce::String& /*inputDeviceName*/) override
-    {
-        if (outputDeviceName.isEmpty())
-        {
-            return nullptr;
-        }
-        lastDevice = new FakeAudioDevice(rate, block, error);
-        return lastDevice;
-    }
-
-    FakeAudioDevice* lastDevice = nullptr; // owned by the device manager; valid while the device is open
-
-private:
-    double rate;
-    int block;
-    bool available;
-    juce::String error;
 };
 } // namespace beatrix::test

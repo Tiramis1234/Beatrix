@@ -2,27 +2,27 @@
 
 namespace beatrix
 {
-EngineTransport::EngineTransport(Engine& engine) : engine_(engine)
+EngineTransport::EngineTransport(Engine& engine) : engine_(&engine)
 {
 }
 
 void EngineTransport::play()
 {
-    engine_.play();
+    engine_->play();
 }
 
 void EngineTransport::stop()
 {
-    engine_.stop();
+    engine_->stop();
 }
 
 bool EngineTransport::isPlaying() const
 {
-    return engine_.isPlaying();
+    return engine_->isPlaying();
 }
 
 int EngineTransport::playheadStep() const
 {
-    return engine_.playheadStep();
+    return engine_->playheadStep();
 }
 } // namespace beatrix
