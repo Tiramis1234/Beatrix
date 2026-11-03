@@ -15,6 +15,7 @@ juce_add_binary_data(beatrix_binary_data
 add_library(gui STATIC
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
+    src/EngineTransport.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp

@@ -27,6 +27,7 @@ beatrix_enable_coverage(beatrix_tests)
 catch_discover_tests(beatrix_tests)
 
 add_executable(beatrix_gui_tests
+    gui/AudioHostTests.cpp
     gui/GuiTestMain.cpp
     gui/MainComponentLayoutTests.cpp
     gui/MixerViewTests.cpp
