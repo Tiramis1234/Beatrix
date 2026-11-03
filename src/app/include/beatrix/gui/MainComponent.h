@@ -1,8 +1,9 @@
 #pragma once
 
+#include <beatrix/gui/AudioHost.h>
 #include <beatrix/gui/ChannelRack.h>
+#include <beatrix/gui/EngineTransport.h>
 #include <beatrix/gui/MixerView.h>
-#include <beatrix/gui/Transport.h>
 #include <beatrix/gui/TransportBar.h>
 #include <beatrix/model/ProjectDocument.h>
 
@@ -18,8 +19,10 @@ public:
     static constexpr int minimumHeight = 640;
     static constexpr int transportBarHeight = 72;
 
-    MainComponent(ProjectDocument& document, Transport& transport);
+    MainComponent();
 
+    [[nodiscard]] ProjectDocument& document();
+    [[nodiscard]] AudioHost& audioHost();
     TransportBar& transportBar();
     ChannelRack& channelRack();
     MixerView& mixerView();
@@ -30,6 +33,9 @@ public:
     void resized() override;
 
 private:
+    ProjectDocument document_;
+    AudioHost audioHost_;
+    EngineTransport engineTransport_;
     TransportBar transportBar_;
     ChannelRack channelRack_;
     MixerView mixerView_;

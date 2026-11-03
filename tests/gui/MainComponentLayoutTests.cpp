@@ -1,22 +1,16 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
-#include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 
-#include "support/FakeTransport.h"
-
 namespace
 {
-// MainComponent needs a document and a transport; the layout tests do not use them.
 struct MainFixture
 {
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::MainComponent main{document, transport};
+    beatrix::MainComponent main;
 };
 
 std::array<juce::Component*, 3> areasOf(beatrix::MainComponent& main)

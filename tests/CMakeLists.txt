@@ -40,3 +40,13 @@ beatrix_set_warnings(beatrix_gui_tests)
 # PRE_TEST lists the tests when CTest runs, not at build time, because listing starts the JUCE GUI,
 # which needs a display (xvfb-run on headless Linux).
 catch_discover_tests(beatrix_gui_tests DISCOVERY_MODE PRE_TEST)
+
+add_executable(beatrix_e2e_tests
+    e2e/PlaybackRenderTests.cpp)
+
+target_link_libraries(beatrix_e2e_tests PRIVATE beatrix::engine Catch2::Catch2WithMain)
+
+beatrix_set_warnings(beatrix_e2e_tests)
+beatrix_enable_coverage(beatrix_e2e_tests)
+
+catch_discover_tests(beatrix_e2e_tests PROPERTIES LABELS e2e)
