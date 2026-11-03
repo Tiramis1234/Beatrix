@@ -185,3 +185,32 @@ TEST_CASE("row_shows_number_name_and_instrument_tag")
     CHECK(tagImage.getPixelAt(tag.getWidth() / 2, 0) == beatrix::colours::line);
     CHECK(tagImage.getPixelAt(0, 0).getAlpha() == 0); // the corner is rounded
 }
+
+TEST_CASE("every_fourth_step_number_is_bold")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("stepNumber" + juce::String(step)));
+        REQUIRE(label != nullptr);
+
+        const bool everyFourth = (step % 4) == 0;
+        CHECK(label->getText() == juce::String(step + 1));
+        checkFont(label->getFont(), beatrix::BeatrixLookAndFeel::monoFontName, 10.0F, everyFourth);
+        CHECK(label->findColour(juce::Label::textColourId) ==
+              (everyFourth ? beatrix::colours::cream : beatrix::colours::muted));
+        CHECK(label->isVisible());
+        CHECK(rack.isParentOf(label));
+        CHECK(rack.getLocalBounds().contains(label->getBounds()));
+
+        // The number sits above its column.
+        const auto& cell = rack.stepCell(0, step);
+        CHECK(label->getX() == cell.getX());
+        CHECK(label->getWidth() == cell.getWidth());
+        CHECK(label->getBottom() <= cell.getY());
+    }
+}

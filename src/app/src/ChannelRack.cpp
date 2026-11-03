@@ -21,6 +21,7 @@ constexpr int tagGap = 10;
 constexpr int tagHeight = 16;
 constexpr float numberFontHeight = 11.0F;
 constexpr float nameFontHeight = 15.0F;
+constexpr float stepNumberFontHeight = 10.0F;
 constexpr float tagFontHeight = 10.0F;
 constexpr float tagCornerSize = 4.0F;
 
@@ -81,6 +82,19 @@ private:
 
 ChannelRack::ChannelRack(ProjectDocument& document) : document_(document)
 {
+    for (int step = 0; step < stepsPerPattern; ++step)
+    {
+        // Every fourth step number is bold, so the beats of the bar stand out.
+        const auto everyFourth = (step % stepsPerGroup) == 0;
+        auto& number = stepNumbers_[static_cast<std::size_t>(step)];
+        number.setComponentID("stepNumber" + juce::String(step));
+        number.setText(juce::String(step + 1), juce::dontSendNotification);
+        number.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, stepNumberFontHeight,
+                                         everyFourth ? juce::Font::bold : juce::Font::plain));
+        number.setColour(juce::Label::textColourId, everyFourth ? colours::cream : colours::muted);
+        number.setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(number);
+    }
     rebuildRows(document_.project());
 }
 
@@ -119,6 +133,12 @@ void ChannelRack::resized()
     const auto rows = static_cast<int>(rows_.size());
     const auto cellWidth = (stepsArea.getWidth() - gapsWidth()) / stepsPerPattern;
     const auto rowHeight = (getHeight() - headerHeight) / rows;
+
+    for (int step = 0; step < stepsPerPattern; ++step)
+    {
+        stepNumbers_[static_cast<std::size_t>(step)].setBounds(cellX(stepsArea.getX(), cellWidth, step), 0, cellWidth,
+                                                               headerHeight);
+    }
 
     for (int channel = 0; channel < rows; ++channel)
     {

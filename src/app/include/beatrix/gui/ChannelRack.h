@@ -43,6 +43,7 @@ private:
 
     ProjectDocument& document_;
     std::vector<Row> rows_;
+    std::array<juce::Label, stepsPerPattern> stepNumbers_;
 
     JUCE_LEAK_DETECTOR(ChannelRack)
 };
