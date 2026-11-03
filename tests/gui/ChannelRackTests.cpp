@@ -7,7 +7,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -30,6 +29,7 @@ constexpr int headerHeight = 44;
 constexpr int firstCellY = 52;
 constexpr int rowHeight = 32;
 constexpr int cellHeight = 16;
+
 // One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers.
 constexpr int componentsPerRow = 3 + stepCount;
 
@@ -39,19 +39,30 @@ struct RackFixture
     beatrix::ChannelRack rack{document};
 };
 
+struct ChangeCounter final : beatrix::ProjectDocument::Listener
+{
+    void projectChanged(const beatrix::Project& /*project*/) override
+    {
+        ++changes;
+    }
+
+    int changes = 0;
+};
+
 int gapBefore(int step)
 {
-    return step % 4 == 0 ? groupGap : gap;
+    return step % groupSize == 0 ? groupGap : gap;
 }
 
 int expectedCellX(int step)
 {
-    return firstCellX + (step * (cellWidth + gap)) + (step / 4) * (groupGap - gap);
+    return firstCellX + (step * (cellWidth + gap)) + ((step / groupSize) * (groupGap - gap));
 }
 
 std::vector<juce::Component*> cellsOf(beatrix::ChannelRack& rack, int channel)
 {
     std::vector<juce::Component*> cells;
+    cells.reserve(static_cast<std::size_t>(stepCount));
     for (int step = 0; step < stepCount; ++step)
     {
         cells.push_back(&rack.stepCell(channel, step));
@@ -59,9 +70,21 @@ std::vector<juce::Component*> cellsOf(beatrix::ChannelRack& rack, int channel)
     return cells;
 }
 
+juce::Component& cellAt(beatrix::ChannelRack& rack, int channel, int step)
+{
+    return rack.stepCell(channel, step);
+}
+
 juce::Label& numberLabelOf(beatrix::ChannelRack& rack, int channel)
 {
     auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("channelNumber" + juce::String(channel)));
+    REQUIRE(label != nullptr);
+    return *label;
+}
+
+juce::Label& stepNumberLabelOf(beatrix::ChannelRack& rack, int step)
+{
+    auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("stepNumber" + juce::String(step)));
     REQUIRE(label != nullptr);
     return *label;
 }
@@ -73,168 +96,18 @@ juce::Button& tagOf(beatrix::ChannelRack& rack, int channel)
     return *tag;
 }
 
-void checkFont(const juce::Font& font, const juce::String& typeface, float height, bool bold)
-{
-    CHECK(font.getTypefaceName() == typeface);
-    CHECK(font.getHeight() == height);
-    CHECK(font.isBold() == bold);
-}
-} // namespace
-
-TEST_CASE("rack_shows_one_row_per_channel_and_16_steps")
-{
-    RackFixture fixture;
-    auto& rack = fixture.rack;
-    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
-
-    REQUIRE(fixture.document.project().channelCount() == channelCount);
-
-    for (int channel = 0; channel < channelCount; ++channel)
-    {
-        for (int step = 0; step < stepCount; ++step)
-        {
-            INFO("channel " << channel << ", step " << step);
-            auto& cell = rack.stepCell(channel, step);
-
-            CHECK(dynamic_cast<beatrix::StepCell*>(&cell) != nullptr);
-            CHECK(cell.isVisible());
-            CHECK(rack.isParentOf(&cell));
-            CHECK(rack.getLocalBounds().contains(cell.getBounds()));
-
-            CHECK(cell.getX() == expectedCellX(step));
-            CHECK(cell.getWidth() == cellWidth);
-            CHECK(cell.getY() == firstCellY + (channel * rowHeight));
-            CHECK(cell.getHeight() == cellHeight);
-        }
-    }
-
-    // Every row has the same cell width and gaps: 4 px, and 10 px before steps 5, 9 and 13.
-    for (int channel = 0; channel < channelCount; ++channel)
-    {
-        const auto cells = cellsOf(rack, channel);
-        for (int step = 1; step < stepCount; ++step)
-        {
-            INFO("channel " << channel << ", step " << step);
-            CHECK(cells[static_cast<std::size_t>(step)]->getX() -
-                      cells[static_cast<std::size_t>(step - 1)]->getRight() ==
-                  gapBefore(step));
-            CHECK_FALSE(cells[static_cast<std::size_t>(step)]->getBounds().intersects(
-                cells[static_cast<std::size_t>(step - 1)]->getBounds()));
-        }
-        CHECK(cells.front()->getWidth() == cells.back()->getWidth());
-    }
-
-    // The last cell keeps the right padding, and the rows do not overlap either.
-    CHECK(rack.getWidth() - rack.stepCell(0, stepCount - 1).getRight() == sidePadding);
-    for (int channel = 1; channel < channelCount; ++channel)
-    {
-        CHECK_FALSE(rack.stepCell(channel, 0).getBounds().intersects(rack.stepCell(channel - 1, 0).getBounds()));
-    }
-    CHECK(headerHeight + (channelCount * rowHeight) <= rack.getHeight());
-}
-
-TEST_CASE("row_shows_number_name_and_instrument_tag")
-{
-    beatrix::ProjectDocument document;
-    document.modify(
-        [](beatrix::Project& project)
-        {
-            project.channel(5).setName("Bass");
-            project.channel(5).setInstrument(beatrix::InstrumentType::synth);
-        });
-
-    beatrix::ChannelRack rack(document);
-    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
-
-    for (int channel = 0; channel < channelCount; ++channel)
-    {
-        INFO("channel " << channel);
-        const auto& name = document.project().channel(channel).name();
-
-        auto& number = numberLabelOf(rack, channel);
-        CHECK(number.getText() == juce::String(channel + 1).paddedLeft('0', 2));
-        checkFont(number.getFont(), beatrix::BeatrixLookAndFeel::monoFontName, 11.0F, false);
-        CHECK(number.findColour(juce::Label::textColourId) == beatrix::colours::muted);
-
-        auto& channelName = rack.channelName(channel);
-        CHECK(channelName.getText() == name);
-        checkFont(channelName.getFont(), beatrix::BeatrixLookAndFeel::uiFontName, 15.0F, false);
-        CHECK(channelName.findColour(juce::Label::textColourId) == beatrix::colours::cream);
-
-        auto& tag = tagOf(rack, channel);
-        CHECK(tag.getButtonText() == (channel == 5 ? "SYN" : "SMP"));
-        CHECK(tag.findColour(juce::TextButton::textColourOffId) == beatrix::colours::muted);
-        CHECK(tag.isVisible());
-        CHECK(rack.isParentOf(&tag));
-        CHECK(rack.getLocalBounds().contains(tag.getBounds()));
-    }
-
-    CHECK(rack.channelName(0).getText() == "Channel 1");
-    CHECK(rack.channelName(5).getText() == "Bass");
-
-    // Number, name and tag sit in the label column, in that order, left of the first cell.
-    auto& number = numberLabelOf(rack, 0);
-    auto& channelName = rack.channelName(0);
-    auto& tag = tagOf(rack, 0);
-    CHECK(number.getX() < channelName.getX());
-    CHECK(channelName.getRight() <= tag.getX());
-    CHECK(tag.getRight() <= rack.stepCell(0, 0).getX());
-    CHECK(number.getY() == channelName.getY());
-    CHECK(tag.getY() + (tag.getHeight() / 2) == number.getY() + (number.getHeight() / 2));
-
-    // The tag is an outlined rounded box.
-    const auto tagImage = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
-    CHECK(tagImage.getPixelAt(0, tag.getHeight() / 2) == beatrix::colours::line);
-    CHECK(tagImage.getPixelAt(tag.getWidth() / 2, 0) == beatrix::colours::line);
-    CHECK(tagImage.getPixelAt(0, 0).getAlpha() == 0); // the corner is rounded
-}
-
-TEST_CASE("every_fourth_step_number_is_bold")
-{
-    RackFixture fixture;
-    auto& rack = fixture.rack;
-    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
-
-    for (int step = 0; step < stepCount; ++step)
-    {
-        INFO("step " << step);
-        auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("stepNumber" + juce::String(step)));
-        REQUIRE(label != nullptr);
-
-        const bool everyFourth = (step % 4) == 0;
-        CHECK(label->getText() == juce::String(step + 1));
-        checkFont(label->getFont(), beatrix::BeatrixLookAndFeel::monoFontName, 10.0F, everyFourth);
-        CHECK(label->findColour(juce::Label::textColourId) ==
-              (everyFourth ? beatrix::colours::cream : beatrix::colours::muted));
-        CHECK(label->isVisible());
-        CHECK(rack.isParentOf(label));
-        CHECK(rack.getLocalBounds().contains(label->getBounds()));
-
-        // The number sits above its column.
-        const auto& cell = rack.stepCell(0, step);
-        CHECK(label->getX() == cell.getX());
-        CHECK(label->getWidth() == cell.getWidth());
-        CHECK(label->getBottom() <= cell.getY());
-    }
-}
-
-namespace
-{
-struct ChangeCounter final : beatrix::ProjectDocument::Listener
-{
-    void projectChanged(const beatrix::Project& /*project*/) override
-    {
-        ++changes;
-    }
-
-    int changes = 0;
-};
-
 juce::Button& buttonOf(juce::Component& cell)
 {
     auto* button = dynamic_cast<juce::Button*>(&cell);
     REQUIRE(button != nullptr);
     return *button;
+}
+
+void checkFont(const juce::Font& font, const juce::String& typeface, float height, bool bold)
+{
+    CHECK(font.getTypefaceName() == typeface);
+    CHECK(font.getHeight() == height);
+    CHECK(font.isBold() == bold);
 }
 
 juce::Colour centrePixelOf(juce::Component& component)
@@ -256,7 +129,252 @@ int stepsOnIn(const beatrix::Project& project, int channel)
     }
     return on;
 }
+
+void checkCellIsInTheGrid(beatrix::ChannelRack& rack, int channel, int step)
+{
+    INFO("channel " << channel << ", step " << step);
+    auto& cell = cellAt(rack, channel, step);
+    CHECK(dynamic_cast<beatrix::StepCell*>(&cell) != nullptr);
+    CHECK(cell.isVisible());
+    CHECK(rack.isParentOf(&cell));
+    CHECK(rack.getLocalBounds().contains(cell.getBounds()));
+}
+
+void checkCellBounds(beatrix::ChannelRack& rack, int channel, int step)
+{
+    INFO("channel " << channel << ", step " << step);
+    auto& cell = cellAt(rack, channel, step);
+    CHECK(cell.getX() == expectedCellX(step));
+    CHECK(cell.getWidth() == cellWidth);
+    CHECK(cell.getY() == firstCellY + (channel * rowHeight));
+    CHECK(cell.getHeight() == cellHeight);
+}
+
+void checkRowSpacing(beatrix::ChannelRack& rack, int channel)
+{
+    const auto cells = cellsOf(rack, channel);
+    for (std::size_t step = 1; step < cells.size(); ++step)
+    {
+        INFO("channel " << channel << ", step " << step);
+        const auto& previous = cells.at(step - 1);
+        const auto& current = cells.at(step);
+        CHECK(current->getX() - previous->getRight() == gapBefore(static_cast<int>(step)));
+        CHECK_FALSE(current->getBounds().intersects(previous->getBounds()));
+        CHECK(current->getWidth() == previous->getWidth());
+    }
+}
+
+void checkNumberLabel(beatrix::ChannelRack& rack, int channel)
+{
+    INFO("channel " << channel);
+    auto& number = numberLabelOf(rack, channel);
+    CHECK(number.getText() == juce::String(channel + 1).paddedLeft('0', 2));
+    checkFont(number.getFont(), beatrix::BeatrixLookAndFeel::monoFontName, 11.0F, false);
+    CHECK(number.findColour(juce::Label::textColourId) == beatrix::colours::muted);
+}
+
+void checkNameLabel(beatrix::ChannelRack& rack, const beatrix::ProjectDocument& document, int channel)
+{
+    INFO("channel " << channel);
+    auto& name = rack.channelName(channel);
+    CHECK(name.getText() == document.project().channel(channel).name());
+    checkFont(name.getFont(), beatrix::BeatrixLookAndFeel::uiFontName, 15.0F, false);
+    CHECK(name.findColour(juce::Label::textColourId) == beatrix::colours::cream);
+}
+
+void checkTag(beatrix::ChannelRack& rack, int channel, const juce::String& expectedText)
+{
+    INFO("channel " << channel);
+    auto& tag = tagOf(rack, channel);
+    CHECK(tag.getButtonText() == expectedText);
+    CHECK(tag.findColour(juce::TextButton::textColourOffId) == beatrix::colours::muted);
+    CHECK(tag.isVisible());
+    CHECK(rack.isParentOf(&tag));
+    CHECK(rack.getLocalBounds().contains(tag.getBounds()));
+}
+
+// Number, name and tag sit in the label column, in that order, left of the first cell.
+void checkLabelColumnOrder(beatrix::ChannelRack& rack)
+{
+    auto& number = numberLabelOf(rack, 0);
+    auto& name = rack.channelName(0);
+    auto& tag = tagOf(rack, 0);
+
+    CHECK(number.getX() < name.getX());
+    CHECK(name.getRight() <= tag.getX());
+    CHECK(tag.getRight() <= rack.stepCell(0, 0).getX());
+    CHECK(number.getY() == name.getY());
+    CHECK(tag.getY() + (tag.getHeight() / 2) == number.getY() + (number.getHeight() / 2));
+}
+
+void checkTagOutline(beatrix::ChannelRack& rack)
+{
+    auto& tag = tagOf(rack, 0);
+    const auto image = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
+    CHECK(image.getPixelAt(0, tag.getHeight() / 2) == beatrix::colours::line);
+    CHECK(image.getPixelAt(tag.getWidth() / 2, 0) == beatrix::colours::line);
+    CHECK(image.getPixelAt(0, 0).getAlpha() == 0); // the corner is rounded
+}
+
+void checkStepNumberStyle(beatrix::ChannelRack& rack, int step)
+{
+    INFO("step " << step);
+    auto& label = stepNumberLabelOf(rack, step);
+    const bool everyFourth = (step % groupSize) == 0;
+    CHECK(label.getText() == juce::String(step + 1));
+    checkFont(label.getFont(), beatrix::BeatrixLookAndFeel::monoFontName, 10.0F, everyFourth);
+    CHECK(label.findColour(juce::Label::textColourId) ==
+          (everyFourth ? beatrix::colours::cream : beatrix::colours::muted));
+}
+
+void checkStepNumberIsInTheHeader(beatrix::ChannelRack& rack, int step)
+{
+    INFO("step " << step);
+    auto& label = stepNumberLabelOf(rack, step);
+    CHECK(label.isVisible());
+    CHECK(rack.isParentOf(&label));
+    CHECK(rack.getLocalBounds().contains(label.getBounds()));
+}
+
+// The number sits above its column.
+void checkStepNumberIsOverTheColumn(beatrix::ChannelRack& rack, int step)
+{
+    INFO("step " << step);
+    auto& label = stepNumberLabelOf(rack, step);
+    const auto& cell = cellAt(rack, 0, step);
+    CHECK(label.getX() == cell.getX());
+    CHECK(label.getWidth() == cell.getWidth());
+    CHECK(label.getBottom() <= cell.getY());
+}
+
+// Every channel except `edited` still has all of its steps off.
+void checkOtherChannelsAreOff(const beatrix::Project& project, int edited)
+{
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        if (channel != edited)
+        {
+            CHECK(stepsOnIn(project, channel) == 0);
+        }
+    }
+}
+
+// The inactive shading runs in groups of four: line for 1-4 and 9-12, panel for 5-8 and 13-16.
+void checkInactiveShading(beatrix::ChannelRack& rack, int channel)
+{
+    CHECK(centrePixelOf(cellAt(rack, channel, 0)) == beatrix::colours::line);
+    CHECK(centrePixelOf(cellAt(rack, channel, 4)) == beatrix::colours::panel);
+    CHECK(centrePixelOf(cellAt(rack, channel, 8)) == beatrix::colours::line);
+    CHECK(centrePixelOf(cellAt(rack, channel, 12)) == beatrix::colours::panel);
+}
+
+void checkAllCellsInside(beatrix::ChannelRack& rack, int channels)
+{
+    for (int channel = 0; channel < channels; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            CHECK(rack.getLocalBounds().contains(cellAt(rack, channel, step).getBounds()));
+        }
+    }
+}
+
+void checkChangedStepsShowTheModel(beatrix::ChannelRack& rack, const beatrix::ProjectDocument& document)
+{
+    CHECK(dynamic_cast<beatrix::StepCell&>(cellAt(rack, 1, 3)).isStepOn());
+    CHECK_FALSE(dynamic_cast<beatrix::StepCell&>(cellAt(rack, 1, 2)).isStepOn());
+    CHECK(dynamic_cast<beatrix::StepCell&>(cellAt(rack, 5, 9)).isStepOn());
+    CHECK(stepsOnIn(document.project(), 1) == 1);
+    CHECK(stepsOnIn(document.project(), 5) == 1);
+    CHECK(centrePixelOf(cellAt(rack, 1, 3)) == beatrix::colours::accent);
+}
+
+void checkChangedLabelsShowTheModel(beatrix::ChannelRack& rack)
+{
+    CHECK(rack.channelName(3).getText() == "Clap");
+    CHECK(tagOf(rack, 2).getButtonText() == "SYN");
+    CHECK(tagOf(rack, 1).getButtonText() == "SMP");
+}
+
+void checkRowsWereRebuilt(beatrix::ChannelRack& rack, const beatrix::ProjectDocument& document)
+{
+    REQUIRE(document.project().channelCount() == channelCount - 1);
+    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount);
+    CHECK(rack.channelName(6).getText() == "Channel 7");
+    CHECK(dynamic_cast<beatrix::StepCell&>(cellAt(rack, 5, 9)).isStepOn()); // the state survives the rebuild
+}
 } // namespace
+
+TEST_CASE("rack_shows_one_row_per_channel_and_16_steps")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    REQUIRE(fixture.document.project().channelCount() == channelCount);
+
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            checkCellIsInTheGrid(rack, channel, step);
+            checkCellBounds(rack, channel, step);
+        }
+    }
+
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        checkRowSpacing(rack, channel);
+    }
+
+    // The last cell keeps the right padding, and the rows do not overlap either.
+    CHECK(rack.getWidth() - rack.stepCell(0, stepCount - 1).getRight() == sidePadding);
+    for (int channel = 1; channel < channelCount; ++channel)
+    {
+        CHECK_FALSE(cellAt(rack, channel, 0).getBounds().intersects(cellAt(rack, channel - 1, 0).getBounds()));
+    }
+    CHECK(headerHeight + (channelCount * rowHeight) <= rack.getHeight());
+}
+
+TEST_CASE("row_shows_number_name_and_instrument_tag")
+{
+    beatrix::ProjectDocument document;
+    document.modify(
+        [](beatrix::Project& project)
+        {
+            project.channel(5).setName("Bass");
+            project.channel(5).setInstrument(beatrix::InstrumentType::synth);
+        });
+
+    beatrix::ChannelRack rack(document);
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        checkNumberLabel(rack, channel);
+        checkNameLabel(rack, document, channel);
+        checkTag(rack, channel, channel == 5 ? "SYN" : "SMP");
+    }
+
+    CHECK(rack.channelName(0).getText() == "Channel 1");
+    CHECK(rack.channelName(5).getText() == "Bass");
+    checkLabelColumnOrder(rack);
+    checkTagOutline(rack);
+}
+
+TEST_CASE("every_fourth_step_number_is_bold")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (int step = 0; step < stepCount; ++step)
+    {
+        checkStepNumberStyle(rack, step);
+        checkStepNumberIsInTheHeader(rack, step);
+        checkStepNumberIsOverTheColumn(rack, step);
+    }
+}
 
 TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
 {
@@ -277,13 +395,7 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     CHECK(counter.changes == 1); // one write per click, and the repaint does not write back
     CHECK(cell.isStepOn());
     CHECK(stepsOnIn(document.project(), 2) == 1); // no other step of this channel changed
-    for (int channel = 0; channel < channelCount; ++channel)
-    {
-        if (channel != 2)
-        {
-            CHECK(stepsOnIn(document.project(), channel) == 0);
-        }
-    }
+    checkOtherChannelsAreOff(document.project(), 2);
     CHECK(centrePixelOf(cell) == beatrix::colours::accent); // an active step is pink
 
     button.onClick();
@@ -293,10 +405,7 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     CHECK_FALSE(cell.isStepOn());
     CHECK(centrePixelOf(cell) == beatrix::colours::line); // step 2 is in the first group of four
 
-    // The inactive shading runs in groups of four: line for 1-4 and 9-12, panel for 5-8 and 13-16.
-    CHECK(centrePixelOf(rack.stepCell(2, 4)) == beatrix::colours::panel);
-    CHECK(centrePixelOf(rack.stepCell(2, 8)) == beatrix::colours::line);
-    CHECK(centrePixelOf(rack.stepCell(2, 12)) == beatrix::colours::panel);
+    checkInactiveShading(rack, 2);
 
     document.removeListener(&counter);
 }
@@ -320,34 +429,19 @@ TEST_CASE("model_change_repaints_the_grid")
         });
 
     CHECK(counter.changes == 1); // the refresh does not write back
-    CHECK(dynamic_cast<beatrix::StepCell&>(rack.stepCell(1, 3)).isStepOn());
-    CHECK_FALSE(dynamic_cast<beatrix::StepCell&>(rack.stepCell(1, 2)).isStepOn());
-    CHECK(dynamic_cast<beatrix::StepCell&>(rack.stepCell(5, 9)).isStepOn());
-    CHECK(stepsOnIn(document.project(), 1) == 1);
-    CHECK(stepsOnIn(document.project(), 5) == 1);
-    CHECK(centrePixelOf(rack.stepCell(1, 3)) == beatrix::colours::accent);
-    CHECK(rack.channelName(3).getText() == "Clap");
-    CHECK(tagOf(rack, 2).getButtonText() == "SYN");
-    CHECK(tagOf(rack, 1).getButtonText() == "SMP");
+    checkChangedStepsShowTheModel(rack, document);
+    checkChangedLabelsShowTheModel(rack);
 
     // Removing a channel rebuilds the rows and lays the grid out again.
     document.modify([](beatrix::Project& project) { static_cast<void>(project.removeChannel(7)); });
 
     CHECK(counter.changes == 2);
-    REQUIRE(document.project().channelCount() == 7);
-    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount);
-    CHECK(rack.channelName(6).getText() == "Channel 7");
-    CHECK(dynamic_cast<beatrix::StepCell&>(rack.stepCell(5, 9)).isStepOn()); // the state survives the rebuild
-    for (int channel = 0; channel < channelCount - 1; ++channel)
-    {
-        for (int step = 0; step < stepCount; ++step)
-        {
-            CHECK(rack.getLocalBounds().contains(rack.stepCell(channel, step).getBounds()));
-        }
-    }
+    checkRowsWereRebuilt(rack, document);
+    checkAllCellsInside(rack, channelCount - 1);
+
     // With 7 rows the row height grows to 37 px, so the second row starts at 44 + 37 + 8.
-    CHECK(rack.stepCell(1, 0).getY() == 89);
-    CHECK(rack.stepCell(1, 0).getHeight() == 21);
+    CHECK(cellAt(rack, 1, 0).getY() == 89);
+    CHECK(cellAt(rack, 1, 0).getHeight() == 21);
 
     document.removeListener(&counter);
 }
