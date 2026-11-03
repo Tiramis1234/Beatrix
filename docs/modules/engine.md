@@ -5,7 +5,7 @@
 
 ## Purpose
 
-Turns the [`model`](model.md) into sound. Today it holds the sample-accurate step clock, the `Instrument` interface, the `Engine` that starts the instruments on the active steps of a project and mixes their output into a buffer, the lock-free snapshot handoff from the message thread (`RealtimeSnapshot`, `EngineBridge`), and the window title helper. It applies the volume of each channel and of the master. The only concrete instrument is the one-shot `SamplerInstrument`, created by `createInstrument`. There is no sample loading, no pan, mute or solo, no audio device output and no WAV render yet (see [architecture.md](../architecture.md#modules) and [Status and open issues](#status-and-open-issues)).
+Turns the [`model`](model.md) into sound. Today it holds the sample-accurate step clock, the `Instrument` interface, the `Engine` that starts the instruments on the active steps of a project and mixes their output into a buffer, the lock-free snapshot handoff from the message thread (`RealtimeSnapshot`, `EngineBridge`), and the window title helper. It applies the volume of each channel and of the master. The only concrete instrument is the one-shot `SamplerInstrument`, created by `createInstrument`. The app plays that engine through the audio device ([ADR-0028](../adr/0028-audio-host.md)). There is no sample loading, no pan, mute or solo and no WAV render yet (see [architecture.md](../architecture.md#modules) and [Status and open issues](#status-and-open-issues)).
 
 ## Public API
 
@@ -40,7 +40,7 @@ Turns the [`model`](model.md) into sound. Today it holds the sample-accurate ste
 | `beatrix::model` | `productName()`, `productVersion()`, `stepsPerPattern`, `Project::defaultTempo`; `Project` (tempo, channel count, channels, `Project::maxChannels`) and `Channel` (its `Pattern`, and the argument of `Instrument::update`) for `Engine` and `Instrument`; `MixerTrack` and `minGainDb` for `MixerTrackProcessor`; `ProjectDocument` for `EngineBridge` |
 | JUCE (through `beatrix::model` and `beatrix::juce`) | `juce::AudioBuffer` from `juce_audio_basics` in `Engine` and `Instrument`; `juce::String` and `jassert` from `juce_core`. `engine` has no JUCE link of its own: `beatrix::model` brings `beatrix::juce` with it, and all JUCE modules are compiled there once (`cmake/JuceModules.cmake`) |
 
-Used by: `gui` (`beatrix_gui`), the `app` executable (`Main.cpp` sets the window title; #60 adds the engine and the `EngineBridge`) and `beatrix_tests`.
+Used by: `gui` (`beatrix_gui`, including `AudioHost` and `EngineTransport`), the `app` executable (`Main.cpp` sets the window title) and `beatrix_tests` / `beatrix_e2e_tests`.
 
 ## Threading and real-time rules
 
@@ -74,7 +74,7 @@ Part of the 90% line and branch coverage gate and of mutation testing. Beyond th
 
 ## Status and open issues
 
-Implemented: window title, sample-accurate step clock (#30), instrument interface and engine render (#57), lock-free snapshots for the audio thread (#59), channel and master volume (#37), one-shot sampler instrument and `createInstrument` (#58). Planned:
+Implemented: window title, sample-accurate step clock (#30), instrument interface and engine render (#57), lock-free snapshots for the audio thread (#59), channel and master volume (#37), one-shot sampler instrument and `createInstrument` (#58). The app plays the engine through the audio device (#60). Planned:
 
 - #32, #33 – load sample files for the sampler
 - #41, #42 – synth oscillator, envelope and filter

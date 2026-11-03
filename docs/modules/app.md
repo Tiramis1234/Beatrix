@@ -5,13 +5,15 @@
 
 ## Purpose
 
-The JUCE GUI: main window layout, look and feel, the transport bar, and the application entry point. It is a thin layer without business logic ([ADR-0011](../adr/0011-gui-library-and-gui-tests.md)). All components live in `beatrix_gui` so GUI tests can link them; the executable holds only `src/app/Main.cpp`.
+The JUCE GUI: main window layout, look and feel, the transport bar, the audio device host, and the application entry point. It is a thin layer without business logic ([ADR-0011](../adr/0011-gui-library-and-gui-tests.md)). All components live in `beatrix_gui` so GUI tests can link them; the executable holds only `src/app/Main.cpp`.
 
 ## Public API
 
 | Type / function                 | Header                                              | Does                                                                                                   |
 | ------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `beatrix::MainComponent`        | `src/app/include/beatrix/gui/MainComponent.h`       | `MainComponent(ProjectDocument&, Transport&)`; lays out transport bar, channel rack and mixer top to bottom; exposes them and its `boundsConstrainer()` |
+| `beatrix::MainComponent`        | `src/app/include/beatrix/gui/MainComponent.h`       | Owns the `ProjectDocument`, `AudioHost` and `EngineTransport`; lays out transport bar, channel rack and mixer top to bottom; exposes `document()`, `audioHost()`, the areas and `boundsConstrainer()` |
+| `beatrix::AudioHost`            | `src/app/include/beatrix/gui/AudioHost.h`           | `AudioHost(ProjectDocument&)`: owns the engine and device manager; the callback renders the engine; `deviceManager()`, `engine()` |
+| `beatrix::EngineTransport`      | `src/app/include/beatrix/gui/EngineTransport.h`     | `EngineTransport(Engine&)`: `Transport` over the engine (`play`/`stop`/`isPlaying`/`playheadStep`) |
 | `beatrix::Transport`            | `src/app/include/beatrix/gui/Transport.h`           | Interface the GUI controls playback through: `play()`, `stop()`, `isPlaying()`, `playheadStep()` (−1 when stopped) |
 | `beatrix::TransportBar`         | `src/app/include/beatrix/gui/TransportBar.h`        | `TransportBar(ProjectDocument&, Transport&)`: Stop, Play, step counter and tempo controls              |
 | `beatrix::ChannelRack`          | `src/app/include/beatrix/gui/ChannelRack.h`         | Empty placeholder component                                                                            |
@@ -44,12 +46,21 @@ Layout rules in `MainComponent` (from the [UI mockup](../ui/README.md#main-windo
 - **−** / **+** change the tempo by 0.1 BPM; double-clicking the tempo field lets you type one. Both go through `ProjectDocument::modify`; `Project::setTempo` clamps to 40–300 BPM and rounds to 0.1 BPM. Text that is not a number is discarded.
 - The controls have the component IDs `play`, `stop`, `stepCounter`, `tempo`, `tempoDown` and `tempoUp`, which the GUI tests use.
 
-`Main.cpp` defines `beatrix::Application`, `beatrix::MainWindow` and `beatrix::IdleTransport`. The application owns the `ProjectDocument` and the transport; `IdleTransport` remembers play/stop and stays on step 1 without sound until #60 replaces it with `EngineTransport`. On start it:
+`AudioHost` ([ADR-0028](../adr/0028-audio-host.md)):
+
+- The constructor does not open a device, so GUI tests stay headless. They drive `audioDeviceAboutToStart` and the callback with `tests/gui/support/FakeAudioDevice.h`.
+- `audioDeviceAboutToStart` calls `Engine::prepare` with the device sample rate and block size and sizes a stereo output buffer. A later `aboutToStart` (device restart) prepares again.
+- The callback renders one engine block and copies it to the device channels. Extra channels are cleared; a null channel pointer is skipped.
+- Every channel gets `createInstrument` at construction. A type change rebuilds that channel; a channel-count change rebuilds all of them; mixer edits do not.
+- The device manager is destroyed first so the callback cannot run after the engine is gone.
+
+`Main.cpp` defines `beatrix::Application` and `beatrix::MainWindow`. `MainComponent` owns the document, the audio host and the engine transport. On start the application:
 
 1. installs the look and feel as the default;
-2. opens a resizable window titled `windowTitle()` and constrained by `MainComponent`.
+2. opens a resizable window titled `windowTitle()` and constrained by `MainComponent`;
+3. opens the default output with `deviceManager().initialiseWithDefaultDevices(0, 2)` (#36 will replace this with a settings dialog).
 
-On shutdown it releases the window first and the look and feel last.
+On shutdown it releases the window first (which closes the device) and the look and feel last.
 
 ## Dependencies
 
@@ -62,7 +73,7 @@ Used by: the `app` executable and `beatrix_gui_tests`.
 
 ## Threading and real-time rules
 
-Message thread only. Per the [Real-Time Rules](../architecture.md#real-time-rules), the GUI sends changes to the engine through a lock-free FIFO or snapshots and polls meters and the playhead at about 30 Hz; `TransportBar` polls `Transport` that way.
+`AudioHost::audioDeviceIOCallbackWithContext` and `Engine::render` run on the audio thread. Everything else in this module runs on the message thread. Per the [Real-Time Rules](../architecture.md#real-time-rules), the callback does not lock, allocate or do I/O: it renders into the buffer sized in `aboutToStart` and copies it. `TransportBar` polls `EngineTransport` at about 30 Hz.
 
 ## Tests
 
@@ -71,16 +82,18 @@ Message thread only. Per the [Real-Time Rules](../architecture.md#real-time-rule
 | `tests/gui/MainComponentLayoutTests.cpp`    | Stacking order, 450:380 proportions on resize, minimum window size, embedded UI and mono fonts, bold and plain faces, unknown fonts, mockup colours |
 | `tests/gui/TransportBarTests.cpp`           | Play and Stop drive the transport, Play is pink while playing, the counter follows the playhead, tempo −/+ by 0.1 BPM, typed tempo limited to 40–300 BPM (uses `tests/gui/support/FakeTransport.h`) |
 | `tests/gui/MixerViewTests.cpp`              | One strip per channel plus master, strip layout and painting, fader range and dB text, fader, pan, M and S write the model, model changes (also adding and removing channels) update the controls |
+| `tests/gui/AudioHostTests.cpp`              | Engine transport play/stop/playhead, the device callback renders the engine, device restart prepares again, instrument type and channel-count rebuilds, mixer edits keep the instrument, Play on the main window starts the engine (uses `tests/gui/support/FakeAudioDevice.h`) |
+| `tests/e2e/PlaybackRenderTests.cpp`         | Offline render of a known two-channel pattern: each in-memory sample starts at its step sample (`beatrix_e2e_tests`, CTest label `e2e`) |
 
 GUI tests run in `beatrix_gui_tests`, whose own `main` (`tests/gui/GuiTestMain.cpp`) initialises the JUCE GUI; on headless Linux they need `xvfb-run`. `src/app` is excluded from the coverage gate, but the `gui` library is part of mutation testing, in its own run with `mull-gui.yml` (`beatrix_enable_mutation`, [ADR-0022](../adr/0022-mutation-testing-for-the-gui.md)); `Main.cpp` is not mutated.
 
 ## Status and open issues
 
-Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), mixer strips (#61). The channel rack is still empty; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter, Audio settings or Export WAV yet (#45, #40, #36, #47). Planned:
+Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), mixer strips (#61), playback through the audio device (#60). The channel rack is still empty; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter, Audio settings or Export WAV yet (#45, #40, #36, #47). Play starts the engine; channels stay silent until a sample is loaded (#34). Planned:
 
 - #29 – channel rack step grid
 - #35 – highlight the playing step
 - #36 – audio settings dialog
 - #43, #44 – instrument editor, renaming channels
-- #60 – play the engine through the audio device
 - #40 – mixer peak meters and clip indicator
+- #34 – load sample files so Play is audible

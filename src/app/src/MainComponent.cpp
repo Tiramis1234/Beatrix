@@ -9,14 +9,25 @@ constexpr int channelRackWeight = 450;
 constexpr int mixerWeight = 380;
 } // namespace
 
-MainComponent::MainComponent(ProjectDocument& document, Transport& transport)
-    : transportBar_(document, transport), mixerView_(document)
+MainComponent::MainComponent()
+    : audioHost_(document_), engineTransport_(audioHost_.engine()), transportBar_(document_, engineTransport_),
+      mixerView_(document_)
 {
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 
     addAndMakeVisible(transportBar_);
     addAndMakeVisible(channelRack_);
     addAndMakeVisible(mixerView_);
+}
+
+ProjectDocument& MainComponent::document()
+{
+    return document_;
+}
+
+AudioHost& MainComponent::audioHost()
+{
+    return audioHost_;
 }
 
 TransportBar& MainComponent::transportBar()

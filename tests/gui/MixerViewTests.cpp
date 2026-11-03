@@ -13,8 +13,6 @@
 #include <cstdlib>
 #include <vector>
 
-#include "support/FakeTransport.h"
-
 namespace
 {
 struct MixerFixture
@@ -651,9 +649,7 @@ TEST_CASE("strip_is_a_rounded_panel_with_an_outline")
 
 TEST_CASE("main_window_mixer_shows_the_project_strips")
 {
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::MainComponent main(document, transport);
+    beatrix::MainComponent main;
     main.setSize(beatrix::MainComponent::minimumWidth, beatrix::MainComponent::minimumHeight);
 
     auto& mixer = main.mixerView();
@@ -664,5 +660,5 @@ TEST_CASE("main_window_mixer_shows_the_project_strips")
     }
 
     mixer.strip(0).volumeFader().setValue(-6.0, juce::sendNotificationSync);
-    CHECK(document.project().channel(0).mixer().volumeDb == -6.0F);
+    CHECK(main.document().project().channel(0).mixer().volumeDb == -6.0F);
 }

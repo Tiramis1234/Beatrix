@@ -13,8 +13,10 @@ juce_add_binary_data(beatrix_binary_data
     SOURCES ${beatrix_font_files})
 
 add_library(gui STATIC
+    src/AudioHost.cpp
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
+    src/EngineTransport.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp
