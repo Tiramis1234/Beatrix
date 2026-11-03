@@ -14,8 +14,9 @@ Runs the same checks as the pre-push hook and CI, so a branch is green before it
 | -------------------- | ------------------------------------ | ------------------------------------------------------------ |
 | `beatrix_tests`      | `tests/unit/`, `tests/regression/`   | Unit and regression tests for `model` and `engine` (Catch2)  |
 | `beatrix_gui_tests`  | `tests/gui/`                         | Component tests for `beatrix_gui`; own `main` starts the JUCE GUI |
+| `beatrix_e2e_tests`  | `tests/e2e/`                         | Offline pattern render (#60); CTest label `e2e`. Golden WAV comparison is #48 |
 
-E2E tests (`tests/e2e/`) do not exist yet (#48). New test files must be added to `tests/CMakeLists.txt`; test names are `snake_case` behaviour names.
+New test files must be added to `tests/CMakeLists.txt`; test names are `snake_case` behaviour names.
 
 ## Steps
 

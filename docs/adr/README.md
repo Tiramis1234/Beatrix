@@ -35,3 +35,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0025](0025-track-and-master-volume.md)                 | Track and master volume in the engine | Accepted |
 | [0026](0026-sampler-instrument.md)                      | One-shot sampler instrument and factory | Accepted |
 | [0027](0027-mixer-strips-in-the-gui.md)                 | Mixer strips in the GUI              | Accepted |
+| [0028](0028-audio-host.md)                              | Audio host and engine transport      | Accepted |
