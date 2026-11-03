@@ -96,9 +96,13 @@ ChannelRack::ChannelRack(ProjectDocument& document) : document_(document)
         addAndMakeVisible(number);
     }
     rebuildRows(document_.project());
+    document_.addListener(this);
 }
 
-ChannelRack::~ChannelRack() = default;
+ChannelRack::~ChannelRack()
+{
+    document_.removeListener(this);
+}
 
 juce::Component& ChannelRack::stepCell(int channel, int step)
 {
@@ -163,7 +167,24 @@ void ChannelRack::resized()
 
 void ChannelRack::projectChanged(const Project& project)
 {
-    juce::ignoreUnused(project);
+    refreshSteps(project);
+}
+
+void ChannelRack::refreshSteps(const Project& project)
+{
+    for (std::size_t channel = 0; channel < rows_.size(); ++channel)
+    {
+        const auto& pattern = project.channel(static_cast<int>(channel)).pattern();
+        for (int step = 0; step < stepsPerPattern; ++step)
+        {
+            rows_[channel].cells[static_cast<std::size_t>(step)]->setStepOn(pattern.isStepOn(step));
+        }
+    }
+}
+
+void ChannelRack::toggleStep(int channel, int step)
+{
+    document_.modify([channel, step](Project& project) { project.channel(channel).pattern().toggleStep(step); });
 }
 
 void ChannelRack::rebuildRows(const Project& project)
@@ -190,9 +211,12 @@ void ChannelRack::rebuildRows(const Project& project)
         row.tag = std::make_unique<InstrumentTag>();
         row.tag->setButtonText(tagText(model.instrument()));
 
-        for (auto& cell : row.cells)
+        for (int step = 0; step < stepsPerPattern; ++step)
         {
-            cell = std::make_unique<StepCell>();
+            const auto index = static_cast<std::size_t>(step);
+            row.cells[index] = std::make_unique<StepCell>(step);
+            row.cells[index]->setStepOn(model.pattern().isStepOn(step));
+            row.cells[index]->onClick = [this, channel, step] { toggleStep(channel, step); };
         }
 
         addAndMakeVisible(*row.number);

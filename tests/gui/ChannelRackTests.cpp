@@ -1,4 +1,4 @@
-#include <beatrix/gui/BeatrixLookAndFeel.h>
+﻿#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/StepCell.h>
@@ -213,4 +213,87 @@ TEST_CASE("every_fourth_step_number_is_bold")
         CHECK(label->getWidth() == cell.getWidth());
         CHECK(label->getBottom() <= cell.getY());
     }
+}
+
+namespace
+{
+struct ChangeCounter final : beatrix::ProjectDocument::Listener
+{
+    void projectChanged(const beatrix::Project& /*project*/) override
+    {
+        ++changes;
+    }
+
+    int changes = 0;
+};
+
+juce::Button& buttonOf(juce::Component& cell)
+{
+    auto* button = dynamic_cast<juce::Button*>(&cell);
+    REQUIRE(button != nullptr);
+    return *button;
+}
+
+juce::Colour centrePixelOf(juce::Component& component)
+{
+    const auto image = component.createComponentSnapshot(component.getLocalBounds(), false, 1.0F);
+    return image.getPixelAt(component.getWidth() / 2, component.getHeight() / 2);
+}
+
+// How many steps of `channel` are on.
+int stepsOnIn(const beatrix::Project& project, int channel)
+{
+    int on = 0;
+    for (int step = 0; step < stepCount; ++step)
+    {
+        if (project.channel(channel).pattern().isStepOn(step))
+        {
+            ++on;
+        }
+    }
+    return on;
+}
+} // namespace
+
+TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    ChangeCounter counter;
+    document.addListener(&counter);
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(2, 1));
+    auto& button = buttonOf(cell);
+
+    CHECK_FALSE(cell.isStepOn());
+    button.onClick();
+
+    CHECK(document.project().channel(2).pattern().isStepOn(1));
+    CHECK(counter.changes == 1); // one write per click, and the repaint does not write back
+    CHECK(cell.isStepOn());
+    CHECK(stepsOnIn(document.project(), 2) == 1); // no other step of this channel changed
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        if (channel != 2)
+        {
+            CHECK(stepsOnIn(document.project(), channel) == 0);
+        }
+    }
+    CHECK(centrePixelOf(cell) == beatrix::colours::accent); // an active step is pink
+
+    button.onClick();
+
+    CHECK_FALSE(document.project().channel(2).pattern().isStepOn(1));
+    CHECK(counter.changes == 2);
+    CHECK_FALSE(cell.isStepOn());
+    CHECK(centrePixelOf(cell) == beatrix::colours::line); // step 2 is in the first group of four
+
+    // The inactive shading runs in groups of four: line for 1-4 and 9-12, panel for 5-8 and 13-16.
+    CHECK(centrePixelOf(rack.stepCell(2, 4)) == beatrix::colours::panel);
+    CHECK(centrePixelOf(rack.stepCell(2, 8)) == beatrix::colours::line);
+    CHECK(centrePixelOf(rack.stepCell(2, 12)) == beatrix::colours::panel);
+
+    document.removeListener(&counter);
 }
