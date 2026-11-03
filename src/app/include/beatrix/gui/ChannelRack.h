@@ -24,12 +24,17 @@ public:
     ChannelRack& operator=(ChannelRack&&) = delete;
 
     juce::Component& stepCell(int channel, int step); // for GUI tests
+    juce::Component& instrumentTag(int channel);      // clicked in #43
+    juce::Label& channelName(int channel);            // made editable in #44
 
     void resized() override;
 
 private:
     struct Row
     {
+        std::unique_ptr<juce::Label> number;
+        std::unique_ptr<juce::Label> name;
+        std::unique_ptr<juce::Button> tag;
         std::array<std::unique_ptr<StepCell>, stepsPerPattern> cells;
     };
 

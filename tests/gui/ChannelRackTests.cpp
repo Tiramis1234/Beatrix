@@ -1,6 +1,8 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/StepCell.h>
+#include <beatrix/model/InstrumentParams.h>
 #include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -52,6 +54,27 @@ std::vector<juce::Component*> cellsOf(beatrix::ChannelRack& rack, int channel)
         cells.push_back(&rack.stepCell(channel, step));
     }
     return cells;
+}
+
+juce::Label& numberLabelOf(beatrix::ChannelRack& rack, int channel)
+{
+    auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("channelNumber" + juce::String(channel)));
+    REQUIRE(label != nullptr);
+    return *label;
+}
+
+juce::Button& tagOf(beatrix::ChannelRack& rack, int channel)
+{
+    auto* tag = dynamic_cast<juce::Button*>(&rack.instrumentTag(channel));
+    REQUIRE(tag != nullptr);
+    return *tag;
+}
+
+void checkFont(const juce::Font& font, const juce::String& typeface, float height, bool bold)
+{
+    CHECK(font.getTypefaceName() == typeface);
+    CHECK(font.getHeight() == height);
+    CHECK(font.isBold() == bold);
 }
 } // namespace
 
@@ -105,4 +128,60 @@ TEST_CASE("rack_shows_one_row_per_channel_and_16_steps")
         CHECK_FALSE(rack.stepCell(channel, 0).getBounds().intersects(rack.stepCell(channel - 1, 0).getBounds()));
     }
     CHECK(headerHeight + (channelCount * rowHeight) <= rack.getHeight());
+}
+
+TEST_CASE("row_shows_number_name_and_instrument_tag")
+{
+    beatrix::ProjectDocument document;
+    document.modify(
+        [](beatrix::Project& project)
+        {
+            project.channel(5).setName("Bass");
+            project.channel(5).setInstrument(beatrix::InstrumentType::synth);
+        });
+
+    beatrix::ChannelRack rack(document);
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        INFO("channel " << channel);
+        const auto& name = document.project().channel(channel).name();
+
+        auto& number = numberLabelOf(rack, channel);
+        CHECK(number.getText() == juce::String(channel + 1).paddedLeft('0', 2));
+        checkFont(number.getFont(), beatrix::BeatrixLookAndFeel::monoFontName, 11.0F, false);
+        CHECK(number.findColour(juce::Label::textColourId) == beatrix::colours::muted);
+
+        auto& channelName = rack.channelName(channel);
+        CHECK(channelName.getText() == name);
+        checkFont(channelName.getFont(), beatrix::BeatrixLookAndFeel::uiFontName, 15.0F, false);
+        CHECK(channelName.findColour(juce::Label::textColourId) == beatrix::colours::cream);
+
+        auto& tag = tagOf(rack, channel);
+        CHECK(tag.getButtonText() == (channel == 5 ? "SYN" : "SMP"));
+        CHECK(tag.findColour(juce::TextButton::textColourOffId) == beatrix::colours::muted);
+        CHECK(tag.isVisible());
+        CHECK(rack.isParentOf(&tag));
+        CHECK(rack.getLocalBounds().contains(tag.getBounds()));
+    }
+
+    CHECK(rack.channelName(0).getText() == "Channel 1");
+    CHECK(rack.channelName(5).getText() == "Bass");
+
+    // Number, name and tag sit in the label column, in that order, left of the first cell.
+    auto& number = numberLabelOf(rack, 0);
+    auto& channelName = rack.channelName(0);
+    auto& tag = tagOf(rack, 0);
+    CHECK(number.getX() < channelName.getX());
+    CHECK(channelName.getRight() <= tag.getX());
+    CHECK(tag.getRight() <= rack.stepCell(0, 0).getX());
+    CHECK(number.getY() == channelName.getY());
+    CHECK(tag.getY() + (tag.getHeight() / 2) == number.getY() + (number.getHeight() / 2));
+
+    // The tag is an outlined rounded box.
+    const auto tagImage = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
+    CHECK(tagImage.getPixelAt(0, tag.getHeight() / 2) == beatrix::colours::line);
+    CHECK(tagImage.getPixelAt(tag.getWidth() / 2, 0) == beatrix::colours::line);
+    CHECK(tagImage.getPixelAt(0, 0).getAlpha() == 0); // the corner is rounded
 }

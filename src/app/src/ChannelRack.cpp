@@ -1,3 +1,4 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
 
 #include <utility>
@@ -13,6 +14,15 @@ constexpr int cellGap = 4;
 constexpr int groupGap = 10; // before steps 5, 9 and 13, so the groups of four stand apart
 constexpr int stepsPerGroup = 4;
 constexpr int cellMarginY = 8;
+constexpr int numberWidth = 20;
+constexpr int numberGap = 8;
+constexpr int tagWidth = 40;
+constexpr int tagGap = 10;
+constexpr int tagHeight = 16;
+constexpr float numberFontHeight = 11.0F;
+constexpr float nameFontHeight = 15.0F;
+constexpr float tagFontHeight = 10.0F;
+constexpr float tagCornerSize = 4.0F;
 
 constexpr int gapBefore(int step)
 {
@@ -39,6 +49,34 @@ int cellX(int stepsAreaX, int cellWidth, int step)
     }
     return x;
 }
+
+juce::String tagText(InstrumentType type)
+{
+    return type == InstrumentType::synth ? "SYN" : "SMP";
+}
+
+// The SMP / SYN tag of a channel: an outlined rounded box with monospaced text.
+class InstrumentTag final : public juce::Button
+{
+public:
+    InstrumentTag() : juce::Button("instrument tag")
+    {
+        setColour(juce::TextButton::textColourOffId, colours::muted);
+    }
+
+    void paintButton(juce::Graphics& g, bool, bool) override
+    {
+        const auto bounds = getLocalBounds().toFloat();
+        g.setColour(colours::line);
+        g.drawRoundedRectangle(bounds.reduced(0.5F), tagCornerSize, 1.0F);
+        g.setColour(findColour(juce::TextButton::textColourOffId));
+        g.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, tagFontHeight, juce::Font::plain));
+        g.drawText(getButtonText(), getLocalBounds(), juce::Justification::centred, false);
+    }
+
+private:
+    JUCE_LEAK_DETECTOR(InstrumentTag)
+};
 } // namespace
 
 ChannelRack::ChannelRack(ProjectDocument& document) : document_(document)
@@ -55,10 +93,22 @@ juce::Component& ChannelRack::stepCell(int channel, int step)
     return *rows_.at(static_cast<std::size_t>(channel)).cells.at(static_cast<std::size_t>(step));
 }
 
+juce::Component& ChannelRack::instrumentTag(int channel)
+{
+    jassert(channel >= 0 && channel < static_cast<int>(rows_.size()));
+    return *rows_.at(static_cast<std::size_t>(channel)).tag;
+}
+
+juce::Label& ChannelRack::channelName(int channel)
+{
+    jassert(channel >= 0 && channel < static_cast<int>(rows_.size()));
+    return *rows_.at(static_cast<std::size_t>(channel)).name;
+}
+
 void ChannelRack::resized()
 {
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
-    stepsArea.removeFromLeft(labelColumnWidth);
+    auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
 
     // At construction the rack has no size yet; the layout follows with the first resize.
     if (rows_.empty() || getHeight() <= headerHeight)
@@ -73,12 +123,20 @@ void ChannelRack::resized()
     for (int channel = 0; channel < rows; ++channel)
     {
         const auto rowTop = headerHeight + (channel * rowHeight);
-        auto& cells = rows_[static_cast<std::size_t>(channel)].cells;
+        auto& row = rows_[static_cast<std::size_t>(channel)];
+
+        auto labels = labelColumn.withY(rowTop).withHeight(rowHeight);
+        row.number->setBounds(labels.removeFromLeft(numberWidth));
+        labels.removeFromLeft(numberGap);
+        row.tag->setBounds(labels.removeFromRight(tagWidth).withSizeKeepingCentre(tagWidth, tagHeight));
+        labels.removeFromRight(tagGap);
+        row.name->setBounds(labels);
+
         for (int step = 0; step < stepsPerPattern; ++step)
         {
-            cells[static_cast<std::size_t>(step)]->setBounds(cellX(stepsArea.getX(), cellWidth, step),
-                                                             rowTop + cellMarginY, cellWidth,
-                                                             rowHeight - (cellMarginY * 2));
+            row.cells[static_cast<std::size_t>(step)]->setBounds(cellX(stepsArea.getX(), cellWidth, step),
+                                                                 rowTop + cellMarginY, cellWidth,
+                                                                 rowHeight - (cellMarginY * 2));
         }
     }
 }
@@ -93,10 +151,35 @@ void ChannelRack::rebuildRows(const Project& project)
     rows_.clear();
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
+        const auto& model = project.channel(channel);
         Row row;
+
+        row.number = std::make_unique<juce::Label>();
+        row.number->setComponentID("channelNumber" + juce::String(channel));
+        row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
+        row.number->setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, numberFontHeight, juce::Font::plain));
+        row.number->setColour(juce::Label::textColourId, colours::muted);
+        row.number->setJustificationType(juce::Justification::centredLeft);
+
+        row.name = std::make_unique<juce::Label>();
+        row.name->setText(model.name(), juce::dontSendNotification);
+        row.name->setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::plain));
+        row.name->setColour(juce::Label::textColourId, colours::cream);
+        row.name->setJustificationType(juce::Justification::centredLeft);
+
+        row.tag = std::make_unique<InstrumentTag>();
+        row.tag->setButtonText(tagText(model.instrument()));
+
         for (auto& cell : row.cells)
         {
             cell = std::make_unique<StepCell>();
+        }
+
+        addAndMakeVisible(*row.number);
+        addAndMakeVisible(*row.name);
+        addAndMakeVisible(*row.tag);
+        for (const auto& cell : row.cells)
+        {
             addAndMakeVisible(*cell);
         }
         rows_.push_back(std::move(row));
