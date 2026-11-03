@@ -39,9 +39,9 @@ private:
     };
 
     void projectChanged(const Project& project) override;
-    void rebuildRows(const Project& project); // one row per channel, showing the model
-    void refreshSteps(const Project& project);
-    void toggleStep(int channel, int step); // writes the click through the document
+    void rebuildRows(const Project& project);             // one row per channel, showing the model
+    void refreshRow(const Project& project, int channel); // shows the channel without writing back
+    void toggleStep(int channel, int step);               // writes the click through the document
 
     ProjectDocument& document_;
     std::vector<Row> rows_;

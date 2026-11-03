@@ -65,7 +65,7 @@ public:
         setColour(juce::TextButton::textColourOffId, colours::muted);
     }
 
-    void paintButton(juce::Graphics& g, bool, bool) override
+    void paintButton(juce::Graphics& g, bool /*highlighted*/, bool /*down*/) override
     {
         const auto bounds = getLocalBounds().toFloat();
         g.setColour(colours::line);
@@ -167,18 +167,30 @@ void ChannelRack::resized()
 
 void ChannelRack::projectChanged(const Project& project)
 {
-    refreshSteps(project);
+    if (project.channelCount() != static_cast<int>(rows_.size()))
+    {
+        rebuildRows(project);
+        return;
+    }
+
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        refreshRow(project, channel);
+    }
 }
 
-void ChannelRack::refreshSteps(const Project& project)
+void ChannelRack::refreshRow(const Project& project, int channel)
 {
-    for (std::size_t channel = 0; channel < rows_.size(); ++channel)
+    const auto& model = project.channel(channel);
+    auto& row = rows_.at(static_cast<std::size_t>(channel));
+
+    row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
+    row.name->setText(model.name(), juce::dontSendNotification);
+    row.tag->setButtonText(tagText(model.instrument()));
+
+    for (int step = 0; step < stepsPerPattern; ++step)
     {
-        const auto& pattern = project.channel(static_cast<int>(channel)).pattern();
-        for (int step = 0; step < stepsPerPattern; ++step)
-        {
-            rows_[channel].cells[static_cast<std::size_t>(step)]->setStepOn(pattern.isStepOn(step));
-        }
+        row.cells[static_cast<std::size_t>(step)]->setStepOn(model.pattern().isStepOn(step));
     }
 }
 
@@ -192,30 +204,25 @@ void ChannelRack::rebuildRows(const Project& project)
     rows_.clear();
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        const auto& model = project.channel(channel);
         Row row;
 
         row.number = std::make_unique<juce::Label>();
         row.number->setComponentID("channelNumber" + juce::String(channel));
-        row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
         row.number->setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, numberFontHeight, juce::Font::plain));
         row.number->setColour(juce::Label::textColourId, colours::muted);
         row.number->setJustificationType(juce::Justification::centredLeft);
 
         row.name = std::make_unique<juce::Label>();
-        row.name->setText(model.name(), juce::dontSendNotification);
         row.name->setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::plain));
         row.name->setColour(juce::Label::textColourId, colours::cream);
         row.name->setJustificationType(juce::Justification::centredLeft);
 
         row.tag = std::make_unique<InstrumentTag>();
-        row.tag->setButtonText(tagText(model.instrument()));
 
         for (int step = 0; step < stepsPerPattern; ++step)
         {
             const auto index = static_cast<std::size_t>(step);
             row.cells[index] = std::make_unique<StepCell>(step);
-            row.cells[index]->setStepOn(model.pattern().isStepOn(step));
             row.cells[index]->onClick = [this, channel, step] { toggleStep(channel, step); };
         }
 
@@ -227,6 +234,11 @@ void ChannelRack::rebuildRows(const Project& project)
             addAndMakeVisible(*cell);
         }
         rows_.push_back(std::move(row));
+    }
+
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        refreshRow(project, channel);
     }
     resized();
 }

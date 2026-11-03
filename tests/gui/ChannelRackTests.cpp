@@ -23,12 +23,15 @@ constexpr int channelCount = 8;
 constexpr int sidePadding = 20;
 constexpr int firstCellX = 270;
 constexpr int cellWidth = 41;
+constexpr int groupSize = 4;
 constexpr int gap = 4;
 constexpr int groupGap = 10;
 constexpr int headerHeight = 44;
 constexpr int firstCellY = 52;
 constexpr int rowHeight = 32;
 constexpr int cellHeight = 16;
+// One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers.
+constexpr int componentsPerRow = 3 + stepCount;
 
 struct RackFixture
 {
@@ -294,6 +297,57 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     CHECK(centrePixelOf(rack.stepCell(2, 4)) == beatrix::colours::panel);
     CHECK(centrePixelOf(rack.stepCell(2, 8)) == beatrix::colours::line);
     CHECK(centrePixelOf(rack.stepCell(2, 12)) == beatrix::colours::panel);
+
+    document.removeListener(&counter);
+}
+
+TEST_CASE("model_change_repaints_the_grid")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    ChangeCounter counter;
+    document.addListener(&counter);
+
+    document.modify(
+        [](beatrix::Project& project)
+        {
+            project.channel(1).pattern().setStep(3, true);
+            project.channel(5).pattern().setStep(9, true);
+            project.channel(3).setName("Clap");
+            project.channel(2).setInstrument(beatrix::InstrumentType::synth);
+        });
+
+    CHECK(counter.changes == 1); // the refresh does not write back
+    CHECK(dynamic_cast<beatrix::StepCell&>(rack.stepCell(1, 3)).isStepOn());
+    CHECK_FALSE(dynamic_cast<beatrix::StepCell&>(rack.stepCell(1, 2)).isStepOn());
+    CHECK(dynamic_cast<beatrix::StepCell&>(rack.stepCell(5, 9)).isStepOn());
+    CHECK(stepsOnIn(document.project(), 1) == 1);
+    CHECK(stepsOnIn(document.project(), 5) == 1);
+    CHECK(centrePixelOf(rack.stepCell(1, 3)) == beatrix::colours::accent);
+    CHECK(rack.channelName(3).getText() == "Clap");
+    CHECK(tagOf(rack, 2).getButtonText() == "SYN");
+    CHECK(tagOf(rack, 1).getButtonText() == "SMP");
+
+    // Removing a channel rebuilds the rows and lays the grid out again.
+    document.modify([](beatrix::Project& project) { static_cast<void>(project.removeChannel(7)); });
+
+    CHECK(counter.changes == 2);
+    REQUIRE(document.project().channelCount() == 7);
+    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount);
+    CHECK(rack.channelName(6).getText() == "Channel 7");
+    CHECK(dynamic_cast<beatrix::StepCell&>(rack.stepCell(5, 9)).isStepOn()); // the state survives the rebuild
+    for (int channel = 0; channel < channelCount - 1; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            CHECK(rack.getLocalBounds().contains(rack.stepCell(channel, step).getBounds()));
+        }
+    }
+    // With 7 rows the row height grows to 37 px, so the second row starts at 44 + 37 + 8.
+    CHECK(rack.stepCell(1, 0).getY() == 89);
+    CHECK(rack.stepCell(1, 0).getHeight() == 21);
 
     document.removeListener(&counter);
 }
