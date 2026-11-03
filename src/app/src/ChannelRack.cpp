@@ -86,7 +86,7 @@ ChannelRack::ChannelRack(ProjectDocument& document) : document_(document)
     {
         // Every fourth step number is bold, so the beats of the bar stand out.
         const auto everyFourth = (step % stepsPerGroup) == 0;
-        auto& number = stepNumbers_[static_cast<std::size_t>(step)];
+        auto& number = stepNumbers_.at(static_cast<std::size_t>(step));
         number.setComponentID("stepNumber" + juce::String(step));
         number.setText(juce::String(step + 1), juce::dontSendNotification);
         number.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, stepNumberFontHeight,
@@ -140,8 +140,8 @@ void ChannelRack::resized()
 
     for (int step = 0; step < stepsPerPattern; ++step)
     {
-        stepNumbers_[static_cast<std::size_t>(step)].setBounds(cellX(stepsArea.getX(), cellWidth, step), 0, cellWidth,
-                                                               headerHeight);
+        stepNumbers_.at(static_cast<std::size_t>(step))
+            .setBounds(cellX(stepsArea.getX(), cellWidth, step), 0, cellWidth, headerHeight);
     }
 
     for (int channel = 0; channel < rows; ++channel)
@@ -158,9 +158,9 @@ void ChannelRack::resized()
 
         for (int step = 0; step < stepsPerPattern; ++step)
         {
-            row.cells[static_cast<std::size_t>(step)]->setBounds(cellX(stepsArea.getX(), cellWidth, step),
-                                                                 rowTop + cellMarginY, cellWidth,
-                                                                 rowHeight - (cellMarginY * 2));
+            row.cells.at(static_cast<std::size_t>(step))
+                ->setBounds(cellX(stepsArea.getX(), cellWidth, step), rowTop + cellMarginY, cellWidth,
+                            rowHeight - (cellMarginY * 2));
         }
     }
 }
@@ -190,7 +190,7 @@ void ChannelRack::refreshRow(const Project& project, int channel)
 
     for (int step = 0; step < stepsPerPattern; ++step)
     {
-        row.cells[static_cast<std::size_t>(step)]->setStepOn(model.pattern().isStepOn(step));
+        row.cells.at(static_cast<std::size_t>(step))->setStepOn(model.pattern().isStepOn(step));
     }
 }
 
@@ -222,8 +222,8 @@ void ChannelRack::rebuildRows(const Project& project)
         for (int step = 0; step < stepsPerPattern; ++step)
         {
             const auto index = static_cast<std::size_t>(step);
-            row.cells[index] = std::make_unique<StepCell>(step);
-            row.cells[index]->onClick = [this, channel, step] { toggleStep(channel, step); };
+            row.cells.at(index) = std::make_unique<StepCell>(step);
+            row.cells.at(index)->onClick = [this, channel, step] { toggleStep(channel, step); };
         }
 
         addAndMakeVisible(*row.number);
