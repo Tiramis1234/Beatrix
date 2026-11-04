@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-11-03
+- **Last updated:** 2026-11-04
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 

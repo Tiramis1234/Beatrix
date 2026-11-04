@@ -38,7 +38,7 @@ The JUCE GUI: main window layout, look and feel, the transport bar, the channel 
 - Inactive cells alternate in groups of four between `colours::line` (steps 1–4 and 9–12) and `colours::panel` (5–8 and 13–16); an active step is `colours::accent`.
 - A click toggles the step through `ProjectDocument::modify` and `Pattern::toggleStep`. The cell only shows the model; `ChannelRack` listens to the document, refreshes the rows and rebuilds them when the channel count changes.
 - The grid fills the width: 20 px side padding, a 250 px label column, a 44 px header with the numbers, 4 px between cells and 10 px before every fourth step. The row height follows from the rack height, so the grid also fits a resized window.
-- `stepCell(channel, step)`, `instrumentTag(channel)` and `channelName(channel)` expose the pieces for the GUI tests and for #35, #43 and #44. The cell and the row-number labels have the component IDs `stepNumber0`–`stepNumber15` and `channelNumber0`–`channelNumber7`.
+- `stepCell(channel, step)`, `instrumentTag(channel)` and `channelName(channel)` expose the pieces for the GUI tests and for #35, #43 and #44. The step-number and row-number labels have the component IDs `stepNumber0`–`stepNumber15` and `channelNumber0`–`channelNumber7`.
 
 Layout rules in `MainComponent` (from the [UI mockup](../ui/README.md#main-window)):
 
