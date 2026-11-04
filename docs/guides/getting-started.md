@@ -47,7 +47,7 @@ Takes a new contributor from a fresh clone to a running app and a green test sui
 
    Windows: `build\windows-msvc\src\app\app_artefacts\Debug\Beatrix.exe`.
 
-   Expected result: a 1024 × 640 window titled `Beatrix 0.1.0` with the transport bar, an empty channel rack and the mixer strips. Play starts the engine; there is no sample loaded yet, so the output is silence.
+   Expected result: a 1024 × 640 window titled `Beatrix 0.1.0` with the transport bar, the channel rack step grid and the mixer strips. Play starts the engine; there is no sample loaded yet, so the output is silence.
 
 ## Verify
 

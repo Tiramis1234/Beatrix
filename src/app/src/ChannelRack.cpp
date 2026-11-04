@@ -1,6 +1,245 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
+
+#include <utility>
 
 namespace beatrix
 {
-ChannelRack::ChannelRack() = default;
+namespace
+{
+constexpr int sidePadding = 20;
+constexpr int labelColumnWidth = 250;
+constexpr int headerHeight = 44;
+constexpr int cellGap = 4;
+constexpr int groupGap = 10; // before steps 5, 9 and 13, so the groups of four stand apart
+constexpr int stepsPerGroup = 4;
+constexpr int cellMarginY = 8;
+constexpr int numberWidth = 20;
+constexpr int numberGap = 8;
+constexpr int tagWidth = 40;
+constexpr int tagGap = 10;
+constexpr int tagHeight = 16;
+constexpr float numberFontHeight = 11.0F;
+constexpr float nameFontHeight = 15.0F;
+constexpr float stepNumberFontHeight = 10.0F;
+constexpr float tagFontHeight = 10.0F;
+constexpr float tagCornerSize = 4.0F;
+
+constexpr int gapBefore(int step)
+{
+    return step > 0 && (step % stepsPerGroup) == 0 ? groupGap : cellGap;
+}
+
+constexpr int gapsWidth()
+{
+    int width = 0;
+    for (int step = 1; step < stepsPerPattern; ++step)
+    {
+        width += gapBefore(step);
+    }
+    return width;
+}
+
+// The left edge of `step` inside the steps area, which starts at `stepsAreaX`.
+int cellX(int stepsAreaX, int cellWidth, int step)
+{
+    int x = stepsAreaX;
+    for (int index = 1; index <= step; ++index)
+    {
+        x += cellWidth + gapBefore(index);
+    }
+    return x;
+}
+
+juce::String tagText(InstrumentType type)
+{
+    return type == InstrumentType::synth ? "SYN" : "SMP";
+}
+
+// The SMP / SYN tag of a channel: an outlined rounded box with monospaced text.
+class InstrumentTag final : public juce::Button
+{
+public:
+    InstrumentTag() : juce::Button("instrument tag")
+    {
+        setColour(juce::TextButton::textColourOffId, colours::muted);
+    }
+
+    void paintButton(juce::Graphics& g, bool /*highlighted*/, bool /*down*/) override
+    {
+        const auto bounds = getLocalBounds().toFloat();
+        g.setColour(colours::line);
+        g.drawRoundedRectangle(bounds.reduced(0.5F), tagCornerSize, 1.0F);
+        g.setColour(findColour(juce::TextButton::textColourOffId));
+        g.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, tagFontHeight, juce::Font::plain));
+        g.drawText(getButtonText(), getLocalBounds(), juce::Justification::centred, false);
+    }
+
+private:
+    JUCE_LEAK_DETECTOR(InstrumentTag)
+};
+} // namespace
+
+ChannelRack::ChannelRack(ProjectDocument& document) : document_(document)
+{
+    for (int step = 0; step < stepsPerPattern; ++step)
+    {
+        // Every fourth step number is bold, so the beats of the bar stand out.
+        const auto everyFourth = (step % stepsPerGroup) == 0;
+        auto& number = stepNumbers_.at(static_cast<std::size_t>(step));
+        number.setComponentID("stepNumber" + juce::String(step));
+        number.setText(juce::String(step + 1), juce::dontSendNotification);
+        number.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, stepNumberFontHeight,
+                                         everyFourth ? juce::Font::bold : juce::Font::plain));
+        number.setColour(juce::Label::textColourId, everyFourth ? colours::cream : colours::muted);
+        number.setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(number);
+    }
+    rebuildRows(document_.project());
+    document_.addListener(this);
+}
+
+ChannelRack::~ChannelRack()
+{
+    document_.removeListener(this);
+}
+
+juce::Component& ChannelRack::stepCell(int channel, int step)
+{
+    jassert(channel >= 0 && channel < static_cast<int>(rows_.size()));
+    jassert(step >= 0 && step < stepsPerPattern);
+    return *rows_.at(static_cast<std::size_t>(channel)).cells.at(static_cast<std::size_t>(step));
+}
+
+juce::Component& ChannelRack::instrumentTag(int channel)
+{
+    jassert(channel >= 0 && channel < static_cast<int>(rows_.size()));
+    return *rows_.at(static_cast<std::size_t>(channel)).tag;
+}
+
+juce::Label& ChannelRack::channelName(int channel)
+{
+    jassert(channel >= 0 && channel < static_cast<int>(rows_.size()));
+    return *rows_.at(static_cast<std::size_t>(channel)).name;
+}
+
+void ChannelRack::resized()
+{
+    auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
+    auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
+
+    // At construction the rack has no size yet; the layout follows with the first resize.
+    if (rows_.empty() || getHeight() <= headerHeight)
+    {
+        return;
+    }
+
+    const auto rows = static_cast<int>(rows_.size());
+    const auto cellWidth = (stepsArea.getWidth() - gapsWidth()) / stepsPerPattern;
+    const auto rowHeight = (getHeight() - headerHeight) / rows;
+
+    for (int step = 0; step < stepsPerPattern; ++step)
+    {
+        stepNumbers_.at(static_cast<std::size_t>(step))
+            .setBounds(cellX(stepsArea.getX(), cellWidth, step), 0, cellWidth, headerHeight);
+    }
+
+    for (int channel = 0; channel < rows; ++channel)
+    {
+        const auto rowTop = headerHeight + (channel * rowHeight);
+        auto& row = rows_[static_cast<std::size_t>(channel)];
+
+        auto labels = labelColumn.withY(rowTop).withHeight(rowHeight);
+        row.number->setBounds(labels.removeFromLeft(numberWidth));
+        labels.removeFromLeft(numberGap);
+        row.tag->setBounds(labels.removeFromRight(tagWidth).withSizeKeepingCentre(tagWidth, tagHeight));
+        labels.removeFromRight(tagGap);
+        row.name->setBounds(labels);
+
+        for (int step = 0; step < stepsPerPattern; ++step)
+        {
+            row.cells.at(static_cast<std::size_t>(step))
+                ->setBounds(cellX(stepsArea.getX(), cellWidth, step), rowTop + cellMarginY, cellWidth,
+                            rowHeight - (cellMarginY * 2));
+        }
+    }
+}
+
+void ChannelRack::projectChanged(const Project& project)
+{
+    if (project.channelCount() != static_cast<int>(rows_.size()))
+    {
+        rebuildRows(project);
+        return;
+    }
+
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        refreshRow(project, channel);
+    }
+}
+
+void ChannelRack::refreshRow(const Project& project, int channel)
+{
+    const auto& model = project.channel(channel);
+    auto& row = rows_.at(static_cast<std::size_t>(channel));
+
+    row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
+    row.name->setText(model.name(), juce::dontSendNotification);
+    row.tag->setButtonText(tagText(model.instrument()));
+
+    for (int step = 0; step < stepsPerPattern; ++step)
+    {
+        row.cells.at(static_cast<std::size_t>(step))->setStepOn(model.pattern().isStepOn(step));
+    }
+}
+
+void ChannelRack::toggleStep(int channel, int step)
+{
+    document_.modify([channel, step](Project& project) { project.channel(channel).pattern().toggleStep(step); });
+}
+
+void ChannelRack::rebuildRows(const Project& project)
+{
+    rows_.clear();
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        Row row;
+
+        row.number = std::make_unique<juce::Label>();
+        row.number->setComponentID("channelNumber" + juce::String(channel));
+        row.number->setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, numberFontHeight, juce::Font::plain));
+        row.number->setColour(juce::Label::textColourId, colours::muted);
+        row.number->setJustificationType(juce::Justification::centredLeft);
+
+        row.name = std::make_unique<juce::Label>();
+        row.name->setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::plain));
+        row.name->setColour(juce::Label::textColourId, colours::cream);
+        row.name->setJustificationType(juce::Justification::centredLeft);
+
+        row.tag = std::make_unique<InstrumentTag>();
+
+        for (int step = 0; step < stepsPerPattern; ++step)
+        {
+            const auto index = static_cast<std::size_t>(step);
+            row.cells.at(index) = std::make_unique<StepCell>(step);
+            row.cells.at(index)->onClick = [this, channel, step] { toggleStep(channel, step); };
+        }
+
+        addAndMakeVisible(*row.number);
+        addAndMakeVisible(*row.name);
+        addAndMakeVisible(*row.tag);
+        for (const auto& cell : row.cells)
+        {
+            addAndMakeVisible(*cell);
+        }
+        rows_.push_back(std::move(row));
+    }
+
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        refreshRow(project, channel);
+    }
+    resized();
+}
 } // namespace beatrix
