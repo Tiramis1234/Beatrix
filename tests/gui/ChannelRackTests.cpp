@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -48,6 +49,43 @@ struct ChangeCounter final : beatrix::ProjectDocument::Listener
 
     int changes = 0;
 };
+
+// Counts repaint requests through a cached image. The component owns the image, so this object is never deleted here.
+struct RepaintCounter final : juce::CachedComponentImage
+{
+    explicit RepaintCounter(int& repaints) : repaints_(repaints)
+    {
+    }
+
+    void paint(juce::Graphics& /*g*/) override
+    {
+    }
+
+    bool invalidateAll() override
+    {
+        ++repaints_;
+        return true;
+    }
+
+    bool invalidate(const juce::Rectangle<int>& /*area*/) override
+    {
+        ++repaints_;
+        return true;
+    }
+
+    void releaseResources() override
+    {
+    }
+
+    int& repaints_;
+};
+
+// Installing a cached image repaints the component once, so the counter starts from zero afterwards.
+void countRepaints(juce::Component& component, int& repaints)
+{
+    component.setCachedComponentImage(new RepaintCounter(repaints));
+    repaints = 0;
+}
 
 int gapBefore(int step)
 {
@@ -101,6 +139,35 @@ juce::Button& buttonOf(juce::Component& cell)
     auto* button = dynamic_cast<juce::Button*>(&cell);
     REQUIRE(button != nullptr);
     return *button;
+}
+
+// A real click through the mouse handlers. The rack has to be visible for getComponentAt to find the child;
+// Button::mouseUp fires the click synchronously when the press was down and over the button, so no window is needed.
+void clickAt(beatrix::ChannelRack& rack, juce::Point<int> position)
+{
+    rack.setVisible(true);
+    auto* target = rack.getComponentAt(position);
+    REQUIRE(target != nullptr);
+
+    const auto local = target->getLocalPoint(&rack, position).toFloat();
+    const auto now = juce::Time::getCurrentTime();
+    const juce::MouseEvent event{juce::Desktop::getInstance().getMainMouseSource(),
+                                 local,
+                                 juce::ModifierKeys{},
+                                 1.0F,
+                                 0.0F,
+                                 0.0F,
+                                 0.0F,
+                                 0.0F,
+                                 target,
+                                 target,
+                                 now,
+                                 local,
+                                 now,
+                                 1,
+                                 false};
+    target->mouseDown(event);
+    target->mouseUp(event);
 }
 
 void checkFont(const juce::Font& font, const juce::String& typeface, float height, bool bold)
@@ -389,7 +456,8 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     auto& button = buttonOf(cell);
 
     CHECK_FALSE(cell.isStepOn());
-    button.onClick();
+    CHECK_FALSE(button.getClickingTogglesState());
+    clickAt(rack, cell.getBounds().getCentre());
 
     CHECK(document.project().channel(2).pattern().isStepOn(1));
     CHECK(counter.changes == 1); // one write per click, and the repaint does not write back
@@ -398,7 +466,7 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     checkOtherChannelsAreOff(document.project(), 2);
     CHECK(centrePixelOf(cell) == beatrix::colours::accent); // an active step is pink
 
-    button.onClick();
+    clickAt(rack, cell.getBounds().getCentre());
 
     CHECK_FALSE(document.project().channel(2).pattern().isStepOn(1));
     CHECK(counter.changes == 2);
@@ -408,6 +476,92 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     checkInactiveShading(rack, 2);
 
     document.removeListener(&counter);
+}
+
+TEST_CASE("mouse_click_at_a_cell_position_toggles_the_step")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(4, 7));
+    rack.setVisible(true);
+    REQUIRE(rack.getComponentAt(cell.getBounds().getCentre()) == &cell);
+
+    clickAt(rack, cell.getBounds().getCentre());
+
+    CHECK(document.project().channel(4).pattern().isStepOn(7));
+    CHECK(cell.isStepOn());
+    CHECK(stepsOnIn(document.project(), 4) == 1);
+
+    clickAt(rack, cell.getBounds().getCentre());
+
+    CHECK_FALSE(document.project().channel(4).pattern().isStepOn(7));
+    CHECK_FALSE(cell.isStepOn());
+}
+
+TEST_CASE("disabled_cell_ignores_a_mouse_click")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    ChangeCounter counter;
+    document.addListener(&counter);
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(3, 2));
+    cell.setEnabled(false);
+    clickAt(rack, cell.getBounds().getCentre());
+
+    CHECK_FALSE(document.project().channel(3).pattern().isStepOn(2));
+    CHECK(counter.changes == 0);
+    CHECK_FALSE(cell.isStepOn());
+
+    document.removeListener(&counter);
+}
+
+TEST_CASE("set_step_on_requests_a_repaint_only_when_the_state_changes")
+{
+    beatrix::StepCell cell(0);
+    cell.setSize(cellWidth, cellHeight);
+    cell.setVisible(true); // a component repaints only while it is visible
+    int repaints = 0;
+    countRepaints(cell, repaints);
+
+    cell.setStepOn(true);
+    CHECK(repaints == 1);
+
+    cell.setStepOn(true); // no change, no repaint
+    CHECK(repaints == 1);
+
+    cell.setStepOn(false);
+    CHECK(repaints == 2);
+
+    cell.setStepOn(false);
+    CHECK(repaints == 2);
+}
+
+TEST_CASE("model_change_invalidates_only_the_changed_cells")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    std::array<int, stepCount> repaints{};
+    for (int step = 0; step < stepCount; ++step)
+    {
+        countRepaints(cellAt(rack, 3, step), repaints.at(static_cast<std::size_t>(step)));
+    }
+
+    document.modify([](beatrix::Project& project) { project.channel(3).pattern().setStep(5, true); });
+
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        CHECK(repaints.at(static_cast<std::size_t>(step)) == (step == 5 ? 1 : 0));
+    }
 }
 
 TEST_CASE("model_change_repaints_the_grid")
