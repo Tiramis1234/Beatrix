@@ -11,22 +11,17 @@ constexpr float cornerSize = 5.0F;
 
 StepCell::StepCell(int step) : juce::Button("step"), step_(step)
 {
+    setToggleable(true);
 }
 
 void StepCell::setStepOn(bool on)
 {
-    if (stepOn == on)
-    {
-        return;
-    }
-
-    stepOn = on;
-    repaint();
+    setToggleState(on, juce::dontSendNotification);
 }
 
 bool StepCell::isStepOn() const
 {
-    return stepOn;
+    return getToggleState();
 }
 
 void StepCell::paintButton(juce::Graphics& g, bool /*highlighted*/, bool /*down*/)

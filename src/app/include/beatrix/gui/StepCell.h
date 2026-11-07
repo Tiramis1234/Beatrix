@@ -19,7 +19,6 @@ private:
     [[nodiscard]] juce::Colour inactiveColour() const;
 
     int step_;
-    bool stepOn = false;
 
     JUCE_LEAK_DETECTOR(StepCell)
 };

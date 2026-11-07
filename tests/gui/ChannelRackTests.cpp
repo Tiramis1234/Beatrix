@@ -564,6 +564,47 @@ TEST_CASE("model_change_invalidates_only_the_changed_cells")
     }
 }
 
+TEST_CASE("step_cell_is_toggleable_and_has_a_unique_title")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    std::vector<juce::String> titles;
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, channel, step));
+            INFO("channel " << channel << ", step " << step);
+            CHECK(cell.isToggleable());
+            CHECK_FALSE(cell.getToggleState());
+            CHECK_FALSE(cell.isStepOn());
+            CHECK(cell.getTitle() == "Channel " + juce::String(channel + 1) + " step " + juce::String(step + 1));
+            titles.push_back(cell.getTitle());
+        }
+    }
+
+    // Every cell is identifiable on its own, so a screen reader never announces two identical buttons.
+    for (std::size_t first = 0; first < titles.size(); ++first)
+    {
+        for (std::size_t second = first + 1; second < titles.size(); ++second)
+        {
+            INFO("titles " << first << " and " << second);
+            CHECK(titles.at(first) != titles.at(second));
+        }
+    }
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 1, 4));
+    cell.setStepOn(true);
+    CHECK(cell.getToggleState());
+    CHECK(cell.isStepOn());
+
+    cell.setStepOn(false);
+    CHECK_FALSE(cell.getToggleState());
+    CHECK_FALSE(cell.isStepOn());
+}
+
 TEST_CASE("model_change_repaints_the_grid")
 {
     RackFixture fixture;

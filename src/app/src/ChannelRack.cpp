@@ -223,6 +223,7 @@ void ChannelRack::rebuildRows(const Project& project)
         {
             const auto index = static_cast<std::size_t>(step);
             row.cells.at(index) = std::make_unique<StepCell>(step);
+            row.cells.at(index)->setTitle("Channel " + juce::String(channel + 1) + " step " + juce::String(step + 1));
             row.cells.at(index)->onClick = [this, channel, step] { toggleStep(channel, step); };
         }
 
