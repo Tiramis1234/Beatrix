@@ -605,6 +605,20 @@ TEST_CASE("step_cell_is_toggleable_and_has_a_unique_title")
     CHECK_FALSE(cell.isStepOn());
 }
 
+TEST_CASE("step_cell_does_not_take_keyboard_focus")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 0, step));
+        CHECK_FALSE(cell.getWantsKeyboardFocus());
+    }
+}
+
 TEST_CASE("model_change_repaints_the_grid")
 {
     RackFixture fixture;

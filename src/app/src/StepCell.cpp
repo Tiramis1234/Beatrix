@@ -12,6 +12,7 @@ constexpr float cornerSize = 5.0F;
 StepCell::StepCell(int step) : juce::Button("step"), step_(step)
 {
     setToggleable(true);
+    setWantsKeyboardFocus(false); // Enter must not toggle a cell that a click left focused
 }
 
 void StepCell::setStepOn(bool on)
