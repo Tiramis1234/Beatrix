@@ -26,7 +26,7 @@ constexpr float tagCornerSize = 4.0F;
 
 constexpr int gapBefore(int step)
 {
-    return step > 0 && (step % stepsPerGroup) == 0 ? groupGap : cellGap;
+    return (step % stepsPerGroup) == 0 ? groupGap : cellGap;
 }
 
 constexpr int gapsWidth()
