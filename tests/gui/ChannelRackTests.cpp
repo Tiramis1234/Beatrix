@@ -787,21 +787,12 @@ TEST_CASE("highlighted_or_pressed_cell_is_brighter")
     checkBrightness(cell, true);
 }
 
-TEST_CASE("instrument_tag_paints_its_text")
+int opaquePixels(const juce::Image& image, juce::Rectangle<int> area)
 {
-    RackFixture fixture;
-    auto& rack = fixture.rack;
-    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
-
-    auto& tag = tagOf(rack, 0);
-    const auto image = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
-
-    // The outline sits on the edge, so the glyphs are the only opaque pixels well inside it.
-    const auto inner = tag.getLocalBounds().reduced(3);
     int painted = 0;
-    for (int y = inner.getY(); y < inner.getBottom(); ++y)
+    for (int y = area.getY(); y < area.getBottom(); ++y)
     {
-        for (int x = inner.getX(); x < inner.getRight(); ++x)
+        for (int x = area.getX(); x < area.getRight(); ++x)
         {
             if (image.getPixelAt(x, y).getAlpha() > 0)
             {
@@ -809,8 +800,42 @@ TEST_CASE("instrument_tag_paints_its_text")
             }
         }
     }
+    return painted;
+}
 
-    CHECK(painted > 0);
+int changedPixels(const juce::Image& before, const juce::Image& after, juce::Rectangle<int> area)
+{
+    int changed = 0;
+    for (int y = area.getY(); y < area.getBottom(); ++y)
+    {
+        for (int x = area.getX(); x < area.getRight(); ++x)
+        {
+            if (before.getPixelAt(x, y) != after.getPixelAt(x, y))
+            {
+                ++changed;
+            }
+        }
+    }
+    return changed;
+}
+
+TEST_CASE("instrument_tag_paints_its_text")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    auto& tag = tagOf(rack, 0);
+
+    // The outline sits on the edge, so the glyphs are the only opaque pixels well inside it.
+    const auto inner = tag.getLocalBounds().reduced(3);
+    const auto image = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
+    CHECK(opaquePixels(image, inner) > 0);
+
+    // The glyphs use the button's text colour, so changing that colour changes the painted pixels.
+    tag.setColour(juce::TextButton::textColourOffId, juce::Colours::red);
+    const auto recoloured = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
+    CHECK(changedPixels(image, recoloured, inner) > 0);
 }
 
 TEST_CASE("model_change_refreshes_channel_one_and_step_one")
