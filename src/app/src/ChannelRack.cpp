@@ -186,7 +186,6 @@ void ChannelRack::refreshRow(const Project& project, int channel)
     const auto& model = project.channel(channel);
     auto& row = rows_.at(static_cast<std::size_t>(channel));
 
-    row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
     row.name->setText(model.name(), juce::dontSendNotification);
     row.tag->setButtonText(tagText(model.instrument()));
 
@@ -210,6 +209,7 @@ void ChannelRack::rebuildRows(const Project& project)
 
         row.number = std::make_unique<juce::Label>();
         row.number->setComponentID("channelNumber" + juce::String(channel));
+        row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
         row.number->setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, numberFontHeight, juce::Font::plain));
         row.number->setColour(juce::Label::textColourId, colours::muted);
         row.number->setJustificationType(juce::Justification::centredLeft);
