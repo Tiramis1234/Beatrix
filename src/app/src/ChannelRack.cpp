@@ -40,17 +40,6 @@ constexpr int gapsWidth()
     return width;
 }
 
-// The left edge of `step` inside the steps area, which starts at `stepsAreaX`.
-int cellX(int stepsAreaX, int cellWidth, int step)
-{
-    int x = stepsAreaX;
-    for (int index = 1; index <= step; ++index)
-    {
-        x += cellWidth + gapBefore(index);
-    }
-    return x;
-}
-
 juce::String tagText(InstrumentType type)
 {
     return type == InstrumentType::synth ? "SYN" : "SMP";
@@ -135,13 +124,27 @@ void ChannelRack::resized()
     }
 
     const auto rows = static_cast<int>(rows_.size());
-    const auto cellWidth = (stepsArea.getWidth() - gapsWidth()) / stepsPerPattern;
+    const auto available = stepsArea.getWidth() - gapsWidth();
     const auto rowHeight = (getHeight() - headerHeight) / rows;
+
+    // Share the width available to the cells across the 16 columns, so the last cell ends at the padding.
+    std::array<int, stepsPerPattern> lefts{};
+    std::array<int, stepsPerPattern> widths{};
+    lefts.at(0) = stepsArea.getX();
+    for (int step = 0; step < stepsPerPattern; ++step)
+    {
+        const auto index = static_cast<std::size_t>(step);
+        widths.at(index) = (((step + 1) * available) / stepsPerPattern) - ((step * available) / stepsPerPattern);
+        if (step > 0)
+        {
+            lefts.at(index) = lefts.at(index - 1) + widths.at(index - 1) + gapBefore(step);
+        }
+    }
 
     for (int step = 0; step < stepsPerPattern; ++step)
     {
-        stepNumbers_.at(static_cast<std::size_t>(step))
-            .setBounds(cellX(stepsArea.getX(), cellWidth, step), 0, cellWidth, headerHeight);
+        const auto index = static_cast<std::size_t>(step);
+        stepNumbers_.at(index).setBounds(lefts.at(index), 0, widths.at(index), headerHeight);
     }
 
     for (int channel = 0; channel < rows; ++channel)
@@ -158,9 +161,9 @@ void ChannelRack::resized()
 
         for (int step = 0; step < stepsPerPattern; ++step)
         {
-            row.cells.at(static_cast<std::size_t>(step))
-                ->setBounds(cellX(stepsArea.getX(), cellWidth, step), rowTop + cellMarginY, cellWidth,
-                            rowHeight - (cellMarginY * 2));
+            const auto index = static_cast<std::size_t>(step);
+            row.cells.at(index)->setBounds(lefts.at(index), rowTop + cellMarginY, widths.at(index),
+                                           rowHeight - (cellMarginY * 2));
         }
     }
 }

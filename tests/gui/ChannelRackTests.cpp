@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
@@ -22,6 +23,7 @@ constexpr int channelCount = 8;
 // cells and 10 px before every fourth step.
 constexpr int sidePadding = 20;
 constexpr int firstCellX = 270;
+constexpr int labelColumnWidth = 250;
 constexpr int cellWidth = 41;
 constexpr int groupSize = 4;
 constexpr int gap = 4;
@@ -96,6 +98,41 @@ int expectedCellX(int step)
 {
     return firstCellX + (step * (cellWidth + gap)) + ((step / groupSize) * (groupGap - gap));
 }
+
+int gapsWidth()
+{
+    int width = 0;
+    for (int step = 1; step < stepCount; ++step)
+    {
+        width += gapBefore(step);
+    }
+    return width;
+}
+
+// The grid shares the width available to the 16 columns, so the widths differ by at most one pixel.
+struct Column
+{
+    int left;
+    int width;
+};
+
+std::array<Column, stepCount> expectedColumns(int rackWidth)
+{
+    const auto available = rackWidth - (2 * sidePadding) - labelColumnWidth - gapsWidth();
+    std::array<Column, stepCount> columns{};
+    int left = sidePadding + labelColumnWidth;
+    for (int step = 0; step < stepCount; ++step)
+    {
+        const auto width = (((step + 1) * available) / stepCount) - ((step * available) / stepCount);
+        columns.at(static_cast<std::size_t>(step)) = {left, width};
+        left += width + gapBefore(step + 1);
+    }
+    return columns;
+}
+
+// 1024 to 1040 covers every remainder of the 16 columns; 1366 and 1920 are common window widths.
+const std::array<int, 19> rackWidths{1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1033,
+                                     1034, 1035, 1036, 1037, 1038, 1039, 1040, 1366, 1920};
 
 std::vector<juce::Component*> cellsOf(beatrix::ChannelRack& rack, int channel)
 {
@@ -454,6 +491,70 @@ TEST_CASE("every_fourth_step_number_is_bold")
         checkStepNumberStyle(rack, step);
         checkStepNumberIsInTheHeader(rack, step);
         checkStepNumberIsOverTheColumn(rack, step);
+    }
+}
+
+TEST_CASE("grid_fills_the_width_at_any_rack_width")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+
+    for (const int width : rackWidths)
+    {
+        INFO("rack width " << width);
+        rack.setSize(width, rackHeight);
+
+        const auto columns = expectedColumns(width);
+        for (int channel = 0; channel < channelCount; ++channel)
+        {
+            const auto cells = cellsOf(rack, channel);
+            int narrowest = cells.front()->getWidth();
+            int widest = 0;
+            for (std::size_t step = 0; step < cells.size(); ++step)
+            {
+                INFO("channel " << channel << ", step " << step);
+                const auto& cell = *cells.at(step);
+                const auto& column = columns.at(step);
+                CHECK(cell.getX() == column.left);
+                CHECK(cell.getWidth() == column.width);
+                CHECK(rack.getLocalBounds().contains(cell.getBounds()));
+                narrowest = std::min(narrowest, cell.getWidth());
+                widest = std::max(widest, cell.getWidth());
+
+                if (step > 0)
+                {
+                    CHECK(cell.getX() - cells.at(step - 1)->getRight() == gapBefore(static_cast<int>(step)));
+                }
+            }
+            CHECK(widest - narrowest <= 1);
+            CHECK(cells.back()->getRight() == width - sidePadding);
+        }
+    }
+}
+
+TEST_CASE("step_numbers_stay_over_their_columns_at_any_rack_width")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+
+    for (const int width : rackWidths)
+    {
+        INFO("rack width " << width);
+        rack.setSize(width, rackHeight);
+
+        const auto columns = expectedColumns(width);
+        for (int step = 0; step < stepCount; ++step)
+        {
+            INFO("step " << step);
+            auto& label = stepNumberLabelOf(rack, step);
+            const auto& cell = cellAt(rack, 0, step);
+            const auto& column = columns.at(static_cast<std::size_t>(step));
+            CHECK(label.getX() == column.left);
+            CHECK(label.getWidth() == column.width);
+            CHECK(label.getX() == cell.getX());
+            CHECK(label.getWidth() == cell.getWidth());
+            CHECK(label.getBottom() <= cell.getY());
+        }
     }
 }
 
