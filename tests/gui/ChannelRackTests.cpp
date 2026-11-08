@@ -1,4 +1,4 @@
-﻿#include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/StepCell.h>
