@@ -4,6 +4,8 @@
 
 namespace beatrix
 {
+inline constexpr int stepsPerGroup = 4;
+
 // One step of one channel in the channel rack. It is a button, so a click can toggle the step.
 class StepCell final : public juce::Button
 {

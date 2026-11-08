@@ -12,7 +12,6 @@ constexpr int labelColumnWidth = 250;
 constexpr int headerHeight = 44;
 constexpr int cellGap = 4;
 constexpr int groupGap = 10; // before steps 5, 9 and 13, so the groups of four stand apart
-constexpr int stepsPerGroup = 4;
 constexpr int cellMarginY = 8;
 constexpr int numberWidth = 20;
 constexpr int numberGap = 8;

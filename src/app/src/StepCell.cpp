@@ -5,7 +5,6 @@ namespace beatrix
 {
 namespace
 {
-constexpr int stepsPerGroup = 4;
 constexpr float cornerSize = 5.0F;
 } // namespace
 
