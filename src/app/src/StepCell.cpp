@@ -25,9 +25,15 @@ bool StepCell::isStepOn() const
     return getToggleState();
 }
 
-void StepCell::paintButton(juce::Graphics& g, bool /*highlighted*/, bool /*down*/)
+void StepCell::paintButton(juce::Graphics& g, bool highlighted, bool down)
 {
-    g.setColour(isStepOn() ? colours::accent : inactiveColour());
+    auto background = isStepOn() ? colours::accent : inactiveColour();
+    if (highlighted || down)
+    {
+        background = background.brighter(0.1F);
+    }
+
+    g.setColour(background);
     g.fillRoundedRectangle(getLocalBounds().toFloat(), cornerSize);
 }
 

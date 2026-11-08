@@ -183,6 +183,20 @@ juce::Colour centrePixelOf(juce::Component& component)
     return image.getPixelAt(component.getWidth() / 2, component.getHeight() / 2);
 }
 
+// The colour of a cell painted in the given button state, without a window or a snapshot.
+juce::Colour paintedCentre(beatrix::StepCell& cell, bool highlighted, bool down)
+{
+    juce::Image image(juce::Image::ARGB, cell.getWidth(), cell.getHeight(), true);
+
+    {
+        // The graphics context flushes on destruction, so it must be gone before the pixel is read.
+        juce::Graphics g(image);
+        cell.paintButton(g, highlighted, down);
+    }
+
+    return image.getPixelAt(cell.getWidth() / 2, cell.getHeight() / 2);
+}
+
 // How many steps of `channel` are on.
 int stepsOnIn(const beatrix::Project& project, int channel)
 {
@@ -616,6 +630,26 @@ TEST_CASE("step_cell_does_not_take_keyboard_focus")
         INFO("step " << step);
         auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 0, step));
         CHECK_FALSE(cell.getWantsKeyboardFocus());
+    }
+}
+
+TEST_CASE("highlighted_or_pressed_cell_is_brighter")
+{
+    beatrix::StepCell cell(0);
+    cell.setSize(cellWidth, cellHeight);
+
+    const std::array<bool, 2> states{false, true};
+    for (const bool on : states)
+    {
+        INFO("step on: " << on);
+        cell.setStepOn(on);
+
+        const auto background = on ? beatrix::colours::accent : beatrix::colours::line;
+        const auto brighter = background.brighter(0.1F);
+        CHECK(paintedCentre(cell, false, false) == background);
+        CHECK(paintedCentre(cell, true, false) == brighter);
+        CHECK(paintedCentre(cell, false, true) == brighter);
+        CHECK(paintedCentre(cell, true, true) == brighter);
     }
 }
 
