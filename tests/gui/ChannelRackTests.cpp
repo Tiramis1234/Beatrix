@@ -55,7 +55,7 @@ struct ChangeCounter final : beatrix::ProjectDocument::Listener
 // Counts repaint requests through a cached image. The component owns the image, so this object is never deleted here.
 struct RepaintCounter final : juce::CachedComponentImage
 {
-    explicit RepaintCounter(int& repaints) : repaints_(repaints)
+    explicit RepaintCounter(int& repaints) : repaints_(&repaints)
     {
     }
 
@@ -65,13 +65,13 @@ struct RepaintCounter final : juce::CachedComponentImage
 
     bool invalidateAll() override
     {
-        ++repaints_;
+        ++(*repaints_);
         return true;
     }
 
     bool invalidate(const juce::Rectangle<int>& /*area*/) override
     {
-        ++repaints_;
+        ++(*repaints_);
         return true;
     }
 
@@ -79,7 +79,7 @@ struct RepaintCounter final : juce::CachedComponentImage
     {
     }
 
-    int& repaints_;
+    int* repaints_;
 };
 
 // Installing a cached image repaints the component once, so the counter starts from zero afterwards.
@@ -124,7 +124,7 @@ std::array<Column, stepCount> expectedColumns(int rackWidth)
     for (int step = 0; step < stepCount; ++step)
     {
         const auto width = (((step + 1) * available) / stepCount) - ((step * available) / stepCount);
-        columns.at(static_cast<std::size_t>(step)) = {left, width};
+        columns.at(static_cast<std::size_t>(step)) = {.left = left, .width = width};
         left += width + gapBefore(step + 1);
     }
     return columns;
@@ -494,6 +494,42 @@ TEST_CASE("every_fourth_step_number_is_bold")
     }
 }
 
+void checkCellMatchesColumn(const juce::Component& cell, const Column& column)
+{
+    CHECK(cell.getX() == column.left);
+    CHECK(cell.getWidth() == column.width);
+}
+
+void checkCellGap(const std::vector<juce::Component*>& cells, std::size_t step)
+{
+    if (step == 0)
+    {
+        return;
+    }
+
+    CHECK(cells.at(step)->getX() - cells.at(step - 1)->getRight() == gapBefore(static_cast<int>(step)));
+}
+
+void checkRowFillsTheWidth(beatrix::ChannelRack& rack, int channel, const std::array<Column, stepCount>& columns,
+                           int rackWidth)
+{
+    const auto cells = cellsOf(rack, channel);
+    int narrowest = cells.front()->getWidth();
+    int widest = 0;
+    for (std::size_t step = 0; step < cells.size(); ++step)
+    {
+        INFO("channel " << channel << ", step " << step);
+        const auto& cell = *cells.at(step);
+        checkCellMatchesColumn(cell, columns.at(step));
+        CHECK(rack.getLocalBounds().contains(cell.getBounds()));
+        checkCellGap(cells, step);
+        narrowest = std::min(narrowest, cell.getWidth());
+        widest = std::max(widest, cell.getWidth());
+    }
+    CHECK(widest - narrowest <= 1);
+    CHECK(cells.back()->getRight() == rackWidth - sidePadding);
+}
+
 TEST_CASE("grid_fills_the_width_at_any_rack_width")
 {
     RackFixture fixture;
@@ -507,28 +543,28 @@ TEST_CASE("grid_fills_the_width_at_any_rack_width")
         const auto columns = expectedColumns(width);
         for (int channel = 0; channel < channelCount; ++channel)
         {
-            const auto cells = cellsOf(rack, channel);
-            int narrowest = cells.front()->getWidth();
-            int widest = 0;
-            for (std::size_t step = 0; step < cells.size(); ++step)
-            {
-                INFO("channel " << channel << ", step " << step);
-                const auto& cell = *cells.at(step);
-                const auto& column = columns.at(step);
-                CHECK(cell.getX() == column.left);
-                CHECK(cell.getWidth() == column.width);
-                CHECK(rack.getLocalBounds().contains(cell.getBounds()));
-                narrowest = std::min(narrowest, cell.getWidth());
-                widest = std::max(widest, cell.getWidth());
-
-                if (step > 0)
-                {
-                    CHECK(cell.getX() - cells.at(step - 1)->getRight() == gapBefore(static_cast<int>(step)));
-                }
-            }
-            CHECK(widest - narrowest <= 1);
-            CHECK(cells.back()->getRight() == width - sidePadding);
+            checkRowFillsTheWidth(rack, channel, columns, width);
         }
+    }
+}
+
+void checkStepNumberMatchesColumn(beatrix::ChannelRack& rack, int step, const Column& column)
+{
+    auto& label = stepNumberLabelOf(rack, step);
+    const auto& cell = cellAt(rack, 0, step);
+    CHECK(label.getX() == column.left);
+    CHECK(label.getWidth() == column.width);
+    CHECK(label.getX() == cell.getX());
+    CHECK(label.getWidth() == cell.getWidth());
+    CHECK(label.getBottom() <= cell.getY());
+}
+
+void checkStepNumbersOverColumns(beatrix::ChannelRack& rack, const std::array<Column, stepCount>& columns)
+{
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        checkStepNumberMatchesColumn(rack, step, columns.at(static_cast<std::size_t>(step)));
     }
 }
 
@@ -541,20 +577,7 @@ TEST_CASE("step_numbers_stay_over_their_columns_at_any_rack_width")
     {
         INFO("rack width " << width);
         rack.setSize(width, rackHeight);
-
-        const auto columns = expectedColumns(width);
-        for (int step = 0; step < stepCount; ++step)
-        {
-            INFO("step " << step);
-            auto& label = stepNumberLabelOf(rack, step);
-            const auto& cell = cellAt(rack, 0, step);
-            const auto& column = columns.at(static_cast<std::size_t>(step));
-            CHECK(label.getX() == column.left);
-            CHECK(label.getWidth() == column.width);
-            CHECK(label.getX() == cell.getX());
-            CHECK(label.getWidth() == cell.getWidth());
-            CHECK(label.getBottom() <= cell.getY());
-        }
+        checkStepNumbersOverColumns(rack, expectedColumns(width));
     }
 }
 
@@ -679,6 +702,30 @@ TEST_CASE("model_change_invalidates_only_the_changed_cells")
     }
 }
 
+void checkCellIdentity(beatrix::ChannelRack& rack, int channel, int step, std::vector<juce::String>& titles)
+{
+    auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, channel, step));
+    INFO("channel " << channel << ", step " << step);
+    CHECK(cell.isToggleable());
+    CHECK_FALSE(cell.getToggleState());
+    CHECK_FALSE(cell.isStepOn());
+    CHECK(cell.getTitle() == "Channel " + juce::String(channel + 1) + " step " + juce::String(step + 1));
+    titles.push_back(cell.getTitle());
+}
+
+// Every cell is identifiable on its own, so a screen reader never announces two identical buttons.
+void checkTitlesAreUnique(const std::vector<juce::String>& titles)
+{
+    for (std::size_t first = 0; first < titles.size(); ++first)
+    {
+        for (std::size_t second = first + 1; second < titles.size(); ++second)
+        {
+            INFO("titles " << first << " and " << second);
+            CHECK(titles.at(first) != titles.at(second));
+        }
+    }
+}
+
 TEST_CASE("step_cell_is_toggleable_and_has_a_unique_title")
 {
     RackFixture fixture;
@@ -690,25 +737,10 @@ TEST_CASE("step_cell_is_toggleable_and_has_a_unique_title")
     {
         for (int step = 0; step < stepCount; ++step)
         {
-            auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, channel, step));
-            INFO("channel " << channel << ", step " << step);
-            CHECK(cell.isToggleable());
-            CHECK_FALSE(cell.getToggleState());
-            CHECK_FALSE(cell.isStepOn());
-            CHECK(cell.getTitle() == "Channel " + juce::String(channel + 1) + " step " + juce::String(step + 1));
-            titles.push_back(cell.getTitle());
+            checkCellIdentity(rack, channel, step, titles);
         }
     }
-
-    // Every cell is identifiable on its own, so a screen reader never announces two identical buttons.
-    for (std::size_t first = 0; first < titles.size(); ++first)
-    {
-        for (std::size_t second = first + 1; second < titles.size(); ++second)
-        {
-            INFO("titles " << first << " and " << second);
-            CHECK(titles.at(first) != titles.at(second));
-        }
-    }
+    checkTitlesAreUnique(titles);
 
     auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 1, 4));
     cell.setStepOn(true);
@@ -734,24 +766,25 @@ TEST_CASE("step_cell_does_not_take_keyboard_focus")
     }
 }
 
+void checkBrightness(beatrix::StepCell& cell, bool on)
+{
+    cell.setStepOn(on);
+
+    const auto background = on ? beatrix::colours::accent : beatrix::colours::line;
+    const auto brighter = background.brighter(0.1F);
+    CHECK(paintedCentre(cell, false, false) == background);
+    CHECK(paintedCentre(cell, true, false) == brighter);
+    CHECK(paintedCentre(cell, false, true) == brighter);
+    CHECK(paintedCentre(cell, true, true) == brighter);
+}
+
 TEST_CASE("highlighted_or_pressed_cell_is_brighter")
 {
     beatrix::StepCell cell(0);
     cell.setSize(cellWidth, cellHeight);
 
-    const std::array<bool, 2> states{false, true};
-    for (const bool on : states)
-    {
-        INFO("step on: " << on);
-        cell.setStepOn(on);
-
-        const auto background = on ? beatrix::colours::accent : beatrix::colours::line;
-        const auto brighter = background.brighter(0.1F);
-        CHECK(paintedCentre(cell, false, false) == background);
-        CHECK(paintedCentre(cell, true, false) == brighter);
-        CHECK(paintedCentre(cell, false, true) == brighter);
-        CHECK(paintedCentre(cell, true, true) == brighter);
-    }
+    checkBrightness(cell, false);
+    checkBrightness(cell, true);
 }
 
 TEST_CASE("instrument_tag_paints_its_text")
