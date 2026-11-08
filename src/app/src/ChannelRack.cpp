@@ -116,8 +116,9 @@ void ChannelRack::resized()
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
 
+    // A Project always has at least one channel, so rows_ is never empty here.
     // At construction the rack has no size yet; the layout follows with the first resize.
-    if (rows_.empty() || getHeight() <= headerHeight)
+    if (getHeight() <= headerHeight)
     {
         return;
     }
