@@ -754,6 +754,47 @@ TEST_CASE("highlighted_or_pressed_cell_is_brighter")
     }
 }
 
+TEST_CASE("instrument_tag_paints_its_text")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    auto& tag = tagOf(rack, 0);
+    const auto image = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
+
+    // The outline sits on the edge, so the glyphs are the only opaque pixels well inside it.
+    const auto inner = tag.getLocalBounds().reduced(3);
+    int painted = 0;
+    for (int y = inner.getY(); y < inner.getBottom(); ++y)
+    {
+        for (int x = inner.getX(); x < inner.getRight(); ++x)
+        {
+            if (image.getPixelAt(x, y).getAlpha() > 0)
+            {
+                ++painted;
+            }
+        }
+    }
+
+    CHECK(painted > 0);
+}
+
+TEST_CASE("model_change_refreshes_channel_one_and_step_one")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    document.modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(0, true); });
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 0, 0));
+    CHECK(cell.isStepOn());
+    CHECK(centrePixelOf(cell) == beatrix::colours::accent);
+    CHECK(stepsOnIn(document.project(), 0) == 1);
+}
+
 TEST_CASE("model_change_repaints_the_grid")
 {
     RackFixture fixture;
