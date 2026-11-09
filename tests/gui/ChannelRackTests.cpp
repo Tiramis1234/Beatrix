@@ -650,6 +650,8 @@ TEST_CASE("disabled_cell_ignores_a_mouse_click")
 
     auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(3, 2));
     cell.setEnabled(false);
+    rack.setVisible(true);
+    REQUIRE(rack.getComponentAt(cell.getBounds().getCentre()) == &cell); // the click really reaches the disabled cell
     clickAt(rack, cell.getBounds().getCentre());
 
     CHECK_FALSE(document.project().channel(3).pattern().isStepOn(2));
