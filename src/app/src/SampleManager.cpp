@@ -1,12 +1,19 @@
 #include <beatrix/gui/SampleManager.h>
 
+#include <array>
 #include <cstddef>
+#include <memory>
 #include <mutex>
 #include <utility>
 #include <vector>
 
 namespace beatrix
 {
+namespace
+{
+const std::shared_ptr<const juce::AudioBuffer<float>> noSample;
+} // namespace
+
 SampleManager::SampleManager(ProjectDocument& document, AudioHost& host, SampleLoader& loader)
     : document_(document), host_(host), loader_(loader)
 {
@@ -39,10 +46,16 @@ void SampleManager::finishPendingLoads()
 
 void SampleManager::projectChanged(const Project& project)
 {
+    // Channels the project does not have get an empty path, so their samples are cleared.
+    std::array<juce::String, Project::maxChannels> paths;
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        paths.at(static_cast<std::size_t>(channel)) = project.channel(channel).sampler().samplePath;
+    }
+
     for (int channel = 0; channel < Project::maxChannels; ++channel)
     {
-        const juce::String path =
-            channel < project.channelCount() ? project.channel(channel).sampler().samplePath : juce::String();
+        const auto& path = paths.at(static_cast<std::size_t>(channel));
         auto& current = paths_.at(static_cast<std::size_t>(channel));
         if (path == current)
         {
@@ -52,7 +65,7 @@ void SampleManager::projectChanged(const Project& project)
         current = path;
         if (path.isEmpty())
         {
-            host_.setSample(channel, nullptr);
+            host_.setSample(channel, noSample);
         }
         else
         {
@@ -72,10 +85,10 @@ void SampleManager::startLoad(int channel, const juce::String& path)
     pool_.addJob(
         [this, channel, path, sampleRate]
         {
-            auto result = loader_.load(path, sampleRate);
+            Loaded loaded{.channel = channel, .path = path, .result = loader_.load(path, sampleRate)};
             {
                 const std::scoped_lock lock(mutex_);
-                loaded_.push_back({.channel = channel, .path = path, .result = std::move(result)});
+                loaded_.push_back(std::move(loaded));
                 --loadsRunning_;
             }
             loadFinished_.notify_all();

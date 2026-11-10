@@ -38,7 +38,7 @@ public:
     // Gives the channel's sampler a new instrument that plays the sample, which is safe while playing. The sample is
     // kept for the channel and given again whenever its sampler is rebuilt; nullptr leaves the sampler silent. An
     // invalid channel index is ignored.
-    void setSample(int channelIndex, std::shared_ptr<const juce::AudioBuffer<float>> sample);
+    void setSample(int channelIndex, const std::shared_ptr<const juce::AudioBuffer<float>>& sample);
 
     // Called by the device, from the audio thread (callback) and before the first callback (aboutToStart).
     void audioDeviceIOCallbackWithContext(const float* const* inputChannelData, int numInputChannels,

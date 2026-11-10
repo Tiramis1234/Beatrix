@@ -4,7 +4,6 @@
 
 #include <cstddef>
 #include <memory>
-#include <utility>
 
 namespace beatrix
 {
@@ -36,14 +35,14 @@ double AudioHost::sampleRate() const
     return sampleRate_.load();
 }
 
-void AudioHost::setSample(int channelIndex, std::shared_ptr<const juce::AudioBuffer<float>> sample)
+void AudioHost::setSample(int channelIndex, const std::shared_ptr<const juce::AudioBuffer<float>>& sample)
 {
     if (channelIndex < 0 || channelIndex >= Project::maxChannels)
     {
         return;
     }
     const auto index = static_cast<std::size_t>(channelIndex);
-    samples_.at(index) = std::move(sample);
+    samples_.at(index) = sample;
     if (instrumentTypes_.at(index) == InstrumentType::sampler)
     {
         engine_.setInstrument(channelIndex, buildInstrument(channelIndex, document_.project().channel(channelIndex)));
