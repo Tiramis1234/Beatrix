@@ -14,6 +14,7 @@ add_executable(beatrix_tests
     unit/ProjectDocumentTests.cpp
     unit/ProjectTests.cpp
     unit/RealtimeSnapshotTests.cpp
+    unit/SampleLoaderTests.cpp
     unit/SamplerInstrumentTests.cpp
     unit/StepClockTests.cpp
     unit/WindowTitleTests.cpp)
