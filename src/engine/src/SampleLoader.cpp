@@ -28,18 +28,27 @@ juce::AudioBuffer<float> resample(const juce::AudioBuffer<float>& source, double
     }
     return resampled;
 }
+
+// Filled in field by field rather than with a braced initializer, so GCC adds no conditional cleanups for a
+// partly built result, which only an exception could reach.
+SampleLoadResult failure(const juce::String& error)
+{
+    SampleLoadResult result;
+    result.error = error;
+    return result;
+}
 } // namespace
 
-SampleLoader::SampleLoader(StreamOpener open) : open(std::move(open))
+SampleLoader::SampleLoader(StreamOpener open) : openStream(std::move(open))
 {
 }
 
 SampleLoadResult SampleLoader::load(const juce::String& path, double targetSampleRate) const
 {
-    auto stream = open(path);
+    auto stream = openStream(path);
     if (stream == nullptr)
     {
-        return {.audio = nullptr, .error = "Cannot open " + path};
+        return failure("Cannot open " + path);
     }
 
     juce::AudioFormatManager formats;
@@ -49,7 +58,7 @@ SampleLoadResult SampleLoader::load(const juce::String& path, double targetSampl
     const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(std::move(stream)));
     if (reader == nullptr)
     {
-        return {.audio = nullptr, .error = path + " is not a supported audio file (WAV, AIFF or FLAC)"};
+        return failure(path + " is not a supported audio file (WAV, AIFF or FLAC)");
     }
 
     const int channels = std::min(static_cast<int>(reader->numChannels), maxChannels);
@@ -61,6 +70,8 @@ SampleLoadResult SampleLoader::load(const juce::String& path, double targetSampl
     {
         audio = resample(audio, reader->sampleRate, targetSampleRate);
     }
-    return {.audio = std::make_shared<const juce::AudioBuffer<float>>(std::move(audio))};
+    SampleLoadResult result;
+    result.audio = std::make_shared<const juce::AudioBuffer<float>>(std::move(audio));
+    return result;
 }
 } // namespace beatrix

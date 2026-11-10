@@ -27,6 +27,6 @@ public:
     [[nodiscard]] SampleLoadResult load(const juce::String& path, double targetSampleRate) const;
 
 private:
-    StreamOpener open;
+    StreamOpener openStream;
 };
 } // namespace beatrix
