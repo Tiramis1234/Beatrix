@@ -1,5 +1,6 @@
 add_library(model STATIC
     src/Channel.cpp
+    src/DefaultProject.cpp
     src/InstrumentParams.cpp
     src/MixerTrack.cpp
     src/Pattern.cpp

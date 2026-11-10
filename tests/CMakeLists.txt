@@ -2,6 +2,7 @@ include(Catch)
 
 add_executable(beatrix_tests
     unit/ChannelTests.cpp
+    unit/DefaultProjectTests.cpp
     unit/EngineBridgeTests.cpp
     unit/EngineMixTests.cpp
     unit/EngineRenderTests.cpp
@@ -20,6 +21,8 @@ add_executable(beatrix_tests
     unit/WindowTitleTests.cpp)
 
 target_link_libraries(beatrix_tests PRIVATE beatrix::engine beatrix::model Catch2::Catch2WithMain)
+# The default project tests check that the shipped kit files exist.
+target_compile_definitions(beatrix_tests PRIVATE BEATRIX_KIT_DIR="${PROJECT_SOURCE_DIR}/assets/samples")
 
 beatrix_set_warnings(beatrix_tests)
 # The linker may keep the tests' copy of an inline model function, so it has to be instrumented too.
