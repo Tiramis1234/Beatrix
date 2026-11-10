@@ -52,10 +52,13 @@ SampleLoadResult SampleLoader::load(const juce::String& path, double targetSampl
     }
 
     juce::AudioFormatManager formats;
+    // GCOVR_EXCL_BR_START: GCC adds cleanup branches for the owning arguments that only an exception thrown by the
+    // call can reach; gcov does not mark them as throw branches
     formats.registerFormat(new juce::WavAudioFormat(), true);
     formats.registerFormat(new juce::AiffAudioFormat(), false);
     formats.registerFormat(new juce::FlacAudioFormat(), false);
     const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(std::move(stream)));
+    // GCOVR_EXCL_BR_STOP
     if (reader == nullptr)
     {
         return failure(path + " is not a supported audio file (WAV, AIFF or FLAC)");
