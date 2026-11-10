@@ -44,5 +44,5 @@ Project createDefaultProject(const juce::File& kitDirectory)
         channel.setSampler(sampler);
     }
     return project;
-}
+} // GCOVR_EXCL_LINE: GCC puts the cleanup of project, which only an exception reaches, on this line
 } // namespace beatrix
