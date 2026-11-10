@@ -75,6 +75,8 @@ scripts/test.sh                                              # Git Bash; tests o
 
 </details>
 
+The app starts with a drum kit: the build copies the CC0 samples from `assets/samples/` to `samples/` next to the binary, where the app looks for them. `python scripts/generate-drum-kit.py` regenerates them ([ADR-0031](docs/adr/0031-default-project-and-sample-loading.md)).
+
 ## Contributing
 
 Set up once per machine or clone ([details](AGENTS.md#local-setup)):

@@ -1,9 +1,11 @@
 #pragma once
 
+#include <beatrix/engine/SampleLoader.h>
 #include <beatrix/gui/AudioHost.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/EngineTransport.h>
 #include <beatrix/gui/MixerView.h>
+#include <beatrix/gui/SampleManager.h>
 #include <beatrix/gui/TransportBar.h>
 #include <beatrix/model/ProjectDocument.h>
 
@@ -23,6 +25,7 @@ public:
 
     [[nodiscard]] ProjectDocument& document();
     [[nodiscard]] AudioHost& audioHost();
+    [[nodiscard]] SampleManager& sampleManager();
     TransportBar& transportBar();
     ChannelRack& channelRack();
     MixerView& mixerView();
@@ -35,6 +38,8 @@ public:
 private:
     ProjectDocument document_;
     AudioHost audioHost_;
+    SampleLoader sampleLoader_;
+    SampleManager sampleManager_;
     EngineTransport engineTransport_;
     TransportBar transportBar_;
     ChannelRack channelRack_;

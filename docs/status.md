@@ -17,8 +17,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
 | Engine      | Instrument interface and engine render         | Done     | #57             | `Instrument`, `Engine`, see [engine](modules/engine.md) and [ADR-0023](adr/0023-instrument-interface.md) |
 | Engine      | Lock-free project snapshots                     | Done     | #59             | `RealtimeSnapshot`, `EngineBridge`, see [engine](modules/engine.md) and [ADR-0024](adr/0024-realtime-snapshot-handoff.md); the audio host publishes through it |
-| Engine      | Sampler: load files                             | Done     | #32             | `SampleLoader`, see [engine](modules/engine.md) and [ADR-0030](adr/0030-sample-loader.md); not called by the app until #34 |
-| Engine      | Sampler: play one-shots                         | Done     | #58             | `SamplerInstrument`, `createInstrument`, see [engine](modules/engine.md) and [ADR-0026](adr/0026-sampler-instrument.md); plays loaded files once the app calls the loader (#34) |
+| Engine      | Sampler: load files                             | Done     | #32             | `SampleLoader`, see [engine](modules/engine.md) and [ADR-0030](adr/0030-sample-loader.md); called by the app's `SampleManager` (#34) |
+| Engine      | Sampler: play one-shots                         | Done     | #58             | `SamplerInstrument`, `createInstrument`, see [engine](modules/engine.md) and [ADR-0026](adr/0026-sampler-instrument.md); plays the shipped kit (#34) |
 | Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
 | Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
 | Engine      | Pan, mute, solo                                 | Planned  | #38, #39        |                                                             |
@@ -31,9 +31,9 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), pan, mute and solo follow in #38 and #39, see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
 | GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
 | GUI         | Instrument editor, rename channels              | Planned  | #43, #44        |                                                             |
-| GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md); silent until #34 loads a sample |
+| GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |
 | GUI         | Audio settings dialog                           | Planned  | #36             |                                                             |
-| Assets      | CC0 drum kit                                    | Planned  | #34             | `assets/` holds only the fonts                              |
+| Assets      | CC0 drum kit, default project                   | Done     | #34             | `assets/samples/`, `createDefaultProject`, `SampleManager`, see [ADR-0031](adr/0031-default-project-and-sample-loading.md) |
 
 ## Infrastructure
 

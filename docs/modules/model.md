@@ -18,6 +18,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns, ins
 | `beatrix::MixerTrack`              | `src/model/include/beatrix/model/MixerTrack.h` | Volume, pan, mute and solo of one track; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#mixer) |
 | `beatrix::Channel`                 | `src/model/include/beatrix/model/Channel.h`  | One sequencer row: `pattern()`, `name()`, `instrument()`, `sampler()`, `synth()`, `mixer()` and their setters; equality comparable |
 | `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the list of channels and the `master()` track; equality comparable                    |
+| `beatrix::createDefaultProject`    | `src/model/include/beatrix/model/DefaultProject.h` | `createDefaultProject(kitDirectory)`: the mockup's channels with the drum kit files of `kitDirectory` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)) |
 | `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; notifies a nested `Listener` (`projectChanged`) |
 | `beatrix::productName()`           | `src/model/include/beatrix/model/ProductInfo.h` | Returns `"Beatrix"`                                                                       |
 | `beatrix::productVersion()`        | `src/model/include/beatrix/model/ProductInfo.h` | Returns the CMake `PROJECT_VERSION` (`BEATRIX_VERSION`), e.g. `0.1.0`                     |
@@ -38,6 +39,7 @@ Invariants a caller must know:
   - `removeChannel` returns `false` for an invalid index or the last remaining channel, and keeps the other channels in order;
   - `channel(index)` asserts (`jassert`) on an invalid index;
   - `setMaster` stores a clamped track; only its volume is used in the MVP ([ADR-0021](../adr/0021-mixer-track-state.md)).
+- **`createDefaultProject`**: channels Kick, Snare, Closed hat, Open hat, Clap, Bass, Lead, Perc; the drum channels are samplers whose `samplePath` is the full path of `kick.wav`, `snare.wav`, `closed-hat.wav`, `open-hat.wav`, `clap.wav` and `perc.wav` in `kitDirectory`; Bass and Lead are synths with an empty path; steps off, tempo and mixer as in `Project()`. It only builds paths and does not check that the files exist.
 - **`ProjectDocument`** ([ADR-0015](../adr/0015-value-type-model-and-project-document.md)):
   - `modify` and `replace` notify listeners once if the project changed, and not at all if it did not; the document already holds the new project during the callback;
   - `modify` edits a copy, so an edit that throws leaves the document unchanged;
@@ -49,7 +51,7 @@ Invariants a caller must know:
 
 | Depends on      | Why                                                       |
 | --------------- | --------------------------------------------------------- |
-| `beatrix::juce` | `juce::String` in `ProductInfo`, `Channel` and `SamplerParams`; `jassert` in `Project`; `juce::ListenerList` in `ProjectDocument` |
+| `beatrix::juce` | `juce::String` in `ProductInfo`, `Channel` and `SamplerParams`; `juce::File` in `createDefaultProject`; `jassert` in `Project`; `juce::ListenerList` in `ProjectDocument` |
 
 Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 
@@ -67,13 +69,14 @@ Not used on the audio thread yet. `ProjectDocument` and its notifications run on
 | `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality |
 | `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, copies |
 | `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners |
+| `tests/unit/DefaultProjectTests.cpp` | Mockup channel names, kit paths that exist in `assets/samples` (`BEATRIX_KIT_DIR`), Bass and Lead are synths |
 | `tests/unit/ProductInfoTests.cpp`   | Product name, semantic version                                             |
 
 Part of the 90% line and branch coverage gate and of mutation testing (`beatrix_enable_coverage`, `beatrix_enable_mutation`).
 
 ## Status and open issues
 
-Implemented: tempo, channels, step patterns (#53), change notifications (#54), channel names, instruments and parameters (#55), mixer track state (#56), product info. Planned:
+Implemented: tempo, channels, step patterns (#53), change notifications (#54), channel names, instruments and parameters (#55), mixer track state (#56), the default project (#34), product info. Planned:
 
 - #27 – add project data model
 - #45, #46 – save and open `.btx` projects
