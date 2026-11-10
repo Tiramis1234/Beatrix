@@ -39,3 +39,9 @@ target_sources(app PRIVATE Main.cpp)
 target_link_libraries(app PRIVATE beatrix::gui)
 
 beatrix_set_warnings(app)
+
+# The CC0 drum kit of the default project (ADR-0031) is copied next to the binary, where the app looks for it.
+add_custom_command(TARGET app POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/samples $<TARGET_FILE_DIR:app>/samples
+    VERBATIM)
