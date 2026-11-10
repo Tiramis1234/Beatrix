@@ -16,6 +16,12 @@ std::unique_ptr<juce::InputStream> openFile(const juce::String& path)
 {
     return juce::File(path).createInputStream();
 }
+
+// There is no place in the GUI for errors yet, so a sample that cannot be loaded is only logged.
+void logLoadError(int channelIndex, const juce::String& error)
+{
+    juce::Logger::writeToLog("Cannot load the sample of channel " + juce::String(channelIndex + 1) + ": " + error);
+}
 } // namespace
 
 MainComponent::MainComponent()
@@ -23,13 +29,7 @@ MainComponent::MainComponent()
       sampleManager_(document_, audioHost_, sampleLoader_), engineTransport_(audioHost_.engine()),
       transportBar_(document_, engineTransport_), channelRack_(document_), mixerView_(document_)
 {
-    // There is no place in the GUI for errors yet, so a sample that cannot be loaded is only logged.
-    sampleManager_.setLoadErrorHandler(
-        [](int channelIndex, const juce::String& error)
-        {
-            juce::Logger::writeToLog("Cannot load the sample of channel " + juce::String(channelIndex + 1) + ": " +
-                                     error);
-        });
+    sampleManager_.setLoadErrorHandler(logLoadError);
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 
     addAndMakeVisible(transportBar_);

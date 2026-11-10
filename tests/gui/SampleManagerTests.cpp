@@ -293,3 +293,25 @@ TEST_CASE("main_component_logs_a_failed_sample_load")
     CHECK(logger.messages[0].contains("channel 3"));
     CHECK(logger.messages[0].contains("missing.wav"));
 }
+
+TEST_CASE("removing_the_last_channel_drops_its_sample")
+{
+    ManagerFixture fixture;
+    setSamplePath(fixture.document, 7, "kick.wav");
+    fixture.manager.finishPendingLoads();
+
+    // The project has seven channels in between, so the eighth has no path at all.
+    fixture.document.modify([](beatrix::Project& project) { project.removeChannel(7); });
+    fixture.manager.finishPendingLoads();
+    fixture.document.modify(
+        [](beatrix::Project& project)
+        {
+            project.channel(0).pattern().setStep(0, false);
+            project.addChannel();
+            project.channel(7).pattern().setStep(0, true);
+        });
+    fixture.manager.finishPendingLoads();
+
+    CHECK(fixture.firstBlockPeak() == 0.0F);
+    CHECK(fixture.files.opens->load() == 1);
+}

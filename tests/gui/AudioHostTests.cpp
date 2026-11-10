@@ -412,3 +412,17 @@ TEST_CASE("sample_rate_follows_the_device")
 
     CHECK(host.sampleRate() == 48000.0);
 }
+
+TEST_CASE("set_sample_keeps_the_instrument_of_a_synth_channel")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    document.modify([](beatrix::Project& project)
+                    { project.channel(0).setInstrument(beatrix::InstrumentType::synth); });
+    bool destroyed = false;
+    host.engine().setInstrument(0, std::make_unique<FakeInstrument>(0.0F, &destroyed));
+
+    host.setSample(0, constantSample(0.5F));
+
+    CHECK_FALSE(destroyed);
+}

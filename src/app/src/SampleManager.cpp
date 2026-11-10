@@ -17,8 +17,8 @@ SampleManager::SampleManager(ProjectDocument& document, AudioHost& host, SampleL
 SampleManager::~SampleManager()
 {
     document_.removeListener(this);
-    pool_.removeAllJobs(false, -1); // drops the loads not yet started and waits for the running one
-    cancelPendingUpdate();
+    // Drops the loads not yet started and waits for the running one; ~AsyncUpdater cancels a pending update.
+    pool_.removeAllJobs(false, -1);
 }
 
 void SampleManager::setLoadErrorHandler(LoadErrorHandler handler)
@@ -32,8 +32,8 @@ void SampleManager::finishPendingLoads()
         std::unique_lock lock(mutex_);
         loadFinished_.wait(lock, [this] { return loadsRunning_ == 0; });
     }
-    // The last load may not have triggered the update yet, so the results are applied directly.
-    cancelPendingUpdate();
+    // The last load may not have triggered the update yet, so the results are applied directly; the update that
+    // may still come finds nothing left to apply.
     handleAsyncUpdate();
 }
 
