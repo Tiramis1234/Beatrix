@@ -116,6 +116,21 @@ float peak(const juce::AudioBuffer<float>& buffer, int channel)
 {
     return buffer.getMagnitude(channel, 0, buffer.getNumSamples());
 }
+// A sample of constant level, long enough to sound through the first block.
+std::shared_ptr<const juce::AudioBuffer<float>> constantSample(float level)
+{
+    auto sample = std::make_shared<juce::AudioBuffer<float>>(1, blockSize * 2);
+    juce::FloatVectorOperations::fill(sample->getWritePointer(0), level, sample->getNumSamples());
+    return sample;
+}
+
+// Channel 0 plays on step 1 with audible mixer values, and the engine is playing.
+void playFirstChannelOnStepOne(beatrix::ProjectDocument& document, beatrix::AudioHost& host)
+{
+    setMixerValues(document);
+    document.modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(0, true); });
+    host.engine().play();
+}
 } // namespace
 
 TEST_CASE("transport_play_starts_the_engine")
@@ -304,4 +319,96 @@ TEST_CASE("transport_bar_play_starts_the_engine")
     play->onClick();
 
     CHECK(main.audioHost().engine().isPlaying());
+}
+
+TEST_CASE("set_sample_plays_the_sample_on_a_sampler_channel")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    FakeAudioDevice device(44100.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    playFirstChannelOnStepOne(document, host);
+
+    host.setSample(0, constantSample(0.5F));
+
+    const auto output = runCallback(host, 2, blockSize);
+    CHECK(peak(output, 0) > 0.1F);
+    CHECK(peak(output, 1) > 0.1F);
+}
+
+TEST_CASE("sampler_channel_without_a_sample_is_silent")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    FakeAudioDevice device(44100.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    playFirstChannelOnStepOne(document, host);
+    host.setSample(0, constantSample(0.5F));
+
+    host.setSample(0, nullptr);
+
+    const auto output = runCallback(host, 2, blockSize);
+    CHECK(peak(output, 0) == 0.0F);
+}
+
+TEST_CASE("sample_survives_an_instrument_rebuild")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    FakeAudioDevice device(44100.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    playFirstChannelOnStepOne(document, host);
+    host.setSample(0, constantSample(0.5F));
+
+    // Removing the last channel rebuilds every instrument.
+    document.modify([](beatrix::Project& project) { project.removeChannel(7); });
+
+    const auto output = runCallback(host, 2, blockSize);
+    CHECK(peak(output, 0) > 0.1F);
+}
+
+TEST_CASE("sample_on_a_synth_channel_waits_until_it_becomes_a_sampler")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    FakeAudioDevice device(44100.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    playFirstChannelOnStepOne(document, host);
+    document.modify([](beatrix::Project& project)
+                    { project.channel(0).setInstrument(beatrix::InstrumentType::synth); });
+
+    host.setSample(0, constantSample(0.5F));
+    CHECK(peak(runCallback(host, 2, blockSize), 0) == 0.0F);
+
+    host.engine().stop();
+    document.modify([](beatrix::Project& project)
+                    { project.channel(0).setInstrument(beatrix::InstrumentType::sampler); });
+    host.engine().play();
+    CHECK(peak(runCallback(host, 2, blockSize), 0) > 0.1F);
+}
+
+TEST_CASE("set_sample_ignores_an_invalid_channel")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    FakeAudioDevice device(44100.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    playFirstChannelOnStepOne(document, host);
+
+    host.setSample(-1, constantSample(0.5F));
+    host.setSample(beatrix::Project::maxChannels, constantSample(0.5F));
+
+    CHECK(peak(runCallback(host, 2, blockSize), 0) == 0.0F);
+}
+
+TEST_CASE("sample_rate_follows_the_device")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    CHECK(host.sampleRate() == 44100.0);
+
+    FakeAudioDevice device(48000.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+
+    CHECK(host.sampleRate() == 48000.0);
 }

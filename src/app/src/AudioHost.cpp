@@ -1,5 +1,10 @@
 #include <beatrix/engine/InstrumentFactory.h>
+#include <beatrix/engine/SamplerInstrument.h>
 #include <beatrix/gui/AudioHost.h>
+
+#include <cstddef>
+#include <memory>
+#include <utility>
 
 namespace beatrix
 {
@@ -24,6 +29,25 @@ juce::AudioDeviceManager& AudioHost::deviceManager()
 Engine& AudioHost::engine()
 {
     return engine_;
+}
+
+double AudioHost::sampleRate() const
+{
+    return sampleRate_.load();
+}
+
+void AudioHost::setSample(int channelIndex, std::shared_ptr<const juce::AudioBuffer<float>> sample)
+{
+    if (channelIndex < 0 || channelIndex >= Project::maxChannels)
+    {
+        return;
+    }
+    const auto index = static_cast<std::size_t>(channelIndex);
+    samples_.at(index) = std::move(sample);
+    if (instrumentTypes_.at(index) == InstrumentType::sampler)
+    {
+        engine_.setInstrument(channelIndex, buildInstrument(channelIndex, document_.project().channel(channelIndex)));
+    }
 }
 
 void AudioHost::audioDeviceIOCallbackWithContext(const float* const* /*inputChannelData*/, int /*numInputChannels*/,
@@ -53,6 +77,7 @@ void AudioHost::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
     const auto sampleRate = device->getCurrentSampleRate();
     const auto blockSize = device->getCurrentBufferSizeSamples();
+    sampleRate_.store(sampleRate);
     engine_.prepare(sampleRate, blockSize);
     output_.setSize(2, blockSize);
 }
@@ -86,10 +111,21 @@ void AudioHost::syncInstruments(const Project& project)
         const auto type = project.channel(channel).instrument();
         if (rebuildAll || typeAt != type)
         {
-            engine_.setInstrument(channel, createInstrument(project.channel(channel)));
+            engine_.setInstrument(channel, buildInstrument(channel, project.channel(channel)));
             typeAt = type;
         }
     }
     channelCount_ = count;
+}
+
+std::unique_ptr<Instrument> AudioHost::buildInstrument(int channelIndex, const Channel& channel) const
+{
+    if (channel.instrument() != InstrumentType::sampler)
+    {
+        return createInstrument(channel);
+    }
+    auto sampler = std::make_unique<SamplerInstrument>();
+    sampler->setSample(samples_.at(static_cast<std::size_t>(channelIndex)));
+    return sampler;
 }
 } // namespace beatrix
