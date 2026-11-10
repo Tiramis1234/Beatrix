@@ -1,5 +1,9 @@
 #include <beatrix/gui/MainComponent.h>
 
+#include <juce_core/juce_core.h>
+
+#include <memory>
+
 namespace beatrix
 {
 namespace
@@ -7,12 +11,21 @@ namespace
 // The mockup's 450 px channel rack and 380 px mixer split the height that is left below the transport bar.
 constexpr int channelRackWeight = 450;
 constexpr int mixerWeight = 380;
+
+std::unique_ptr<juce::InputStream> openFile(const juce::String& path)
+{
+    return juce::File(path).createInputStream();
+}
 } // namespace
 
 MainComponent::MainComponent()
-    : audioHost_(document_), engineTransport_(audioHost_.engine()), transportBar_(document_, engineTransport_),
-      channelRack_(document_), mixerView_(document_)
+    : audioHost_(document_), sampleLoader_([](const juce::String& path) { return openFile(path); }),
+      sampleManager_(document_, audioHost_, sampleLoader_), engineTransport_(audioHost_.engine()),
+      transportBar_(document_, engineTransport_), channelRack_(document_), mixerView_(document_)
 {
+    // There is no place in the GUI for errors yet, so a sample that cannot be loaded is only logged.
+    sampleManager_.onLoadError = [](int channelIndex, const juce::String& error)
+    { juce::Logger::writeToLog("Cannot load the sample of channel " + juce::String(channelIndex + 1) + ": " + error); };
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 
     addAndMakeVisible(transportBar_);
@@ -28,6 +41,11 @@ ProjectDocument& MainComponent::document()
 AudioHost& MainComponent::audioHost()
 {
     return audioHost_;
+}
+
+SampleManager& MainComponent::sampleManager()
+{
+    return sampleManager_;
 }
 
 TransportBar& MainComponent::transportBar()

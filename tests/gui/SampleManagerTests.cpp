@@ -1,6 +1,8 @@
 #include <beatrix/engine/SampleLoader.h>
 #include <beatrix/gui/AudioHost.h>
+#include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/SampleManager.h>
+#include <beatrix/model/DefaultProject.h>
 #include <beatrix/model/Project.h>
 #include <beatrix/model/ProjectDocument.h>
 
@@ -247,4 +249,46 @@ TEST_CASE("finish_pending_loads_without_loads_returns")
     fixture.manager.finishPendingLoads();
 
     CHECK(fixture.files.opens->load() == 0);
+}
+
+TEST_CASE("main_component_plays_the_default_kit")
+{
+    beatrix::MainComponent main;
+    FakeAudioDevice device(rate, blockSize);
+    main.audioHost().audioDeviceAboutToStart(&device);
+    auto project = beatrix::createDefaultProject(juce::File(BEATRIX_KIT_DIR));
+    project.channel(0).pattern().setStep(0, true);
+
+    main.document().replace(project);
+    main.sampleManager().finishPendingLoads();
+
+    main.audioHost().engine().play();
+    juce::AudioBuffer<float> output(2, blockSize);
+    main.audioHost().audioDeviceIOCallbackWithContext(nullptr, 0, output.getArrayOfWritePointers(), 2, blockSize, {});
+    CHECK(output.getMagnitude(0, 0, blockSize) > 0.1F);
+}
+
+TEST_CASE("main_component_logs_a_failed_sample_load")
+{
+    struct CapturingLogger final : juce::Logger
+    {
+        void logMessage(const juce::String& message) override
+        {
+            messages.add(message);
+        }
+        juce::StringArray messages;
+    };
+    CapturingLogger logger;
+    juce::Logger::setCurrentLogger(&logger);
+    {
+        beatrix::MainComponent main;
+        const auto missing = juce::File(BEATRIX_KIT_DIR).getChildFile("missing.wav").getFullPathName();
+        setSamplePath(main.document(), 2, missing);
+        main.sampleManager().finishPendingLoads();
+    }
+    juce::Logger::setCurrentLogger(nullptr);
+
+    REQUIRE(logger.messages.size() == 1);
+    CHECK(logger.messages[0].contains("channel 3"));
+    CHECK(logger.messages[0].contains("missing.wav"));
 }

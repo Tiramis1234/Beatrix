@@ -1,6 +1,7 @@
 #include <beatrix/engine/WindowTitle.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
+#include <beatrix/model/DefaultProject.h>
 #include <beatrix/model/ProductInfo.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -23,6 +24,11 @@ public:
         centreWithSize(getWidth(), getHeight());
         // Output only; the settings dialog in #36 will replace this default.
         mainComponent->audioHost().deviceManager().initialiseWithDefaultDevices(0, 2);
+        // After the device has started, so the kit is loaded at its sample rate. The build copies the kit next to
+        // the binary.
+        const auto kitDirectory =
+            juce::File::getSpecialLocation(juce::File::currentExecutableFile).getSiblingFile("samples");
+        mainComponent->document().replace(createDefaultProject(kitDirectory));
         setVisible(true);
     }
 

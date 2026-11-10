@@ -40,6 +40,8 @@ add_executable(beatrix_gui_tests
     gui/TransportBarTests.cpp)
 
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)
+# The main component test plays the shipped kit.
+target_compile_definitions(beatrix_gui_tests PRIVATE BEATRIX_KIT_DIR="${PROJECT_SOURCE_DIR}/assets/samples")
 
 beatrix_set_warnings(beatrix_gui_tests)
 
