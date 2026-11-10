@@ -20,6 +20,7 @@ add_library(gui STATIC
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp
+    src/SampleManager.cpp
     src/StepCell.cpp
     src/TransportBar.cpp)
 add_library(beatrix::gui ALIAS gui)

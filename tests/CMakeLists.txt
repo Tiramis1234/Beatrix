@@ -36,6 +36,7 @@ add_executable(beatrix_gui_tests
     gui/GuiTestMain.cpp
     gui/MainComponentLayoutTests.cpp
     gui/MixerViewTests.cpp
+    gui/SampleManagerTests.cpp
     gui/TransportBarTests.cpp)
 
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)
