@@ -37,3 +37,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0027](0027-mixer-strips-in-the-gui.md)                 | Mixer strips in the GUI              | Accepted |
 | [0028](0028-audio-host.md)                              | Audio host and engine transport      | Accepted |
 | [0029](0029-channel-rack-step-grid.md)                  | Channel rack step grid               | Accepted |
+| [0030](0030-sample-loader.md)                           | Loading sample files                 | Accepted |
