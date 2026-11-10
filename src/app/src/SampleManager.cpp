@@ -21,6 +21,11 @@ SampleManager::~SampleManager()
     cancelPendingUpdate();
 }
 
+void SampleManager::setLoadErrorHandler(LoadErrorHandler handler)
+{
+    onLoadError_ = std::move(handler);
+}
+
 void SampleManager::finishPendingLoads()
 {
     {
@@ -94,9 +99,9 @@ void SampleManager::handleAsyncUpdate()
         }
 
         host_.setSample(item.channel, item.result.audio);
-        if (item.result.audio == nullptr && onLoadError != nullptr)
+        if (item.result.audio == nullptr && onLoadError_ != nullptr)
         {
-            onLoadError(item.channel, item.result.error);
+            onLoadError_(item.channel, item.result.error);
         }
     }
 }

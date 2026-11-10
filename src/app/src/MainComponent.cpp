@@ -24,8 +24,12 @@ MainComponent::MainComponent()
       transportBar_(document_, engineTransport_), channelRack_(document_), mixerView_(document_)
 {
     // There is no place in the GUI for errors yet, so a sample that cannot be loaded is only logged.
-    sampleManager_.onLoadError = [](int channelIndex, const juce::String& error)
-    { juce::Logger::writeToLog("Cannot load the sample of channel " + juce::String(channelIndex + 1) + ": " + error); };
+    sampleManager_.setLoadErrorHandler(
+        [](int channelIndex, const juce::String& error)
+        {
+            juce::Logger::writeToLog("Cannot load the sample of channel " + juce::String(channelIndex + 1) + ": " +
+                                     error);
+        });
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 
     addAndMakeVisible(transportBar_);

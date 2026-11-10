@@ -19,7 +19,7 @@ namespace beatrix
 // Keeps every channel's sampler playing the file its samplePath names. When a path changes it loads the file with
 // the SampleLoader on a background thread, at the host's sample rate, and hands the result to the host on the message
 // thread. A result is used only while the path is still the channel's; an empty path clears the sample right away.
-// A failed load leaves the channel silent and calls onLoadError. Message thread only, like ProjectDocument.
+// A failed load leaves the channel silent and calls the load error handler. Message thread only, like ProjectDocument.
 class SampleManager final : private ProjectDocument::Listener, private juce::AsyncUpdater
 {
 public:
@@ -31,8 +31,10 @@ public:
     SampleManager& operator=(SampleManager&&) = delete;
     ~SampleManager() override; // waits for a running load; loads not yet started are dropped
 
-    // Called on the message thread with the channel and the loader's message.
-    std::function<void(int channelIndex, const juce::String& error)> onLoadError;
+    using LoadErrorHandler = std::function<void(int channelIndex, const juce::String& error)>;
+
+    // Called on the message thread with the channel and the loader's message; an empty handler ignores errors.
+    void setLoadErrorHandler(LoadErrorHandler handler);
 
     // Waits for every requested load and applies the results now instead of on the next message loop turn.
     void finishPendingLoads();
@@ -52,6 +54,7 @@ private:
     ProjectDocument& document_;
     AudioHost& host_;
     SampleLoader& loader_;
+    LoadErrorHandler onLoadError_;
     std::array<juce::String, Project::maxChannels> paths_; // the path each channel's sample comes from
 
     std::mutex mutex_; // guards the members below, which the loading thread writes

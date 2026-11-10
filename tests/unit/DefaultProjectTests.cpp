@@ -12,7 +12,7 @@ namespace
 // The shipped kit in assets/samples; the build passes its path in BEATRIX_KIT_DIR.
 juce::File kitDirectory()
 {
-    return juce::File(BEATRIX_KIT_DIR);
+    return {juce::String(BEATRIX_KIT_DIR)};
 }
 
 struct KitChannel

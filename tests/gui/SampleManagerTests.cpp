@@ -96,8 +96,8 @@ struct ManagerFixture
     {
         host.audioDeviceAboutToStart(&device);
         document.modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(0, true); });
-        manager.onLoadError = [this](int channel, const juce::String& message)
-        { errors.push_back({.channel = channel, .message = message}); };
+        manager.setLoadErrorHandler([this](int channel, const juce::String& message)
+                                    { errors.push_back({.channel = channel, .message = message}); });
     }
 
     // The peak of the left output in the first block after play().
@@ -162,7 +162,7 @@ TEST_CASE("failed_load_without_an_error_handler_leaves_the_channel_silent")
     ManagerFixture fixture;
     setSamplePath(fixture.document, 0, "kick.wav");
     fixture.manager.finishPendingLoads();
-    fixture.manager.onLoadError = nullptr;
+    fixture.manager.setLoadErrorHandler(nullptr);
 
     setSamplePath(fixture.document, 0, "missing.wav");
     fixture.manager.finishPendingLoads();
@@ -177,8 +177,9 @@ TEST_CASE("unchanged_sample_path_does_not_reload")
     fixture.manager.finishPendingLoads();
     REQUIRE(fixture.files.opens->load() == 1);
 
-    fixture.document.modify([](beatrix::Project& project)
-                            { project.channel(0).setMixer({-3.0F, 0.0F, false, false}); });
+    fixture.document.modify(
+        [](beatrix::Project& project)
+        { project.channel(0).setMixer({.volumeDb = -3.0F, .pan = 0.0F, .mute = false, .solo = false}); });
     fixture.manager.finishPendingLoads();
 
     CHECK(fixture.files.opens->load() == 1);

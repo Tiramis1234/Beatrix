@@ -13,7 +13,7 @@ The JUCE GUI: main window layout, look and feel, the transport bar, the channel 
 | ------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `beatrix::MainComponent`        | `src/app/include/beatrix/gui/MainComponent.h`       | Owns the `ProjectDocument`, `AudioHost`, a file-reading `SampleLoader`, `SampleManager` and `EngineTransport`; lays out transport bar, channel rack and mixer top to bottom; exposes `document()`, `audioHost()`, `sampleManager()`, the areas and `boundsConstrainer()` |
 | `beatrix::AudioHost`            | `src/app/include/beatrix/gui/AudioHost.h`           | `AudioHost(ProjectDocument&)`: owns the engine and device manager; the callback renders the engine; `deviceManager()`, `engine()`, `sampleRate()`, `setSample(channel, buffer)` |
-| `beatrix::SampleManager`        | `src/app/include/beatrix/gui/SampleManager.h`       | `SampleManager(ProjectDocument&, AudioHost&, SampleLoader&)`: loads a channel's sample in the background whenever its `samplePath` changes; `onLoadError`, `finishPendingLoads()` |
+| `beatrix::SampleManager`        | `src/app/include/beatrix/gui/SampleManager.h`       | `SampleManager(ProjectDocument&, AudioHost&, SampleLoader&)`: loads a channel's sample in the background whenever its `samplePath` changes; `setLoadErrorHandler(handler)`, `finishPendingLoads()` |
 | `beatrix::EngineTransport`      | `src/app/include/beatrix/gui/EngineTransport.h`     | `EngineTransport(Engine&)`: `Transport` over the engine (`play`/`stop`/`isPlaying`/`playheadStep`) |
 | `beatrix::Transport`            | `src/app/include/beatrix/gui/Transport.h`           | Interface the GUI controls playback through: `play()`, `stop()`, `isPlaying()`, `playheadStep()` (−1 when stopped) |
 | `beatrix::TransportBar`         | `src/app/include/beatrix/gui/TransportBar.h`        | `TransportBar(ProjectDocument&, Transport&)`: Stop, Play, step counter and tempo controls              |
@@ -69,7 +69,7 @@ Layout rules in `MainComponent` (from the [UI mockup](../ui/README.md#main-windo
 `SampleManager` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)):
 
 - At construction and on every document change it compares each channel's `samplePath` with the last one it saw. A new path is loaded with `SampleLoader` on a one-thread `juce::ThreadPool` at `AudioHost::sampleRate()`; an empty path, also that of a removed channel, clears the sample at once.
-- Results are applied on the message thread (`juce::AsyncUpdater`), and only while the path is still the channel's. A loaded buffer goes to `AudioHost::setSample`; a failed load clears the sample and calls `onLoadError(channel, message)`. `MainComponent` logs it as `Cannot load the sample of channel N: <message>`.
+- Results are applied on the message thread (`juce::AsyncUpdater`), and only while the path is still the channel's. A loaded buffer goes to `AudioHost::setSample`; a failed load clears the sample and calls the handler set with `setLoadErrorHandler(channel, message)`. `MainComponent` logs it as `Cannot load the sample of channel N: <message>`.
 - `finishPendingLoads()` waits for the requested loads and applies them at once (the GUI tests have no message loop). The destructor drops loads that have not started and waits for the running one.
 - Samples are not reloaded when the device restarts at another rate (#36).
 
