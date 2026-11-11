@@ -178,12 +178,18 @@ juce::Button& buttonOf(juce::Component& cell)
     return *button;
 }
 
-// A real click through the mouse handlers. The rack has to be visible for getComponentAt to find the child;
+// getComponentAt finds a child only while the rack is visible; this is the one place that makes it so.
+juce::Component* componentAt(beatrix::ChannelRack& rack, juce::Point<int> position)
+{
+    rack.setVisible(true);
+    return rack.getComponentAt(position);
+}
+
+// A real click through the mouse handlers.
 // Button::mouseUp fires the click synchronously when the press was down and over the button, so no window is needed.
 void clickAt(beatrix::ChannelRack& rack, juce::Point<int> position)
 {
-    rack.setVisible(true);
-    auto* target = rack.getComponentAt(position);
+    auto* target = componentAt(rack, position);
     REQUIRE(target != nullptr);
 
     const auto local = target->getLocalPoint(&rack, position).toFloat();
@@ -624,8 +630,7 @@ TEST_CASE("mouse_click_at_a_cell_position_toggles_the_step")
     rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
 
     auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(4, 7));
-    rack.setVisible(true);
-    REQUIRE(rack.getComponentAt(cell.getBounds().getCentre()) == &cell);
+    REQUIRE(componentAt(rack, cell.getBounds().getCentre()) == &cell);
 
     clickAt(rack, cell.getBounds().getCentre());
 
@@ -650,8 +655,7 @@ TEST_CASE("disabled_cell_ignores_a_mouse_click")
 
     auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(3, 2));
     cell.setEnabled(false);
-    rack.setVisible(true);
-    REQUIRE(rack.getComponentAt(cell.getBounds().getCentre()) == &cell); // the click really reaches the disabled cell
+    REQUIRE(componentAt(rack, cell.getBounds().getCentre()) == &cell); // the click really reaches the disabled cell
     clickAt(rack, cell.getBounds().getCentre());
 
     CHECK_FALSE(document.project().channel(3).pattern().isStepOn(2));
