@@ -26,6 +26,7 @@ constexpr float tagCornerSize = 4.0F;
 
 constexpr int gapBefore(int step)
 {
+    jassert(step >= 1); // step 0 is the first column, so there is no gap before it
     return (step % stepsPerGroup) == 0 ? groupGap : cellGap;
 }
 
@@ -116,7 +117,6 @@ void ChannelRack::resized()
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
 
-    // A Project always has at least one channel, so rows_ is never empty here.
     // At construction the rack has no size yet; the layout follows with the first resize.
     if (getHeight() <= headerHeight)
     {
@@ -124,6 +124,7 @@ void ChannelRack::resized()
     }
 
     const auto rows = static_cast<int>(rows_.size());
+    jassert(rows > 0); // a Project always has a channel, but the division below relies on it
     const auto available = stepsArea.getWidth() - gapsWidth();
     const auto rowHeight = (getHeight() - headerHeight) / rows;
 
