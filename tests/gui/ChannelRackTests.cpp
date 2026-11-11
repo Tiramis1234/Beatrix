@@ -699,10 +699,10 @@ TEST_CASE("disabled_cell_ignores_a_mouse_click")
 
 TEST_CASE("set_step_on_requests_a_repaint_only_when_the_state_changes")
 {
+    int repaints = 0; // before the cell, so the counter outlives the cached image that points at it
     beatrix::StepCell cell(0);
     cell.setSize(cellWidth, cellHeight);
     cell.setVisible(true); // a component repaints only while it is visible
-    int repaints = 0;
     countRepaints(cell, repaints);
 
     cell.setStepOn(true);
@@ -720,12 +720,12 @@ TEST_CASE("set_step_on_requests_a_repaint_only_when_the_state_changes")
 
 TEST_CASE("model_change_invalidates_only_the_changed_cells")
 {
+    std::array<int, stepCount> repaints{}; // before the rack, so the counters outlive the cached images
     RackFixture fixture;
     auto& rack = fixture.rack;
     auto& document = fixture.document;
     rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
 
-    std::array<int, stepCount> repaints{};
     for (int step = 0; step < stepCount; ++step)
     {
         countRepaints(cellAt(rack, 3, step), repaints.at(static_cast<std::size_t>(step)));
