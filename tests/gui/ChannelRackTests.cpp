@@ -587,6 +587,38 @@ TEST_CASE("step_numbers_stay_over_their_columns_at_any_rack_width")
     }
 }
 
+TEST_CASE("no_room_below_the_header_leaves_the_cells_unchanged")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    std::vector<juce::Rectangle<int>> before;
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            before.push_back(cellAt(rack, channel, step).getBounds());
+        }
+    }
+
+    // The header alone leaves no height for a row, so the layout must not shrink the cells to nothing.
+    rack.setSize(beatrix::MainComponent::minimumWidth, headerHeight);
+
+    std::size_t index = 0;
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            INFO("channel " << channel << ", step " << step);
+            auto& cell = cellAt(rack, channel, step);
+            CHECK(cell.getBounds() == before.at(index));
+            CHECK(cell.getHeight() > 0);
+            ++index;
+        }
+    }
+}
+
 TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
 {
     RackFixture fixture;
