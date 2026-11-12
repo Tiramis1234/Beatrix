@@ -12,7 +12,6 @@ constexpr int labelColumnWidth = 250;
 constexpr int headerHeight = 44;
 constexpr int cellGap = 4;
 constexpr int groupGap = 10; // before steps 5, 9 and 13, so the groups of four stand apart
-constexpr int stepsPerGroup = 4;
 constexpr int cellMarginY = 8;
 constexpr int numberWidth = 20;
 constexpr int numberGap = 8;
@@ -27,7 +26,8 @@ constexpr float tagCornerSize = 4.0F;
 
 constexpr int gapBefore(int step)
 {
-    return step > 0 && (step % stepsPerGroup) == 0 ? groupGap : cellGap;
+    jassert(step >= 1); // step 0 is the first column, so there is no gap before it
+    return (step % stepsPerGroup) == 0 ? groupGap : cellGap;
 }
 
 constexpr int gapsWidth()
@@ -38,17 +38,6 @@ constexpr int gapsWidth()
         width += gapBefore(step);
     }
     return width;
-}
-
-// The left edge of `step` inside the steps area, which starts at `stepsAreaX`.
-int cellX(int stepsAreaX, int cellWidth, int step)
-{
-    int x = stepsAreaX;
-    for (int index = 1; index <= step; ++index)
-    {
-        x += cellWidth + gapBefore(index);
-    }
-    return x;
 }
 
 juce::String tagText(InstrumentType type)
@@ -129,19 +118,34 @@ void ChannelRack::resized()
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
 
     // At construction the rack has no size yet; the layout follows with the first resize.
-    if (rows_.empty() || getHeight() <= headerHeight)
+    if (getHeight() <= headerHeight)
     {
         return;
     }
 
     const auto rows = static_cast<int>(rows_.size());
-    const auto cellWidth = (stepsArea.getWidth() - gapsWidth()) / stepsPerPattern;
+    jassert(rows > 0); // a Project always has a channel, but the division below relies on it
+    const auto available = stepsArea.getWidth() - gapsWidth();
     const auto rowHeight = (getHeight() - headerHeight) / rows;
+
+    // Share the width available to the cells across the 16 columns, so the last cell ends at the padding.
+    std::array<int, stepsPerPattern> lefts{};
+    std::array<int, stepsPerPattern> widths{};
+    lefts.at(0) = stepsArea.getX();
+    for (int step = 0; step < stepsPerPattern; ++step)
+    {
+        const auto index = static_cast<std::size_t>(step);
+        widths.at(index) = (((step + 1) * available) / stepsPerPattern) - ((step * available) / stepsPerPattern);
+        if (step > 0)
+        {
+            lefts.at(index) = lefts.at(index - 1) + widths.at(index - 1) + gapBefore(step);
+        }
+    }
 
     for (int step = 0; step < stepsPerPattern; ++step)
     {
-        stepNumbers_.at(static_cast<std::size_t>(step))
-            .setBounds(cellX(stepsArea.getX(), cellWidth, step), 0, cellWidth, headerHeight);
+        const auto index = static_cast<std::size_t>(step);
+        stepNumbers_.at(index).setBounds(lefts.at(index), 0, widths.at(index), headerHeight);
     }
 
     for (int channel = 0; channel < rows; ++channel)
@@ -158,9 +162,9 @@ void ChannelRack::resized()
 
         for (int step = 0; step < stepsPerPattern; ++step)
         {
-            row.cells.at(static_cast<std::size_t>(step))
-                ->setBounds(cellX(stepsArea.getX(), cellWidth, step), rowTop + cellMarginY, cellWidth,
-                            rowHeight - (cellMarginY * 2));
+            const auto index = static_cast<std::size_t>(step);
+            row.cells.at(index)->setBounds(lefts.at(index), rowTop + cellMarginY, widths.at(index),
+                                           rowHeight - (cellMarginY * 2));
         }
     }
 }
@@ -184,7 +188,6 @@ void ChannelRack::refreshRow(const Project& project, int channel)
     const auto& model = project.channel(channel);
     auto& row = rows_.at(static_cast<std::size_t>(channel));
 
-    row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
     row.name->setText(model.name(), juce::dontSendNotification);
     row.tag->setButtonText(tagText(model.instrument()));
 
@@ -208,6 +211,7 @@ void ChannelRack::rebuildRows(const Project& project)
 
         row.number = std::make_unique<juce::Label>();
         row.number->setComponentID("channelNumber" + juce::String(channel));
+        row.number->setText(juce::String(channel + 1).paddedLeft('0', 2), juce::dontSendNotification);
         row.number->setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, numberFontHeight, juce::Font::plain));
         row.number->setColour(juce::Label::textColourId, colours::muted);
         row.number->setJustificationType(juce::Justification::centredLeft);
@@ -223,6 +227,7 @@ void ChannelRack::rebuildRows(const Project& project)
         {
             const auto index = static_cast<std::size_t>(step);
             row.cells.at(index) = std::make_unique<StepCell>(step);
+            row.cells.at(index)->setTitle("Channel " + juce::String(channel + 1) + " step " + juce::String(step + 1));
             row.cells.at(index)->onClick = [this, channel, step] { toggleStep(channel, step); };
         }
 

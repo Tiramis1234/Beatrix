@@ -1,4 +1,4 @@
-﻿#include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/StepCell.h>
@@ -7,6 +7,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -21,6 +23,7 @@ constexpr int channelCount = 8;
 // cells and 10 px before every fourth step.
 constexpr int sidePadding = 20;
 constexpr int firstCellX = 270;
+constexpr int labelColumnWidth = 250;
 constexpr int cellWidth = 41;
 constexpr int groupSize = 4;
 constexpr int gap = 4;
@@ -49,6 +52,43 @@ struct ChangeCounter final : beatrix::ProjectDocument::Listener
     int changes = 0;
 };
 
+// Counts repaint requests through a cached image. The component owns the image, so this object is never deleted here.
+struct RepaintCounter final : juce::CachedComponentImage
+{
+    explicit RepaintCounter(int& repaints) : repaints_(&repaints)
+    {
+    }
+
+    void paint(juce::Graphics& /*g*/) override
+    {
+    }
+
+    bool invalidateAll() override
+    {
+        ++(*repaints_);
+        return true;
+    }
+
+    bool invalidate(const juce::Rectangle<int>& /*area*/) override
+    {
+        ++(*repaints_);
+        return true;
+    }
+
+    void releaseResources() override
+    {
+    }
+
+    int* repaints_;
+};
+
+// Installing a cached image repaints the component once, so the counter starts from zero afterwards.
+void countRepaints(juce::Component& component, int& repaints)
+{
+    component.setCachedComponentImage(new RepaintCounter(repaints));
+    repaints = 0;
+}
+
 int gapBefore(int step)
 {
     return step % groupSize == 0 ? groupGap : gap;
@@ -58,6 +98,41 @@ int expectedCellX(int step)
 {
     return firstCellX + (step * (cellWidth + gap)) + ((step / groupSize) * (groupGap - gap));
 }
+
+int gapsWidth()
+{
+    int width = 0;
+    for (int step = 1; step < stepCount; ++step)
+    {
+        width += gapBefore(step);
+    }
+    return width;
+}
+
+// The grid shares the width available to the 16 columns, so the widths differ by at most one pixel.
+struct Column
+{
+    int left;
+    int width;
+};
+
+std::array<Column, stepCount> expectedColumns(int rackWidth)
+{
+    const auto available = rackWidth - (2 * sidePadding) - labelColumnWidth - gapsWidth();
+    std::array<Column, stepCount> columns{};
+    int left = sidePadding + labelColumnWidth;
+    for (int step = 0; step < stepCount; ++step)
+    {
+        const auto width = (((step + 1) * available) / stepCount) - ((step * available) / stepCount);
+        columns.at(static_cast<std::size_t>(step)) = {.left = left, .width = width};
+        left += width + gapBefore(step + 1);
+    }
+    return columns;
+}
+
+// 1024 to 1040 covers every remainder of the 16 columns; 1366 and 1920 are common window widths.
+const std::array<int, 19> rackWidths{1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1033,
+                                     1034, 1035, 1036, 1037, 1038, 1039, 1040, 1366, 1920};
 
 std::vector<juce::Component*> cellsOf(beatrix::ChannelRack& rack, int channel)
 {
@@ -103,6 +178,41 @@ juce::Button& buttonOf(juce::Component& cell)
     return *button;
 }
 
+// getComponentAt finds a child only while the rack is visible; this is the one place that makes it so.
+juce::Component* componentAt(beatrix::ChannelRack& rack, juce::Point<int> position)
+{
+    rack.setVisible(true);
+    return rack.getComponentAt(position);
+}
+
+// A real click through the mouse handlers.
+// Button::mouseUp fires the click synchronously when the press was down and over the button, so no window is needed.
+void clickAt(beatrix::ChannelRack& rack, juce::Point<int> position)
+{
+    auto* target = componentAt(rack, position);
+    REQUIRE(target != nullptr);
+
+    const auto local = target->getLocalPoint(&rack, position).toFloat();
+    const auto now = juce::Time::getCurrentTime();
+    const juce::MouseEvent event{juce::Desktop::getInstance().getMainMouseSource(),
+                                 local,
+                                 juce::ModifierKeys{},
+                                 1.0F,
+                                 0.0F,
+                                 0.0F,
+                                 0.0F,
+                                 0.0F,
+                                 target,
+                                 target,
+                                 now,
+                                 local,
+                                 now,
+                                 1,
+                                 false};
+    target->mouseDown(event);
+    target->mouseUp(event);
+}
+
 void checkFont(const juce::Font& font, const juce::String& typeface, float height, bool bold)
 {
     CHECK(font.getTypefaceName() == typeface);
@@ -114,6 +224,20 @@ juce::Colour centrePixelOf(juce::Component& component)
 {
     const auto image = component.createComponentSnapshot(component.getLocalBounds(), false, 1.0F);
     return image.getPixelAt(component.getWidth() / 2, component.getHeight() / 2);
+}
+
+// The colour of a cell painted in the given button state, without a window or a snapshot.
+juce::Colour paintedCentre(beatrix::StepCell& cell, bool highlighted, bool down)
+{
+    juce::Image image(juce::Image::ARGB, cell.getWidth(), cell.getHeight(), true);
+
+    {
+        // The graphics context flushes on destruction, so it must be gone before the pixel is read.
+        juce::Graphics g(image);
+        cell.paintButton(g, highlighted, down);
+    }
+
+    return image.getPixelAt(cell.getWidth() / 2, cell.getHeight() / 2);
 }
 
 // How many steps of `channel` are on.
@@ -376,6 +500,125 @@ TEST_CASE("every_fourth_step_number_is_bold")
     }
 }
 
+void checkCellMatchesColumn(const juce::Component& cell, const Column& column)
+{
+    CHECK(cell.getX() == column.left);
+    CHECK(cell.getWidth() == column.width);
+}
+
+void checkCellGap(const std::vector<juce::Component*>& cells, std::size_t step)
+{
+    if (step == 0)
+    {
+        return;
+    }
+
+    CHECK(cells.at(step)->getX() - cells.at(step - 1)->getRight() == gapBefore(static_cast<int>(step)));
+}
+
+void checkRowFillsTheWidth(beatrix::ChannelRack& rack, int channel, const std::array<Column, stepCount>& columns,
+                           int rackWidth)
+{
+    const auto cells = cellsOf(rack, channel);
+    int narrowest = cells.front()->getWidth();
+    int widest = 0;
+    for (std::size_t step = 0; step < cells.size(); ++step)
+    {
+        INFO("channel " << channel << ", step " << step);
+        const auto& cell = *cells.at(step);
+        checkCellMatchesColumn(cell, columns.at(step));
+        CHECK(rack.getLocalBounds().contains(cell.getBounds()));
+        checkCellGap(cells, step);
+        narrowest = std::min(narrowest, cell.getWidth());
+        widest = std::max(widest, cell.getWidth());
+    }
+    CHECK(widest - narrowest <= 1);
+    CHECK(cells.back()->getRight() == rackWidth - sidePadding);
+}
+
+TEST_CASE("grid_fills_the_width_at_any_rack_width")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+
+    for (const int width : rackWidths)
+    {
+        INFO("rack width " << width);
+        rack.setSize(width, rackHeight);
+
+        const auto columns = expectedColumns(width);
+        for (int channel = 0; channel < channelCount; ++channel)
+        {
+            checkRowFillsTheWidth(rack, channel, columns, width);
+        }
+    }
+}
+
+void checkStepNumberMatchesColumn(beatrix::ChannelRack& rack, int step, const Column& column)
+{
+    auto& label = stepNumberLabelOf(rack, step);
+    const auto& cell = cellAt(rack, 0, step);
+    CHECK(label.getX() == column.left);
+    CHECK(label.getWidth() == column.width);
+    CHECK(label.getX() == cell.getX());
+    CHECK(label.getWidth() == cell.getWidth());
+    CHECK(label.getBottom() <= cell.getY());
+}
+
+void checkStepNumbersOverColumns(beatrix::ChannelRack& rack, const std::array<Column, stepCount>& columns)
+{
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        checkStepNumberMatchesColumn(rack, step, columns.at(static_cast<std::size_t>(step)));
+    }
+}
+
+TEST_CASE("step_numbers_stay_over_their_columns_at_any_rack_width")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+
+    for (const int width : rackWidths)
+    {
+        INFO("rack width " << width);
+        rack.setSize(width, rackHeight);
+        checkStepNumbersOverColumns(rack, expectedColumns(width));
+    }
+}
+
+TEST_CASE("no_room_below_the_header_leaves_the_cells_unchanged")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    std::vector<juce::Rectangle<int>> before;
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            before.push_back(cellAt(rack, channel, step).getBounds());
+        }
+    }
+
+    // The header alone leaves no height for a row, so the layout must not shrink the cells to nothing.
+    rack.setSize(beatrix::MainComponent::minimumWidth, headerHeight);
+
+    std::size_t index = 0;
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            INFO("channel " << channel << ", step " << step);
+            auto& cell = cellAt(rack, channel, step);
+            CHECK(cell.getBounds() == before.at(index));
+            CHECK(cell.getHeight() > 0);
+            ++index;
+        }
+    }
+}
+
 TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
 {
     RackFixture fixture;
@@ -389,7 +632,8 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     auto& button = buttonOf(cell);
 
     CHECK_FALSE(cell.isStepOn());
-    button.onClick();
+    CHECK_FALSE(button.getClickingTogglesState());
+    clickAt(rack, cell.getBounds().getCentre());
 
     CHECK(document.project().channel(2).pattern().isStepOn(1));
     CHECK(counter.changes == 1); // one write per click, and the repaint does not write back
@@ -398,7 +642,7 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     checkOtherChannelsAreOff(document.project(), 2);
     CHECK(centrePixelOf(cell) == beatrix::colours::accent); // an active step is pink
 
-    button.onClick();
+    clickAt(rack, cell.getBounds().getCentre());
 
     CHECK_FALSE(document.project().channel(2).pattern().isStepOn(1));
     CHECK(counter.changes == 2);
@@ -408,6 +652,243 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     checkInactiveShading(rack, 2);
 
     document.removeListener(&counter);
+}
+
+TEST_CASE("mouse_click_at_a_cell_position_toggles_the_step")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(4, 7));
+    REQUIRE(componentAt(rack, cell.getBounds().getCentre()) == &cell);
+
+    clickAt(rack, cell.getBounds().getCentre());
+
+    CHECK(document.project().channel(4).pattern().isStepOn(7));
+    CHECK(cell.isStepOn());
+    CHECK(stepsOnIn(document.project(), 4) == 1);
+
+    clickAt(rack, cell.getBounds().getCentre());
+
+    CHECK_FALSE(document.project().channel(4).pattern().isStepOn(7));
+    CHECK_FALSE(cell.isStepOn());
+}
+
+TEST_CASE("disabled_cell_ignores_a_mouse_click")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    ChangeCounter counter;
+    document.addListener(&counter);
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(3, 2));
+    cell.setEnabled(false);
+    REQUIRE(componentAt(rack, cell.getBounds().getCentre()) == &cell); // the click really reaches the disabled cell
+    clickAt(rack, cell.getBounds().getCentre());
+
+    CHECK_FALSE(document.project().channel(3).pattern().isStepOn(2));
+    CHECK(counter.changes == 0);
+    CHECK_FALSE(cell.isStepOn());
+
+    document.removeListener(&counter);
+}
+
+TEST_CASE("set_step_on_requests_a_repaint_only_when_the_state_changes")
+{
+    int repaints = 0; // before the cell, so the counter outlives the cached image that points at it
+    beatrix::StepCell cell(0);
+    cell.setSize(cellWidth, cellHeight);
+    cell.setVisible(true); // a component repaints only while it is visible
+    countRepaints(cell, repaints);
+
+    cell.setStepOn(true);
+    CHECK(repaints == 1);
+
+    cell.setStepOn(true); // no change, no repaint
+    CHECK(repaints == 1);
+
+    cell.setStepOn(false);
+    CHECK(repaints == 2);
+
+    cell.setStepOn(false);
+    CHECK(repaints == 2);
+}
+
+TEST_CASE("model_change_invalidates_only_the_changed_cells")
+{
+    std::array<int, stepCount> repaints{}; // before the rack, so the counters outlive the cached images
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (int step = 0; step < stepCount; ++step)
+    {
+        countRepaints(cellAt(rack, 3, step), repaints.at(static_cast<std::size_t>(step)));
+    }
+
+    document.modify([](beatrix::Project& project) { project.channel(3).pattern().setStep(5, true); });
+
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        CHECK(repaints.at(static_cast<std::size_t>(step)) == (step == 5 ? 1 : 0));
+    }
+}
+
+void checkCellIdentity(beatrix::ChannelRack& rack, int channel, int step, std::vector<juce::String>& titles)
+{
+    auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, channel, step));
+    INFO("channel " << channel << ", step " << step);
+    CHECK(cell.isToggleable());
+    CHECK_FALSE(cell.getToggleState());
+    CHECK_FALSE(cell.isStepOn());
+    CHECK(cell.getTitle() == "Channel " + juce::String(channel + 1) + " step " + juce::String(step + 1));
+    titles.push_back(cell.getTitle());
+}
+
+// Every cell is identifiable on its own, so a screen reader never announces two identical buttons.
+void checkTitlesAreUnique(const std::vector<juce::String>& titles)
+{
+    for (std::size_t first = 0; first < titles.size(); ++first)
+    {
+        for (std::size_t second = first + 1; second < titles.size(); ++second)
+        {
+            INFO("titles " << first << " and " << second);
+            CHECK(titles.at(first) != titles.at(second));
+        }
+    }
+}
+
+TEST_CASE("step_cell_is_toggleable_and_has_a_unique_title")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    std::vector<juce::String> titles;
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            checkCellIdentity(rack, channel, step, titles);
+        }
+    }
+    checkTitlesAreUnique(titles);
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 1, 4));
+    cell.setStepOn(true);
+    CHECK(cell.getToggleState());
+    CHECK(cell.isStepOn());
+
+    cell.setStepOn(false);
+    CHECK_FALSE(cell.getToggleState());
+    CHECK_FALSE(cell.isStepOn());
+}
+
+TEST_CASE("step_cell_does_not_take_keyboard_focus")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 0, step));
+        CHECK_FALSE(cell.getWantsKeyboardFocus());
+    }
+}
+
+void checkBrightness(beatrix::StepCell& cell, bool on)
+{
+    cell.setStepOn(on);
+
+    const auto background = on ? beatrix::colours::accent : beatrix::colours::line;
+    const auto brighter = background.brighter(0.1F);
+    CHECK(paintedCentre(cell, false, false) == background);
+    CHECK(paintedCentre(cell, true, false) == brighter);
+    CHECK(paintedCentre(cell, false, true) == brighter);
+    CHECK(paintedCentre(cell, true, true) == brighter);
+}
+
+TEST_CASE("highlighted_or_pressed_cell_is_brighter")
+{
+    beatrix::StepCell cell(0);
+    cell.setSize(cellWidth, cellHeight);
+
+    checkBrightness(cell, false);
+    checkBrightness(cell, true);
+}
+
+int opaquePixels(const juce::Image& image, juce::Rectangle<int> area)
+{
+    int painted = 0;
+    for (int y = area.getY(); y < area.getBottom(); ++y)
+    {
+        for (int x = area.getX(); x < area.getRight(); ++x)
+        {
+            if (image.getPixelAt(x, y).getAlpha() > 0)
+            {
+                ++painted;
+            }
+        }
+    }
+    return painted;
+}
+
+int changedPixels(const juce::Image& before, const juce::Image& after, juce::Rectangle<int> area)
+{
+    int changed = 0;
+    for (int y = area.getY(); y < area.getBottom(); ++y)
+    {
+        for (int x = area.getX(); x < area.getRight(); ++x)
+        {
+            if (before.getPixelAt(x, y) != after.getPixelAt(x, y))
+            {
+                ++changed;
+            }
+        }
+    }
+    return changed;
+}
+
+TEST_CASE("instrument_tag_paints_its_text")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    auto& tag = tagOf(rack, 0);
+
+    // The outline sits on the edge, so the glyphs are the only opaque pixels well inside it.
+    const auto inner = tag.getLocalBounds().reduced(3);
+    const auto image = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
+    CHECK(opaquePixels(image, inner) > 0);
+
+    // The glyphs use the button's text colour, so changing that colour changes the painted pixels.
+    tag.setColour(juce::TextButton::textColourOffId, juce::Colours::red);
+    const auto recoloured = tag.createComponentSnapshot(tag.getLocalBounds(), false, 1.0F);
+    CHECK(changedPixels(image, recoloured, inner) > 0);
+}
+
+TEST_CASE("model_change_refreshes_channel_one_and_step_one")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    document.modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(0, true); });
+
+    auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, 0, 0));
+    CHECK(cell.isStepOn());
+    CHECK(centrePixelOf(cell) == beatrix::colours::accent);
+    CHECK(stepsOnIn(document.project(), 0) == 1);
 }
 
 TEST_CASE("model_change_repaints_the_grid")
