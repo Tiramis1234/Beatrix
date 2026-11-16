@@ -1088,6 +1088,9 @@ TEST_CASE("highlight_repaints_only_the_changing_columns")
     {
         row.fill(0);
     }
+    // The waitForTimer above already consumed the tick it was waiting for, so wait until another one is due
+    // (30 Hz) and pump that one: the early return in ChannelRack::refreshPlayhead has to see the same step.
+    juce::Thread::sleep(50);
     juce::Timer::callPendingTimersSynchronously();
     for (int channel = 0; channel < channelCount; ++channel)
     {
