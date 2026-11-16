@@ -1111,3 +1111,23 @@ TEST_CASE("rack_reflects_the_playhead_before_the_first_timer_tick")
     checkColumnIsHighlighted(rack, 2, channelCount);
     checkColumnIsNotHighlighted(rack, 3, channelCount);
 }
+
+TEST_CASE("out_of_range_playhead_highlights_nothing")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& transport = fixture.transport;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    for (const int step : {-2, 16, 99})
+    {
+        INFO("playhead step " << step);
+        transport.step = 5;
+        REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 5; })); // a column is highlighted first
+
+        transport.step = step;
+        REQUIRE(waitForTimer([&] { return rack.highlightedStep() == -1; }));
+
+        checkNoColumnIsHighlighted(rack, channelCount);
+    }
+}
