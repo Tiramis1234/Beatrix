@@ -1047,3 +1047,54 @@ TEST_CASE("highlight_disappears_on_stop")
     checkNoColumnIsHighlighted(rack, channelCount);
     checkInactiveShading(rack, 0);
 }
+
+TEST_CASE("highlight_repaints_only_the_changing_columns")
+{
+    // Before the rack, so the counters outlive the cached images that point at them.
+    std::array<std::array<int, stepCount>, channelCount> repaints{};
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& transport = fixture.transport;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    transport.step = 3;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 3; }));
+
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            countRepaints(cellAt(rack, channel, step),
+                          repaints.at(static_cast<std::size_t>(channel)).at(static_cast<std::size_t>(step)));
+        }
+    }
+
+    transport.step = 4;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 4; }));
+
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            INFO("channel " << channel << ", step " << step);
+            const bool changedColumn = step == 3 || step == 4;
+            CHECK(repaints.at(static_cast<std::size_t>(channel)).at(static_cast<std::size_t>(step)) ==
+                  (changedColumn ? 1 : 0));
+        }
+    }
+
+    // A tick that finds the same step repaints nothing at all.
+    for (auto& row : repaints)
+    {
+        row.fill(0);
+    }
+    juce::Timer::callPendingTimersSynchronously();
+    for (int channel = 0; channel < channelCount; ++channel)
+    {
+        for (int step = 0; step < stepCount; ++step)
+        {
+            INFO("channel " << channel << ", step " << step);
+            CHECK(repaints.at(static_cast<std::size_t>(channel)).at(static_cast<std::size_t>(step)) == 0);
+        }
+    }
+}
