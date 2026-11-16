@@ -33,5 +33,5 @@ The issue's **Contract** only lists `ChannelRack(ProjectDocument&, Transport&)` 
 
 - The `ChannelRack`/`StepCell` API grows beyond the issue's Contract with `StepCell::setPlayhead`/`isPlayhead` and the two palette entries. Issue #35 has `Blocks: None`, so nothing else depends on those names yet.
 - The highlight lags the audio by up to one tick (about 33 ms), the same lag the transport bar's step counter has; it is invisible at 16th notes from 40 BPM up.
-- Every tick compares 16 integers per row with the previous step, and only the two affected columns repaint.
+- Every tick reads `Transport::playheadStep()` once and returns early while the step has not moved. A tick that sees a new step sets one boolean per cell in every row through `StepCell::setPlayhead`, which repaints a cell only when its flag changes, so only the column the playhead left and the one it entered redraw.
 - `StepCell` now carries two pieces of display state (step on, playhead) that both come from outside; the model stays the single source of truth for the step, the playhead for the transport.
