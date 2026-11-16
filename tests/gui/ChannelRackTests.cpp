@@ -1029,3 +1029,21 @@ TEST_CASE("highlight_follows_the_playhead")
     CHECK(centrePixelOf(cellAt(rack, 0, 4)) == beatrix::colours::panel);
     CHECK(centrePixelOf(cellAt(rack, 0, 12)) == beatrix::colours::panel);
 }
+
+TEST_CASE("highlight_disappears_on_stop")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& transport = fixture.transport;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    transport.step = 5;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 5; }));
+    checkColumnIsHighlighted(rack, 5, channelCount);
+
+    transport.stop(); // the transport reports step -1
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == -1; }));
+
+    checkNoColumnIsHighlighted(rack, channelCount);
+    checkInactiveShading(rack, 0);
+}
