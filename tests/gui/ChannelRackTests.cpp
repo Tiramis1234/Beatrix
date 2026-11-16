@@ -1131,3 +1131,24 @@ TEST_CASE("out_of_range_playhead_highlights_nothing")
         checkNoColumnIsHighlighted(rack, channelCount);
     }
 }
+
+TEST_CASE("highlight_survives_a_channel_count_change")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& transport = fixture.transport;
+    auto& document = fixture.document;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    transport.step = 9;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 9; }));
+
+    document.modify([](beatrix::Project& project) { static_cast<void>(project.removeChannel(7)); });
+
+    // The rows are rebuilt without an extra component for the highlight.
+    REQUIRE(document.project().channelCount() == channelCount - 1);
+    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount);
+    CHECK(rack.highlightedStep() == 9);
+    checkColumnIsHighlighted(rack, 9, channelCount - 1);
+    checkColumnIsNotHighlighted(rack, 8, channelCount - 1);
+}
