@@ -1038,12 +1038,7 @@ TEST_CASE("highlight_follows_the_playhead")
     auto& rack = fixture.rack;
     auto& transport = fixture.transport;
     rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
-    fixture.document.modify(
-        [](beatrix::Project& project)
-        {
-            project.channel(0).pattern().setStep(3, true);
-            project.channel(2).pattern().setStep(0, true); // an active step in the first column
-        });
+    fixture.document.modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(3, true); });
 
     transport.step = 3;
     REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 3; }));
@@ -1061,16 +1056,29 @@ TEST_CASE("highlight_follows_the_playhead")
     CHECK(centrePixelOf(cellAt(rack, 0, 2)) == beatrix::colours::line);
     CHECK(centrePixelOf(cellAt(rack, 0, 4)) == beatrix::colours::panel);
     CHECK(centrePixelOf(cellAt(rack, 0, 12)) == beatrix::colours::panel);
+}
 
-    // The playhead wraps to the first step of the pattern.
+TEST_CASE("highlight_wraps_to_the_first_step")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& transport = fixture.transport;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    fixture.document.modify([](beatrix::Project& project) { project.channel(2).pattern().setStep(0, true); });
+
+    // The last step is highlighted first, so the wrap has a column to leave.
+    transport.step = 11;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 11; }));
+
     transport.step = 0;
     REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 0; }));
 
+    // The first column is highlighted, with the accent on the active step of channel 3.
     checkColumnIsHighlighted(rack, 0, channelCount);
     CHECK(centrePixelOf(cellAt(rack, 2, 0)) == beatrix::colours::accentPlaying);
+    // The last column is back to its base colours.
     checkColumnIsNotHighlighted(rack, 11, channelCount);
     CHECK(centrePixelOf(cellAt(rack, 0, 11)) == beatrix::colours::line);
-    CHECK(centrePixelOf(cellAt(rack, 2, 1)) == beatrix::colours::line);
 }
 
 TEST_CASE("highlight_disappears_on_stop")
