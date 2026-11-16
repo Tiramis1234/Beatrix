@@ -27,7 +27,7 @@ public:
     juce::Component& stepCell(int channel, int step); // for GUI tests
     juce::Component& instrumentTag(int channel);      // clicked in #43
     juce::Label& channelName(int channel);            // made editable in #44
-    [[nodiscard]] int highlightedStep() const;         // the playing column, or -1
+    [[nodiscard]] int highlightedStep() const;        // the playing column, or -1
 
     void resized() override;
 
@@ -41,7 +41,7 @@ private:
     };
 
     void timerCallback() override;
-    void refreshPlayhead();                               // highlights the playing column of every row
+    void refreshPlayhead(); // highlights the playing column of every row
     void projectChanged(const Project& project) override;
     void rebuildRows(const Project& project);             // one row per channel, showing the model
     void refreshRow(const Project& project, int channel); // shows the channel without writing back
