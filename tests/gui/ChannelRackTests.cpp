@@ -7,6 +7,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "support/FakeTransport.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -36,10 +38,24 @@ constexpr int cellHeight = 16;
 // One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers.
 constexpr int componentsPerRow = 3 + stepCount;
 
+// The playhead moves on the audio thread, so the rack polls it from a timer. This lets that timer fire
+// without running the message loop and gives up after a second.
+template <typename Condition>
+bool waitForTimer(Condition condition)
+{
+    for (int attempt = 0; attempt < 100 && !condition(); ++attempt)
+    {
+        juce::Thread::sleep(10);
+        juce::Timer::callPendingTimersSynchronously();
+    }
+    return condition();
+}
+
 struct RackFixture
 {
     beatrix::ProjectDocument document;
-    beatrix::ChannelRack rack{document};
+    beatrix::test::FakeTransport transport;
+    beatrix::ChannelRack rack{document, transport};
 };
 
 struct ChangeCounter final : beatrix::ProjectDocument::Listener
@@ -392,6 +408,46 @@ void checkInactiveShading(beatrix::ChannelRack& rack, int channel)
     CHECK(centrePixelOf(cellAt(rack, channel, 12)) == beatrix::colours::panel);
 }
 
+// The colour a cell paints outside the playing column: the accent when on, the group of four otherwise.
+juce::Colour baseColourOf(const beatrix::StepCell& cell, int step)
+{
+    if (cell.isStepOn())
+    {
+        return beatrix::colours::accent;
+    }
+    return ((step / groupSize) % 2) == 0 ? beatrix::colours::line : beatrix::colours::panel;
+}
+
+// Inside the playing column an on step is the bright accent and an off step a warm line, whatever its group of four.
+void checkColumnIsHighlighted(beatrix::ChannelRack& rack, int step, int channels)
+{
+    for (int channel = 0; channel < channels; ++channel)
+    {
+        INFO("channel " << channel << ", highlighted step " << step);
+        const auto on = dynamic_cast<beatrix::StepCell&>(cellAt(rack, channel, step)).isStepOn();
+        CHECK(centrePixelOf(cellAt(rack, channel, step)) ==
+              (on ? beatrix::colours::accentPlaying : beatrix::colours::linePlaying));
+    }
+}
+
+void checkColumnIsNotHighlighted(beatrix::ChannelRack& rack, int step, int channels)
+{
+    for (int channel = 0; channel < channels; ++channel)
+    {
+        INFO("channel " << channel << ", step " << step);
+        auto& cell = dynamic_cast<beatrix::StepCell&>(cellAt(rack, channel, step));
+        CHECK(centrePixelOf(cell) == baseColourOf(cell, step));
+    }
+}
+
+void checkNoColumnIsHighlighted(beatrix::ChannelRack& rack, int channels)
+{
+    for (int step = 0; step < stepCount; ++step)
+    {
+        checkColumnIsNotHighlighted(rack, step, channels);
+    }
+}
+
 void checkAllCellsInside(beatrix::ChannelRack& rack, int channels)
 {
     for (int channel = 0; channel < channels; ++channel)
@@ -470,7 +526,8 @@ TEST_CASE("row_shows_number_name_and_instrument_tag")
             project.channel(5).setInstrument(beatrix::InstrumentType::synth);
         });
 
-    beatrix::ChannelRack rack(document);
+    beatrix::test::FakeTransport transport;
+    beatrix::ChannelRack rack(document, transport);
     rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
 
     for (int channel = 0; channel < channelCount; ++channel)
@@ -925,4 +982,24 @@ TEST_CASE("model_change_repaints_the_grid")
     CHECK(cellAt(rack, 1, 0).getHeight() == 21);
 
     document.removeListener(&counter);
+}
+
+TEST_CASE("playing_step_column_is_highlighted")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& transport = fixture.transport;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    fixture.document.modify([](beatrix::Project& project) { project.channel(1).pattern().setStep(6, true); });
+
+    transport.step = 6;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 6; }));
+
+    // Step 7 of every channel: the bright accent for an on step, the warm line for an off step.
+    checkColumnIsHighlighted(rack, 6, channelCount);
+
+    // The other columns keep their colours, including the alternation of the groups of four.
+    CHECK(centrePixelOf(cellAt(rack, 0, 5)) == beatrix::colours::panel);
+    CHECK(centrePixelOf(cellAt(rack, 0, 8)) == beatrix::colours::line);
+    CHECK(centrePixelOf(cellAt(rack, 1, 5)) == beatrix::colours::panel);
 }

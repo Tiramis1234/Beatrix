@@ -23,6 +23,14 @@ constexpr float nameFontHeight = 15.0F;
 constexpr float stepNumberFontHeight = 10.0F;
 constexpr float tagFontHeight = 10.0F;
 constexpr float tagCornerSize = 4.0F;
+constexpr int refreshRateHz = 30;
+
+// The playhead moves on the audio thread, so the GUI polls it. Anything outside the pattern is no highlight.
+int highlightedStepOf(const Transport& transport)
+{
+    const int step = transport.playheadStep();
+    return step >= 0 && step < stepsPerPattern ? step : -1;
+}
 
 constexpr int gapBefore(int step)
 {
@@ -69,7 +77,8 @@ private:
 };
 } // namespace
 
-ChannelRack::ChannelRack(ProjectDocument& document) : document_(document)
+ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
+    : document_(document), transport_(transport), highlightedStep_(highlightedStepOf(transport))
 {
     for (int step = 0; step < stepsPerPattern; ++step)
     {
@@ -86,11 +95,19 @@ ChannelRack::ChannelRack(ProjectDocument& document) : document_(document)
     }
     rebuildRows(document_.project());
     document_.addListener(this);
+    // The playhead moves on the audio thread; polling at about 30 Hz keeps the highlight in step (architecture.md).
+    startTimerHz(refreshRateHz);
 }
 
 ChannelRack::~ChannelRack()
 {
+    stopTimer();
     document_.removeListener(this);
+}
+
+int ChannelRack::highlightedStep() const
+{
+    return highlightedStep_;
 }
 
 juce::Component& ChannelRack::stepCell(int channel, int step)
@@ -169,6 +186,30 @@ void ChannelRack::resized()
     }
 }
 
+void ChannelRack::timerCallback()
+{
+    refreshPlayhead();
+}
+
+void ChannelRack::refreshPlayhead()
+{
+    const auto step = highlightedStepOf(transport_);
+    if (step == highlightedStep_)
+    {
+        return; // the playhead did not move, so nothing repaints
+    }
+    highlightedStep_ = step;
+
+    // Only the cells of the old and the new column change; setPlayhead leaves the others alone.
+    for (auto& row : rows_)
+    {
+        for (int stepIndex = 0; stepIndex < stepsPerPattern; ++stepIndex)
+        {
+            row.cells.at(static_cast<std::size_t>(stepIndex))->setPlayhead(stepIndex == highlightedStep_);
+        }
+    }
+}
+
 void ChannelRack::projectChanged(const Project& project)
 {
     if (project.channelCount() != static_cast<int>(rows_.size()))
@@ -193,7 +234,9 @@ void ChannelRack::refreshRow(const Project& project, int channel)
 
     for (int step = 0; step < stepsPerPattern; ++step)
     {
-        row.cells.at(static_cast<std::size_t>(step))->setStepOn(model.pattern().isStepOn(step));
+        auto& cell = *row.cells.at(static_cast<std::size_t>(step));
+        cell.setStepOn(model.pattern().isStepOn(step));
+        cell.setPlayhead(step == highlightedStep_); // a rebuilt row keeps the highlight of the playing column
     }
 }
 
