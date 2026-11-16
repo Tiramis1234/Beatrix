@@ -17,12 +17,12 @@ The JUCE GUI: main window layout, look and feel, the transport bar, the channel 
 | `beatrix::EngineTransport`      | `src/app/include/beatrix/gui/EngineTransport.h`     | `EngineTransport(Engine&)`: `Transport` over the engine (`play`/`stop`/`isPlaying`/`playheadStep`) |
 | `beatrix::Transport`            | `src/app/include/beatrix/gui/Transport.h`           | Interface the GUI controls playback through: `play()`, `stop()`, `isPlaying()`, `playheadStep()` (−1 when stopped) |
 | `beatrix::TransportBar`         | `src/app/include/beatrix/gui/TransportBar.h`        | `TransportBar(ProjectDocument&, Transport&)`: Stop, Play, step counter and tempo controls              |
-| `beatrix::ChannelRack`          | `src/app/include/beatrix/gui/ChannelRack.h`         | `ChannelRack(ProjectDocument&)`: one row per channel and 16 step cells; `stepCell(channel, step)`, `instrumentTag(channel)`, `channelName(channel)` |
-| `beatrix::StepCell`             | `src/app/include/beatrix/gui/StepCell.h`            | One step of one channel: a toggle `juce::Button` that shows whether the step is on, has a unique accessible title and takes no keyboard focus; `setStepOn()`, `isStepOn()` |
+| `beatrix::ChannelRack`          | `src/app/include/beatrix/gui/ChannelRack.h`         | `ChannelRack(ProjectDocument&, Transport&)`: one row per channel and 16 step cells, the playing column highlighted; `stepCell(channel, step)`, `instrumentTag(channel)`, `channelName(channel)`, `highlightedStep()` (−1 when nothing is highlighted) |
+| `beatrix::StepCell`             | `src/app/include/beatrix/gui/StepCell.h`            | One step of one channel: a toggle `juce::Button` that shows whether the step is on and whether it is in the playing column, has a unique accessible title and takes no keyboard focus; `setStepOn()`, `isStepOn()`, `setPlayhead()`, `isPlayhead()` |
 | `beatrix::MixerView`            | `src/app/include/beatrix/gui/MixerView.h`           | `MixerView(ProjectDocument&)`: one `MixerStrip` per channel plus the master; `stripCount()`, `strip(index)` (master last) |
 | `beatrix::MixerStrip`           | `src/app/include/beatrix/gui/MixerStrip.h`          | `MixerStrip(ProjectDocument&, channelIndex or masterIndex)`: name, pan, M, S and volume fader; `volumeFader()`, `panControl()`, `muteButton()`, `soloButton()` |
 | `beatrix::BeatrixLookAndFeel`   | `src/app/include/beatrix/gui/BeatrixLookAndFeel.h`  | Mockup colours and embedded fonts for every JUCE component                                             |
-| `beatrix::colours::*`           | `src/app/include/beatrix/gui/BeatrixLookAndFeel.h`  | Palette: `graphite`, `panel`, `line`, `cream`, `muted`, `accent`                                       |
+| `beatrix::colours::*`           | `src/app/include/beatrix/gui/BeatrixLookAndFeel.h`  | Palette: `graphite`, `panel`, `line`, `cream`, `muted`, `accent`, `accentPlaying`, `linePlaying`       |
 
 `MixerView` and `MixerStrip` ([ADR-0027](../adr/0027-mixer-strips-in-the-gui.md), mockup: [mixer](../ui/README.md#mixer)):
 
@@ -32,14 +32,15 @@ The JUCE GUI: main window layout, look and feel, the transport bar, the channel 
 - The master strip shows only its name and fader; its pan, mute and solo are hidden because nothing reads them in the MVP ([ADR-0021](../adr/0021-mixer-track-state.md)).
 - The strips change the model only. The engine already applies the volume (#37); pan, mute and solo follow in #38 and #39.
 
-`ChannelRack` and `StepCell` ([ADR-0029](../adr/0029-channel-rack-step-grid.md), mockup: [channel rack](../ui/README.md#channel-rack)):
+`ChannelRack` and `StepCell` ([ADR-0029](../adr/0029-channel-rack-step-grid.md), [ADR-0032](../adr/0032-playhead-highlight-in-the-channel-rack.md), mockup: [channel rack](../ui/README.md#channel-rack)):
 
 - One row per channel with the channel number, its name and the `SMP` / `SYN` instrument tag, plus 16 step cells.
 - The step numbers 1–16 sit in the header; every fourth (1, 5, 9, 13) is bold and `colours::cream`, the rest plain and `colours::muted`.
 - Inactive cells alternate in groups of four between `colours::line` (steps 1–4 and 9–12) and `colours::panel` (5–8 and 13–16); an active step is `colours::accent`. A hovered or pressed cell is 10% brighter.
+- While the transport runs, the playing column is highlighted as a whole: an active step is `colours::accentPlaying` and an inactive one `colours::linePlaying`, whatever its group of four; hover and press still brighten that colour. The rest of the grid keeps its colours. A 30 Hz timer polls `Transport::playheadStep()`, so the column follows the audio within one frame and disappears on stop; a playhead outside 0–15 (`-1` when stopped) highlights nothing. Only the cells of the column the playhead left and of the one it entered repaint.
 - A click toggles the step through `ProjectDocument::modify` and `Pattern::toggleStep`. The cell only shows the model; `ChannelRack` listens to the document, refreshes the rows and rebuilds them when the channel count changes.
 - The grid fills the width: 20 px side padding, a 250 px label column, a 44 px header with the numbers, 4 px between cells and 10 px before every fourth step. The columns share the width left for the cells, so their widths differ by at most one pixel and the last cell ends 20 px from the right edge; the step numbers use the same column positions. The row height follows from the rack height, so the grid also fits a resized window.
-- `stepCell(channel, step)`, `instrumentTag(channel)` and `channelName(channel)` expose the pieces for the GUI tests and for #35, #43 and #44. The step-number and row-number labels have the component IDs `stepNumber0`–`stepNumber15` and `channelNumber0`–`channelNumber7`.
+- `stepCell(channel, step)`, `instrumentTag(channel)`, `channelName(channel)` and `highlightedStep()` expose the pieces for the GUI tests and for #43 and #44. The step-number and row-number labels have the component IDs `stepNumber0`–`stepNumber15` and `channelNumber0`–`channelNumber7`.
 
 Layout rules in `MainComponent` (from the [UI mockup](../ui/README.md#main-window)):
 
@@ -93,7 +94,7 @@ Used by: the `app` executable and `beatrix_gui_tests`.
 
 ## Threading and real-time rules
 
-`AudioHost::audioDeviceIOCallbackWithContext` and `Engine::render` run on the audio thread. `SampleManager` loads files on its own thread and hands the results back through a mutex-guarded queue. Everything else in this module runs on the message thread. Per the [Real-Time Rules](../architecture.md#real-time-rules), the callback does not lock, allocate or do I/O: it renders into the buffer sized in `aboutToStart` and copies it. `TransportBar` polls `EngineTransport` at about 30 Hz.
+`AudioHost::audioDeviceIOCallbackWithContext` and `Engine::render` run on the audio thread. `SampleManager` loads files on its own thread and hands the results back through a mutex-guarded queue. Everything else in this module runs on the message thread. Per the [Real-Time Rules](../architecture.md#real-time-rules), the callback does not lock, allocate or do I/O: it renders into the buffer sized in `aboutToStart` and copies it. `TransportBar` and `ChannelRack` poll `EngineTransport` at about 30 Hz.
 
 ## Tests
 
@@ -102,7 +103,7 @@ Used by: the `app` executable and `beatrix_gui_tests`.
 | `tests/gui/MainComponentLayoutTests.cpp`    | Stacking order, 450:380 proportions on resize, minimum window size, embedded UI and mono fonts, bold and plain faces, unknown fonts, mockup colours |
 | `tests/gui/TransportBarTests.cpp`           | Play and Stop drive the transport, Play is pink while playing, the counter follows the playhead, tempo −/+ by 0.1 BPM, typed tempo limited to 40–300 BPM (uses `tests/gui/support/FakeTransport.h`) |
 | `tests/gui/MixerViewTests.cpp`              | One strip per channel plus master, strip layout and painting, fader range and dB text, fader, pan, M and S write the model, model changes (also adding and removing channels) update the controls |
-| `tests/gui/ChannelRackTests.cpp`            | One row per channel and 16 cells with the pinned grid geometry, the columns filling the rack width at 1024–1040, 1366 and 1920, row number, name and `SMP` / `SYN` tag and its text, bold every fourth step number, unique accessible titles and no keyboard focus, hover and press brightening, a click toggles the step and paints it pink, model changes (including channel 1 step 1) update the grid, also when a channel is removed, a rack with no room below the header keeps the cells unchanged |
+| `tests/gui/ChannelRackTests.cpp`            | One row per channel and 16 cells with the pinned grid geometry, the columns filling the rack width at 1024–1040, 1366 and 1920, row number, name and `SMP` / `SYN` tag and its text, bold every fourth step number, unique accessible titles and no keyboard focus, hover and press brightening, a click toggles the step and paints it pink, model changes (including channel 1 step 1) update the grid, also when a channel is removed, a rack with no room below the header keeps the cells unchanged, the playing column highlighted and following the playhead on a 30 Hz timer (`tests/gui/support/FakeTransport.h`), the highlight gone on stop, only the two changing columns repainted, the playhead read before the first tick, an out-of-range playhead highlighting nothing, the highlight surviving a channel count change |
 | `tests/gui/AudioHostTests.cpp`              | Engine transport play/stop/playhead, the device callback renders the engine, device restart prepares again, instrument type and channel-count rebuilds, mixer edits keep the instrument, `setSample` plays, clears and survives rebuilds, `sampleRate()` follows the device, Play on the main window starts the engine (uses `tests/gui/support/FakeAudioDevice.h`) |
 | `tests/gui/SampleManagerTests.cpp`          | A changed path loads the sample, a failed load is silent and reported, unchanged paths are not reloaded, empty and stale paths, the initial project, removed channels; the main window plays the shipped kit and logs a failed load |
 | `tests/e2e/PlaybackRenderTests.cpp`         | Offline render of a known two-channel pattern: each in-memory sample starts at its step sample (`beatrix_e2e_tests`, CTest label `e2e`) |
@@ -111,9 +112,8 @@ GUI tests run in `beatrix_gui_tests`, whose own `main` (`tests/gui/GuiTestMain.c
 
 ## Status and open issues
 
-Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), channel rack step grid (#29), mixer strips (#61), playback through the audio device (#60), the default project and background sample loading (#34). The rack has no playhead highlight (#35), instrument editor (#43) or renaming (#44) yet, and no title or pattern label; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter, Audio settings or Export WAV yet (#45, #40, #36, #47). Play starts the engine and the drum channels play the shipped kit; samples are not reloaded when the device rate changes. Planned:
+Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), channel rack step grid (#29), the playing step highlight (#35), mixer strips (#61), playback through the audio device (#60), the default project and background sample loading (#34). The rack has no instrument editor (#43) or renaming (#44) yet, and no title or pattern label; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter, Audio settings or Export WAV yet (#45, #40, #36, #47). Play starts the engine and the drum channels play the shipped kit; samples are not reloaded when the device rate changes. Planned:
 
-- #35 – highlight the playing step
 - #36 – audio settings dialog
 - #43, #44 – instrument editor, renaming channels
 - #40 – mixer peak meters and clip indicator

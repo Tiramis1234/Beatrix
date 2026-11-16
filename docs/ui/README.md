@@ -1,6 +1,6 @@
 # UI Mockup
 
-Target look of the Beatrix MVP GUI described in [architecture.md](../architecture.md). Build the JUCE GUI against these screens. Colors: graphite `#1c1b1a`, panel `#242321`, line `#3a3734`, cream `#ece8e3`, muted `#9a948c`, pink accent `#e8457c`. Fonts: Space Grotesk (UI) and JetBrains Mono (values, labels), embedded in the app from [`assets/fonts/`](../../assets/fonts) with their OFL licences (ADR-0013).
+Target look of the Beatrix MVP GUI described in [architecture.md](../architecture.md). Build the JUCE GUI against these screens. Colors: graphite `#1c1b1a`, panel `#242321`, line `#3a3734`, cream `#ece8e3`, muted `#9a948c`, pink accent `#e8457c`, plus the two playing-column shades: `#f7799f` for an active step and `#4a4642` for an inactive one. Fonts: Space Grotesk (UI) and JetBrains Mono (values, labels), embedded in the app from [`assets/fonts/`](../../assets/fonts) with their OFL licences (ADR-0013).
 
 ## Logo
 
@@ -34,8 +34,7 @@ Top row stopped, bottom row playing.
 
 - Up to 8 channels, one row each: number, name, instrument tag (`SMP` sampler, `SYN` synth).
 - 16 step cells per row; every 4th step number is bold. An active step is pink.
-- The playing step column is highlighted while the transport runs.
-- Clicking the instrument tag opens the channel's instrument editor.
+- The playing step column is highlighted while the transport runs: its active step is a brighter pink (`#f7799f`) and its inactive steps a warm grey (`#4a4642`), without the group-of-four alternation. Clicking the instrument tag opens the channel's instrument editor.
 
 ### Mixer
 
