@@ -27,7 +27,7 @@ void logLoadError(int channelIndex, const juce::String& error)
 MainComponent::MainComponent()
     : audioHost_(document_), sampleLoader_([](const juce::String& path) { return openFile(path); }),
       sampleManager_(document_, audioHost_, sampleLoader_), engineTransport_(audioHost_.engine()),
-      transportBar_(document_, engineTransport_), channelRack_(document_), mixerView_(document_)
+      transportBar_(document_, engineTransport_), channelRack_(document_, engineTransport_), mixerView_(document_)
 {
     sampleManager_.setLoadErrorHandler(logLoadError);
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
