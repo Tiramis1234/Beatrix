@@ -1003,3 +1003,29 @@ TEST_CASE("playing_step_column_is_highlighted")
     CHECK(centrePixelOf(cellAt(rack, 0, 8)) == beatrix::colours::line);
     CHECK(centrePixelOf(cellAt(rack, 1, 5)) == beatrix::colours::panel);
 }
+
+TEST_CASE("highlight_follows_the_playhead")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    auto& transport = fixture.transport;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    fixture.document.modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(3, true); });
+
+    transport.step = 3;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 3; }));
+    checkColumnIsHighlighted(rack, 3, channelCount);
+    CHECK(centrePixelOf(cellAt(rack, 0, 3)) == beatrix::colours::accentPlaying);
+
+    transport.step = 11;
+    REQUIRE(waitForTimer([&] { return rack.highlightedStep() == 11; }));
+
+    checkColumnIsHighlighted(rack, 11, channelCount);
+    // The column the playhead left is back to its base colours, the on step pink again.
+    checkColumnIsNotHighlighted(rack, 3, channelCount);
+    CHECK(centrePixelOf(cellAt(rack, 0, 3)) == beatrix::colours::accent);
+    // Neighbours on both sides of the groups of four keep the alternation.
+    CHECK(centrePixelOf(cellAt(rack, 0, 2)) == beatrix::colours::line);
+    CHECK(centrePixelOf(cellAt(rack, 0, 4)) == beatrix::colours::panel);
+    CHECK(centrePixelOf(cellAt(rack, 0, 12)) == beatrix::colours::panel);
+}
