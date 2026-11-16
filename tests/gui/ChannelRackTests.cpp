@@ -861,11 +861,22 @@ TEST_CASE("step_cell_does_not_take_keyboard_focus")
     }
 }
 
-void checkBrightness(beatrix::StepCell& cell, bool on)
+// The colour a cell paints from its two flags, without a window.
+juce::Colour cellColour(bool on, bool playing)
+{
+    if (on)
+    {
+        return playing ? beatrix::colours::accentPlaying : beatrix::colours::accent;
+    }
+    return playing ? beatrix::colours::linePlaying : beatrix::colours::line;
+}
+
+void checkBrightness(beatrix::StepCell& cell, bool on, bool playing = false)
 {
     cell.setStepOn(on);
+    cell.setPlayhead(playing);
 
-    const auto background = on ? beatrix::colours::accent : beatrix::colours::line;
+    const auto background = cellColour(on, playing);
     const auto brighter = background.brighter(0.1F);
     CHECK(paintedCentre(cell, false, false) == background);
     CHECK(paintedCentre(cell, true, false) == brighter);
@@ -880,6 +891,23 @@ TEST_CASE("highlighted_or_pressed_cell_is_brighter")
 
     checkBrightness(cell, false);
     checkBrightness(cell, true);
+}
+
+TEST_CASE("playing_cell_is_brighter_on_hover")
+{
+    beatrix::StepCell cell(0);
+    cell.setSize(cellWidth, cellHeight);
+
+    // Inside the playing column an on step is the bright accent and an off step the warm line,
+    // both 10% brighter while hovered or pressed.
+    checkBrightness(cell, true, true);
+    checkBrightness(cell, false, true);
+    CHECK(cell.isPlayhead());
+
+    // Leaving the playing column drops the cell back to its base colour.
+    cell.setPlayhead(false);
+    CHECK_FALSE(cell.isPlayhead());
+    CHECK(paintedCentre(cell, false, false) == beatrix::colours::line);
 }
 
 int opaquePixels(const juce::Image& image, juce::Rectangle<int> area)
