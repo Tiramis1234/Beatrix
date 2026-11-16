@@ -101,7 +101,6 @@ ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
 
 ChannelRack::~ChannelRack()
 {
-    stopTimer();
     document_.removeListener(this);
 }
 
