@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-11-04
+- **Last updated:** 2026-11-16
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -26,7 +26,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Main window layout, minimum size                | Done     | #28, #70        | Transport bar, channel rack and mixer fill the window, see [app](modules/app.md) |
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
 | GUI         | Channel rack step grid                          | Done     | #29             | `ChannelRack`, `StepCell`, see [app](modules/app.md) and [ADR-0029](adr/0029-channel-rack-step-grid.md) |
-| GUI         | Channel rack: playing step highlight            | Planned  | #35             |                                                             |
+| GUI         | Channel rack: playing step highlight            | Done     | #35             | The playing column in `accentPlaying` / `linePlaying`, [ADR-0032](adr/0032-playhead-highlight-in-the-channel-rack.md) |
 | GUI         | Play, stop and tempo controls                   | Done     | #31             | `TransportBar` over `EngineTransport`, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
 | GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), pan, mute and solo follow in #38 and #39, see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
 | GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
@@ -50,5 +50,5 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
 - `engine` includes `juce_audio_basics` (`juce::AudioBuffer`) and `juce_core`, but links no JUCE module itself; it gets JUCE through `model` and `beatrix_juce`, which compiles all modules once (`cmake/JuceModules.cmake`). It does not use `juce_dsp` or `juce_audio_formats` yet, which [architecture.md](architecture.md#modules) lists as dependencies. No issue yet.
-- The channel rack shows the grid but no playhead highlight (#35), instrument editor (#43) or row renaming (#44), and has no title or pattern label; the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop and tempo but no file name, meter, Audio settings or Export WAV (#45, #40, #36, #47).
+- The channel rack shows the grid and highlights the playing column, but has no instrument editor (#43) or row renaming (#44), and no title or pattern label; the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop and tempo but no file name, meter, Audio settings or Export WAV (#45, #40, #36, #47).
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.
