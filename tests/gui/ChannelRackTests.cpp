@@ -1098,3 +1098,16 @@ TEST_CASE("highlight_repaints_only_the_changing_columns")
         }
     }
 }
+
+TEST_CASE("rack_reflects_the_playhead_before_the_first_timer_tick")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    transport.step = 2;
+    beatrix::ChannelRack rack(document, transport); // no timer tick before the checks below
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    CHECK(rack.highlightedStep() == 2);
+    checkColumnIsHighlighted(rack, 2, channelCount);
+    checkColumnIsNotHighlighted(rack, 3, channelCount);
+}
