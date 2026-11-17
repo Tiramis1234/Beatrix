@@ -17,10 +17,11 @@ public:
     {
     }
 
-    FakeAudioDevice(const juce::String& deviceName, juce::Array<double> availableRates, juce::Array<int> availableBufferSizes,
-                    juce::String openError = {})
-        : juce::AudioIODevice(deviceName, "Fake"), rate(availableRates.getFirst()), block(availableBufferSizes.getFirst()),
-          error(std::move(openError)), rates(std::move(availableRates)), bufferSizes(std::move(availableBufferSizes))
+    FakeAudioDevice(const juce::String& deviceName, juce::Array<double> availableRates,
+                    juce::Array<int> availableBufferSizes, juce::String openError = {})
+        : juce::AudioIODevice(deviceName, "Fake"), rate(availableRates.getFirst()),
+          block(availableBufferSizes.getFirst()), error(std::move(openError)), rates(std::move(availableRates)),
+          bufferSizes(std::move(availableBufferSizes))
     {
     }
 
