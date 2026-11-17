@@ -14,6 +14,7 @@ juce_add_binary_data(beatrix_binary_data
 
 add_library(gui STATIC
     src/AudioHost.cpp
+    src/AudioSettings.cpp
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
     src/EngineTransport.cpp
