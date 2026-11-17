@@ -16,7 +16,11 @@ juce::PropertiesFile::Options userSettingsOptions()
 {
     juce::PropertiesFile::Options options;
     options.applicationName = productName();
+#if JUCE_LINUX
+    options.folderName = ".config/" + productName(); // JUCE puts the folder in ~ on Linux
+#else
     options.folderName = productName();
+#endif
     options.filenameSuffix = "settings";
     options.osxLibrarySubFolder = "Application Support";
     return options;
