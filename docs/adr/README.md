@@ -40,3 +40,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0030](0030-sample-loader.md)                           | Loading sample files                 | Accepted |
 | [0031](0031-default-project-and-sample-loading.md)      | Default project and sample loading   | Accepted |
 | [0032](0032-playhead-highlight-in-the-channel-rack.md)  | Playhead highlight in the channel rack | Accepted |
+| [0033](0033-audio-settings-in-user-settings.md)        | Audio settings in user settings      | Accepted |
