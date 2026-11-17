@@ -5,7 +5,7 @@
 
 ## Purpose
 
-The JUCE GUI: main window layout, look and feel, the transport bar, the channel rack, the mixer, the audio device host, background sample loading, and the application entry point. It is a thin layer without business logic ([ADR-0011](../adr/0011-gui-library-and-gui-tests.md)). All components live in `beatrix_gui` so GUI tests can link them; the executable holds only `src/app/Main.cpp`.
+The JUCE GUI: main window layout, look and feel, the transport bar, the channel rack, the mixer, the audio device host and its settings dialog, background sample loading, and the application entry point. It is a thin layer without business logic ([ADR-0011](../adr/0011-gui-library-and-gui-tests.md)). All components live in `beatrix_gui` so GUI tests can link them; the executable holds only `src/app/Main.cpp`.
 
 ## Public API
 
@@ -13,10 +13,12 @@ The JUCE GUI: main window layout, look and feel, the transport bar, the channel 
 | ------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `beatrix::MainComponent`        | `src/app/include/beatrix/gui/MainComponent.h`       | Owns the `ProjectDocument`, `AudioHost`, a file-reading `SampleLoader`, `SampleManager` and `EngineTransport`; lays out transport bar, channel rack and mixer top to bottom; exposes `document()`, `audioHost()`, `sampleManager()`, the areas and `boundsConstrainer()` |
 | `beatrix::AudioHost`            | `src/app/include/beatrix/gui/AudioHost.h`           | `AudioHost(ProjectDocument&)`: owns the engine and device manager; the callback renders the engine; `deviceManager()`, `engine()`, `sampleRate()`, `setSample(channel, buffer)` |
+| `beatrix::AudioSettingsStore`   | `src/app/include/beatrix/gui/AudioSettings.h`       | `AudioSettingsStore(juce::PropertiesFile&)`: `save(deviceManager)` stores the device setup, `restore(deviceManager)` opens the stored output or the default one |
+| `beatrix::showAudioSettingsDialog` | `src/app/include/beatrix/gui/AudioSettings.h`    | `showAudioSettingsDialog(deviceManager, store)`: modal "Audio settings" dialog with output device, sample rate and buffer size; saves every change to the store |
 | `beatrix::SampleManager`        | `src/app/include/beatrix/gui/SampleManager.h`       | `SampleManager(ProjectDocument&, AudioHost&, SampleLoader&)`: loads a channel's sample in the background whenever its `samplePath` changes; `setLoadErrorHandler(handler)`, `finishPendingLoads()` |
 | `beatrix::EngineTransport`      | `src/app/include/beatrix/gui/EngineTransport.h`     | `EngineTransport(Engine&)`: `Transport` over the engine (`play`/`stop`/`isPlaying`/`playheadStep`) |
 | `beatrix::Transport`            | `src/app/include/beatrix/gui/Transport.h`           | Interface the GUI controls playback through: `play()`, `stop()`, `isPlaying()`, `playheadStep()` (−1 when stopped) |
-| `beatrix::TransportBar`         | `src/app/include/beatrix/gui/TransportBar.h`        | `TransportBar(ProjectDocument&, Transport&)`: Stop, Play, step counter and tempo controls              |
+| `beatrix::TransportBar`         | `src/app/include/beatrix/gui/TransportBar.h`        | `TransportBar(ProjectDocument&, Transport&)`: Stop, Play, step counter, tempo controls and Audio settings; `setAudioSettingsHandler(handler)` |
 | `beatrix::ChannelRack`          | `src/app/include/beatrix/gui/ChannelRack.h`         | `ChannelRack(ProjectDocument&, Transport&)`: one row per channel and 16 step cells, the playing column highlighted; `stepCell(channel, step)`, `instrumentTag(channel)`, `channelName(channel)`, `highlightedStep()` (−1 when nothing is highlighted) |
 | `beatrix::StepCell`             | `src/app/include/beatrix/gui/StepCell.h`            | One step of one channel: a toggle `juce::Button` that shows whether the step is on and whether it is in the playing column, has a unique accessible title and takes no keyboard focus; `setStepOn()`, `isStepOn()`, `setPlayhead()`, `isPlayhead()` |
 | `beatrix::MixerView`            | `src/app/include/beatrix/gui/MixerView.h`           | `MixerView(ProjectDocument&)`: one `MixerStrip` per channel plus the master; `stripCount()`, `strip(index)` (master last) |
@@ -56,7 +58,14 @@ Layout rules in `MainComponent` (from the [UI mockup](../ui/README.md#main-windo
 - **Stop** calls `Transport::stop()`; the counter returns to `01 / 16`.
 - The step counter shows `playheadStep() + 1` as `NN / 16` (`01` when stopped). A 30 Hz timer polls the transport and refreshes the counter, Play and the tempo field.
 - **−** / **+** change the tempo by 0.1 BPM; double-clicking the tempo field lets you type one. Both go through `ProjectDocument::modify`; `Project::setTempo` clamps to 40–300 BPM and rounds to 0.1 BPM. Text that is not a number is discarded.
-- The controls have the component IDs `play`, `stop`, `stepCounter`, `tempo`, `tempoDown` and `tempoUp`, which the GUI tests use.
+- **Audio settings** on the right edge calls the handler set with `setAudioSettingsHandler`; without one it does nothing. `MainWindow` sets it to open the audio settings dialog.
+- The controls have the component IDs `play`, `stop`, `stepCounter`, `tempo`, `tempoDown`, `tempoUp` and `audioSettings`, which the GUI tests use.
+
+Audio settings ([ADR-0033](../adr/0033-audio-settings-in-user-settings.md)):
+
+- The device setup lives in the user settings (`juce::PropertiesFile`, key `audioDeviceState`), never in the project. `MainWindow` keeps them in `Beatrix/Beatrix.settings` in the user's application data folder (`~/.config` on Linux, `%APPDATA%` on Windows).
+- `restore` opens the stored output (stereo, no inputs) or, when nothing is stored or the stored device is gone, the default one. On Windows that is WASAPI shared mode; ASIO is off.
+- The dialog (`juce::AudioDeviceSelectorComponent`) saves after every change while it is open. `MainWindow` deletes an open dialog before the device manager goes.
 
 `AudioHost` ([ADR-0028](../adr/0028-audio-host.md)):
 
@@ -72,16 +81,16 @@ Layout rules in `MainComponent` (from the [UI mockup](../ui/README.md#main-windo
 - At construction and on every document change it compares each channel's `samplePath` with the last one it saw. A new path is loaded with `SampleLoader` on a one-thread `juce::ThreadPool` at `AudioHost::sampleRate()`; an empty path, also that of a removed channel, clears the sample at once.
 - Results are applied on the message thread (`juce::AsyncUpdater`), and only while the path is still the channel's. A loaded buffer goes to `AudioHost::setSample`; a failed load clears the sample and calls the handler set with `setLoadErrorHandler(channel, message)`. `MainComponent` logs it as `Cannot load the sample of channel N: <message>`.
 - `finishPendingLoads()` waits for the requested loads and applies them at once (the GUI tests have no message loop). The destructor drops loads that have not started and waits for the running one.
-- Samples are not reloaded when the device restarts at another rate (#36).
+- Samples are not reloaded when the device restarts at another rate, e.g. after a change in the audio settings dialog. No issue yet.
 
 `Main.cpp` defines `beatrix::Application` and `beatrix::MainWindow`. `MainComponent` owns the document, the audio host and the engine transport. On start the application:
 
 1. installs the look and feel as the default;
 2. opens a resizable window titled `windowTitle()` and constrained by `MainComponent`;
-3. opens the default output with `deviceManager().initialiseWithDefaultDevices(0, 2)` (#36 will replace this with a settings dialog);
+3. restores the stored audio device with `AudioSettingsStore::restore` (the default output on the first start) and sets the transport bar's Audio settings handler;
 4. replaces the document with `createDefaultProject` over the `samples/` folder next to the binary, which the build copies from `assets/samples/`, so the kit loads at the device rate.
 
-On shutdown it releases the window first (which closes the device) and the look and feel last.
+On shutdown it releases the window first (which closes an open audio settings dialog and then the device) and the look and feel last.
 
 ## Dependencies
 
@@ -101,19 +110,19 @@ Used by: the `app` executable and `beatrix_gui_tests`.
 | Test file                                   | Covers                                                                                              |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `tests/gui/MainComponentLayoutTests.cpp`    | Stacking order, 450:380 proportions on resize, minimum window size, embedded UI and mono fonts, bold and plain faces, unknown fonts, mockup colours |
-| `tests/gui/TransportBarTests.cpp`           | Play and Stop drive the transport, Play is pink while playing, the counter follows the playhead, tempo −/+ by 0.1 BPM, typed tempo limited to 40–300 BPM (uses `tests/gui/support/FakeTransport.h`) |
+| `tests/gui/TransportBarTests.cpp`           | Play and Stop drive the transport, Play is pink while playing, the counter follows the playhead, tempo −/+ by 0.1 BPM, typed tempo limited to 40–300 BPM, the Audio settings button calls its handler (uses `tests/gui/support/FakeTransport.h`) |
+| `tests/gui/AudioSettingsTests.cpp`          | Nothing stored uses the default device, a saved setup is restored, the button opens the dialog, dialog changes go to the user settings and not to the project, a closed dialog stops saving (uses `tests/gui/support/FakeAudioDeviceType.h`) |
 | `tests/gui/MixerViewTests.cpp`              | One strip per channel plus master, strip layout and painting, fader range and dB text, fader, pan, M and S write the model, model changes (also adding and removing channels) update the controls |
 | `tests/gui/ChannelRackTests.cpp`            | One row per channel and 16 cells with the pinned grid geometry, the columns filling the rack width at 1024–1040, 1366 and 1920, row number, name and `SMP` / `SYN` tag and its text, bold every fourth step number, unique accessible titles and no keyboard focus, hover and press brightening, a click toggles the step and paints it pink, model changes (including channel 1 step 1) update the grid, also when a channel is removed, a rack with no room below the header keeps the cells unchanged, the playing column highlighted and following the playhead on a 30 Hz timer (`tests/gui/support/FakeTransport.h`), the highlight gone on stop, only the two changing columns repainted, the playhead read before the first tick, an out-of-range playhead highlighting nothing, the highlight surviving a channel count change |
 | `tests/gui/AudioHostTests.cpp`              | Engine transport play/stop/playhead, the device callback renders the engine, device restart prepares again, instrument type and channel-count rebuilds, mixer edits keep the instrument, `setSample` plays, clears and survives rebuilds, `sampleRate()` follows the device, Play on the main window starts the engine (uses `tests/gui/support/FakeAudioDevice.h`) |
 | `tests/gui/SampleManagerTests.cpp`          | A changed path loads the sample, a failed load is silent and reported, unchanged paths are not reloaded, empty and stale paths, the initial project, removed channels; the main window plays the shipped kit and logs a failed load |
 | `tests/e2e/PlaybackRenderTests.cpp`         | Offline render of a known two-channel pattern: each in-memory sample starts at its step sample (`beatrix_e2e_tests`, CTest label `e2e`) |
 
-GUI tests run in `beatrix_gui_tests`, whose own `main` (`tests/gui/GuiTestMain.cpp`) initialises the JUCE GUI; on headless Linux they need `xvfb-run`. `src/app` is excluded from the coverage gate, but the `gui` library is part of mutation testing, in its own run with `mull-gui.yml` (`beatrix_enable_mutation`, [ADR-0022](../adr/0022-mutation-testing-for-the-gui.md)); `Main.cpp` is not mutated.
+GUI tests run in `beatrix_gui_tests`, whose own `main` (`tests/gui/GuiTestMain.cpp`) initialises the JUCE GUI; on headless Linux they need `xvfb-run`. On Linux the test main also creates the window manager atoms that JUCE windows need when no window manager runs, so the dialog tests can put a window on the desktop. `src/app` is excluded from the coverage gate, but the `gui` library is part of mutation testing, in its own run with `mull-gui.yml` (`beatrix_enable_mutation`, [ADR-0022](../adr/0022-mutation-testing-for-the-gui.md)); `Main.cpp` is not mutated.
 
 ## Status and open issues
 
-Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), channel rack step grid (#29), the playing step highlight (#35), mixer strips (#61), playback through the audio device (#60), the default project and background sample loading (#34). The rack has no instrument editor (#43) or renaming (#44) yet, and no title or pattern label; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter, Audio settings or Export WAV yet (#45, #40, #36, #47). Play starts the engine and the drum channels play the shipped kit; samples are not reloaded when the device rate changes. Planned:
+Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), channel rack step grid (#29), the playing step highlight (#35), mixer strips (#61), playback through the audio device (#60), the default project and background sample loading (#34), the audio settings dialog (#36). The rack has no instrument editor (#43) or renaming (#44) yet, and no title or pattern label; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter or Export WAV yet (#45, #40, #47). Play starts the engine and the drum channels play the shipped kit; samples are not reloaded when the device rate changes. Planned:
 
-- #36 – audio settings dialog
 - #43, #44 – instrument editor, renaming channels
 - #40 – mixer peak meters and clip indicator
