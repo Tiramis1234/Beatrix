@@ -7,12 +7,20 @@
 namespace beatrix::test
 {
 // An output device that touches no hardware: it reports the sample rate and block size it is given, and start()
-// remembers the callback so a test can call it, as the audio thread would.
+// remembers the callback so a test can call it, as the audio thread would. A device with several rates and buffer
+// sizes runs at the ones open() asks for, as long as it offers them.
 class FakeAudioDevice final : public juce::AudioIODevice
 {
 public:
     FakeAudioDevice(double sampleRate, int blockSize, juce::String openError = {})
-        : juce::AudioIODevice("Fake output", "Fake"), rate(sampleRate), block(blockSize), error(std::move(openError))
+        : FakeAudioDevice("Fake output", {sampleRate}, {blockSize}, std::move(openError))
+    {
+    }
+
+    FakeAudioDevice(const juce::String& deviceName, juce::Array<double> availableRates, juce::Array<int> availableBufferSizes,
+                    juce::String openError = {})
+        : juce::AudioIODevice(deviceName, "Fake"), rate(availableRates.getFirst()), block(availableBufferSizes.getFirst()),
+          error(std::move(openError)), rates(std::move(availableRates)), bufferSizes(std::move(availableBufferSizes))
     {
     }
 
@@ -28,12 +36,12 @@ public:
 
     juce::Array<double> getAvailableSampleRates() override
     {
-        return {rate};
+        return rates;
     }
 
     juce::Array<int> getAvailableBufferSizes() override
     {
-        return {block};
+        return bufferSizes;
     }
 
     int getDefaultBufferSize() override
@@ -42,8 +50,16 @@ public:
     }
 
     juce::String open(const juce::BigInteger& /*inputChannels*/, const juce::BigInteger& outputChannels,
-                      double /*sampleRate*/, int /*bufferSizeSamples*/) override
+                      double sampleRate, int bufferSizeSamples) override
     {
+        if (rates.contains(sampleRate))
+        {
+            rate = sampleRate;
+        }
+        if (bufferSizes.contains(bufferSizeSamples))
+        {
+            block = bufferSizeSamples;
+        }
         activeOutputs = outputChannels;
         opened = error.isEmpty();
         return error;
@@ -124,5 +140,7 @@ public:
     bool opened = false;
     juce::AudioIODeviceCallback* callback = nullptr; // what the device manager gave to start()
     juce::BigInteger activeOutputs;
+    juce::Array<double> rates;
+    juce::Array<int> bufferSizes;
 };
 } // namespace beatrix::test
