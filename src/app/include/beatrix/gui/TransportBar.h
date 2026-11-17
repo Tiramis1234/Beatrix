@@ -5,6 +5,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
+
 namespace beatrix
 {
 class TransportBar final : public juce::Component, private juce::Timer
@@ -14,6 +16,9 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+
+    // Called by the Audio settings button; the button does nothing without one.
+    void setAudioSettingsHandler(std::function<void()> handler);
 
 private:
     // A square button with a filled background (pink when toggled on) and an icon, as in the mockup.
@@ -45,6 +50,8 @@ private:
     juce::Label tempo_;
     juce::Label bpmCaption_;
     juce::TextButton tempoUp_{"+"};
+    juce::TextButton audioSettings_{"Audio settings"};
+    std::function<void()> audioSettingsHandler_;
 
     JUCE_LEAK_DETECTOR(TransportBar)
 };
