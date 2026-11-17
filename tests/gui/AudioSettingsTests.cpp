@@ -75,6 +75,19 @@ TEST_CASE("nothing_stored_uses_the_default_device")
     CHECK_FALSE(file.settings.containsKey("audioDeviceState"));
 }
 
+TEST_CASE("saving_the_default_device_stores_nothing")
+{
+    SettingsFile file;
+    beatrix::AudioSettingsStore store(file.settings);
+    juce::AudioDeviceManager deviceManager;
+    FakeAudioDeviceType::addTo(deviceManager);
+    store.restore(deviceManager);
+
+    store.save(deviceManager);
+
+    CHECK_FALSE(file.settings.containsKey("audioDeviceState"));
+}
+
 TEST_CASE("saved_device_setup_is_restored")
 {
     SettingsFile file;
@@ -118,6 +131,30 @@ TEST_CASE("settings_button_opens_the_dialog")
     REQUIRE(content != nullptr);
     CHECK(content->getNumChildComponents() == 1);
     CHECK(dynamic_cast<juce::AudioDeviceSelectorComponent*>(content->getChildComponent(0)) != nullptr);
+}
+
+TEST_CASE("dialog_has_a_fixed_size_and_the_selector_spans_it")
+{
+    SettingsFile file;
+    beatrix::AudioSettingsStore store(file.settings);
+    juce::AudioDeviceManager deviceManager;
+    FakeAudioDeviceType::addTo(deviceManager);
+    store.restore(deviceManager);
+
+    beatrix::showAudioSettingsDialog(deviceManager, store);
+    const auto dialog = takeAudioSettingsDialog();
+    REQUIRE(dialog != nullptr);
+
+    CHECK_FALSE(dialog->isUsingNativeTitleBar());
+    CHECK_FALSE(dialog->isResizable());
+    auto* content = dialog->getContentComponent();
+    REQUIRE(content != nullptr);
+    REQUIRE(content->getNumChildComponents() == 1);
+    // The selector picks its own height to fit its controls, but takes the dialog's width.
+    const auto selector = content->getChildComponent(0)->getBounds();
+    CHECK(selector.getPosition() == juce::Point<int>());
+    CHECK(selector.getWidth() == content->getWidth());
+    CHECK(content->getWidth() > 0);
 }
 
 TEST_CASE("settings_are_not_written_to_the_project")
