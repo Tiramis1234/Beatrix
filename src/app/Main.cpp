@@ -1,4 +1,5 @@
 #include <beatrix/engine/WindowTitle.h>
+#include <beatrix/gui/AudioSettings.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/model/DefaultProject.h>
@@ -8,6 +9,20 @@
 
 namespace beatrix
 {
+namespace
+{
+// The user settings file, e.g. ~/.config/Beatrix/Beatrix.settings on Linux and %APPDATA%\Beatrix on Windows.
+juce::PropertiesFile::Options userSettingsOptions()
+{
+    juce::PropertiesFile::Options options;
+    options.applicationName = productName();
+    options.folderName = productName();
+    options.filenameSuffix = "settings";
+    options.osxLibrarySubFolder = "Application Support";
+    return options;
+}
+} // namespace
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
@@ -22,8 +37,11 @@ public:
         setConstrainer(&mainComponent->boundsConstrainer());
         setResizable(true, true);
         centreWithSize(getWidth(), getHeight());
-        // Output only; the settings dialog in #36 will replace this default.
-        mainComponent->audioHost().deviceManager().initialiseWithDefaultDevices(0, 2);
+        // The stored output, or the default one (WASAPI shared on Windows) on the first start.
+        auto& deviceManager = mainComponent->audioHost().deviceManager();
+        audioSettings_.restore(deviceManager);
+        mainComponent->transportBar().setAudioSettingsHandler(
+            [this, &deviceManager] { showAudioSettingsDialog(deviceManager, audioSettings_); });
         // After the device has started, so the kit is loaded at its sample rate. The build copies the kit next to
         // the binary.
         const auto kitDirectory =
@@ -32,12 +50,29 @@ public:
         setVisible(true);
     }
 
+    MainWindow(const MainWindow&) = delete;
+    MainWindow& operator=(const MainWindow&) = delete;
+    MainWindow(MainWindow&&) = delete;
+    MainWindow& operator=(MainWindow&&) = delete;
+
+    ~MainWindow() override
+    {
+        // An open audio settings dialog uses the device manager and the store, which go with this window.
+        for (int index = juce::TopLevelWindow::getNumTopLevelWindows() - 1; index >= 0; --index)
+        {
+            delete dynamic_cast<juce::DialogWindow*>(juce::TopLevelWindow::getTopLevelWindow(index));
+        }
+    }
+
     void closeButtonPressed() override
     {
         juce::JUCEApplication::getInstance()->systemRequestedQuit();
     }
 
 private:
+    juce::PropertiesFile userSettings_{userSettingsOptions()};
+    AudioSettingsStore audioSettings_{userSettings_};
+
     JUCE_LEAK_DETECTOR(MainWindow)
 };
 
