@@ -43,6 +43,11 @@ add_executable(beatrix_gui_tests
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)
 # The main component test plays the shipped kit.
 target_compile_definitions(beatrix_gui_tests PRIVATE BEATRIX_KIT_DIR="${PROJECT_SOURCE_DIR}/assets/samples")
+# The test main creates the window manager atoms that JUCE windows need under a bare Xvfb.
+if(UNIX AND NOT APPLE)
+    find_package(X11 REQUIRED)
+    target_link_libraries(beatrix_gui_tests PRIVATE X11::X11)
+endif()
 
 beatrix_set_warnings(beatrix_gui_tests)
 
