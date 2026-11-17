@@ -19,6 +19,7 @@ constexpr float counterHeight = 22.0F;
 constexpr int tempoButtonWidth = 34;
 constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
+constexpr int audioSettingsWidth = 130;
 constexpr double tempoStep = 0.1; // BPM
 constexpr int refreshRateHz = 30;
 
@@ -106,9 +107,24 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     tempoUp_.onClick = [this] { nudgeTempo(tempoStep); };
     addAndMakeVisible(tempoUp_);
 
+    audioSettings_.setComponentID("audioSettings");
+    audioSettings_.onClick = [this]
+    {
+        if (audioSettingsHandler_)
+        {
+            audioSettingsHandler_();
+        }
+    };
+    addAndMakeVisible(audioSettings_);
+
     refresh();
     // The playhead moves on the audio thread; polling at about 30 Hz keeps the counter in step (architecture.md).
     startTimerHz(refreshRateHz);
+}
+
+void TransportBar::setAudioSettingsHandler(std::function<void()> handler)
+{
+    audioSettingsHandler_ = std::move(handler);
 }
 
 void TransportBar::paint(juce::Graphics& g)
@@ -125,6 +141,7 @@ void TransportBar::paint(juce::Graphics& g)
 void TransportBar::resized()
 {
     auto area = getLocalBounds().reduced(padding, (getHeight() - buttonSize) / 2);
+    audioSettings_.setBounds(area.removeFromRight(audioSettingsWidth));
     stop_.setBounds(area.removeFromLeft(buttonSize));
     area.removeFromLeft(gap);
     play_.setBounds(area.removeFromLeft(buttonSize));

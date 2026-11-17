@@ -195,3 +195,34 @@ TEST_CASE("tempo_field_shows_tempo_changes_from_outside_the_editor")
 
     CHECK(waitForTimer([&] { return tempo.getText() == "90.0"; }));
 }
+
+TEST_CASE("audio_settings_button_calls_its_handler")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    bar.setSize(1024, 72);
+    int calls = 0;
+    bar.setAudioSettingsHandler([&calls] { ++calls; });
+
+    auto& button = child<juce::Button>(bar, "audioSettings");
+    CHECK(button.getButtonText() == "Audio settings");
+    CHECK(button.isVisible());
+    CHECK(bar.getLocalBounds().contains(button.getBounds()));
+    CHECK(button.getRight() == 1024 - 16); // right edge, inside the bar's padding
+
+    click(button);
+
+    CHECK(calls == 1);
+}
+
+TEST_CASE("audio_settings_button_without_a_handler_does_nothing")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+
+    click(child<juce::Button>(bar, "audioSettings"));
+
+    CHECK_FALSE(transport.isPlaying());
+}
