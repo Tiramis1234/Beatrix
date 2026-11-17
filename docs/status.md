@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-11-16
+- **Last updated:** 2026-11-17
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -32,7 +32,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
 | GUI         | Instrument editor, rename channels              | Planned  | #43, #44        |                                                             |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |
-| GUI         | Audio settings dialog                           | Planned  | #36             |                                                             |
+| GUI         | Audio settings dialog                           | Done     | #36             | `AudioSettingsStore`, `showAudioSettingsDialog`, stored in user settings, see [app](modules/app.md) and [ADR-0033](adr/0033-audio-settings-in-user-settings.md) |
 | Assets      | CC0 drum kit, default project                   | Done     | #34             | `assets/samples/`, `createDefaultProject`, `SampleManager`, see [ADR-0031](adr/0031-default-project-and-sample-loading.md) |
 
 ## Infrastructure
@@ -50,5 +50,6 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
 - `engine` includes `juce_audio_basics` (`juce::AudioBuffer`) and `juce_core`, but links no JUCE module itself; it gets JUCE through `model` and `beatrix_juce`, which compiles all modules once (`cmake/JuceModules.cmake`). It does not use `juce_dsp` or `juce_audio_formats` yet, which [architecture.md](architecture.md#modules) lists as dependencies. No issue yet.
-- The channel rack shows the grid and highlights the playing column, but has no instrument editor (#43) or row renaming (#44), and no title or pattern label; the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop and tempo but no file name, meter, Audio settings or Export WAV (#45, #40, #36, #47).
+- The channel rack shows the grid and highlights the playing column, but has no instrument editor (#43) or row renaming (#44), and no title or pattern label; the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop, tempo and Audio settings but no file name, meter or Export WAV (#45, #40, #47).
+- Samples are not reloaded when the audio device changes its sample rate. No issue yet.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.
