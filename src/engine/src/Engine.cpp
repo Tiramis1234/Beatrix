@@ -243,6 +243,7 @@ void Engine::renderSegment(int start, int end)
 void Engine::mixChannels(juce::AudioBuffer<float>& buffer, int numSamples)
 {
     const Project& project = current->project;
+    const bool anySoloed = anyChannelSoloed(project);
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
         if (instrumentAt(channel) != nullptr)
@@ -250,7 +251,7 @@ void Engine::mixChannels(juce::AudioBuffer<float>& buffer, int numSamples)
             const auto index = static_cast<std::size_t>(channel);
             auto& channelBuffer = channelBuffers.at(index);
             MixerTrack track = project.channel(channel).mixer();
-            if (!isAudible(project, channel))
+            if (!isAudible(track, anySoloed))
             {
                 track.volumeDb = minGainDb;
             }

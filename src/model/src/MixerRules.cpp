@@ -2,8 +2,6 @@
 
 namespace beatrix
 {
-namespace
-{
 bool anyChannelSoloed(const Project& project)
 {
     for (int channel = 0; channel < project.channelCount(); ++channel)
@@ -15,7 +13,15 @@ bool anyChannelSoloed(const Project& project)
     }
     return false;
 }
-} // namespace
+
+bool isAudible(const MixerTrack& track, bool anySoloed)
+{
+    if (track.mute)
+    {
+        return false;
+    }
+    return track.solo || !anySoloed;
+}
 
 bool isAudible(const Project& project, int channelIndex)
 {
@@ -23,12 +29,6 @@ bool isAudible(const Project& project, int channelIndex)
     {
         return false;
     }
-
-    const MixerTrack& track = project.channel(channelIndex).mixer();
-    if (track.mute)
-    {
-        return false;
-    }
-    return track.solo || !anyChannelSoloed(project);
+    return isAudible(project.channel(channelIndex).mixer(), anyChannelSoloed(project));
 }
 } // namespace beatrix

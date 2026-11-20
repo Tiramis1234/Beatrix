@@ -104,3 +104,37 @@ TEST_CASE("master_mute_and_solo_are_ignored")
 
     CHECK(beatrix::isAudible(project, 0));
 }
+
+TEST_CASE("any_channel_soloed_reports_a_solo_on_any_channel")
+{
+    beatrix::Project project;
+    CHECK_FALSE(beatrix::anyChannelSoloed(project));
+
+    setSolo(project, project.channelCount() - 1, true);
+
+    CHECK(beatrix::anyChannelSoloed(project));
+}
+
+TEST_CASE("any_channel_soloed_ignores_the_master")
+{
+    beatrix::Project project;
+    beatrix::MixerTrack master;
+    master.solo = true;
+    project.setMaster(master);
+
+    CHECK_FALSE(beatrix::anyChannelSoloed(project));
+}
+
+TEST_CASE("track_is_audible_by_mute_solo_and_any_solo")
+{
+    beatrix::MixerTrack track;
+    CHECK(beatrix::isAudible(track, false));
+    CHECK_FALSE(beatrix::isAudible(track, true));
+
+    track.solo = true;
+    CHECK(beatrix::isAudible(track, true));
+
+    track.mute = true;
+    CHECK_FALSE(beatrix::isAudible(track, true));
+    CHECK_FALSE(beatrix::isAudible(track, false));
+}
