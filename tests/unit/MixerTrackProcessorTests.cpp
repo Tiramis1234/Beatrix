@@ -3,6 +3,7 @@
 #include <beatrix/model/MixerTrack.h>
 
 #include <catch2/catch_approx.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -277,4 +278,38 @@ TEST_CASE("master_processor_ignores_pan")
 
     CHECK(channelIsWithin(buffer, 0, 0.25F, 0.0F));
     CHECK(channelIsWithin(buffer, 1, -0.75F, 0.0F));
+}
+
+TEST_CASE("centre_gives_equal_levels")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(256, level, level);
+
+    processor.process(buffer, 0, 256, trackWithPan(0.0F));
+
+    // cos(π/4) = sin(π/4): about -3 dB in each channel.
+    CHECK(hasLevel(buffer, 0, 256, buffer.getSample(0, 0)));
+    CHECK(buffer.getSample(0, 0) == Catch::Approx(level * std::sqrt(0.5F)).margin(1e-6));
+}
+
+TEST_CASE("pan_law_keeps_constant_power")
+{
+    // pan, cos θ and sin θ for θ = (pan + 1) · π/4.
+    const auto [pan, expectedLeft, expectedRight] = GENERATE(table<float, float, float>({
+        {-0.5F, 0.9238795F, 0.3826834F},
+        {0.25F, 0.5555702F, 0.8314696F},
+        {0.5F, 0.3826834F, 0.9238795F},
+    }));
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(64, 1.0F, 1.0F);
+
+    processor.process(buffer, 0, 64, trackWithPan(pan));
+
+    const float left = buffer.getSample(0, 63);
+    const float right = buffer.getSample(1, 63);
+    CHECK(left == Catch::Approx(expectedLeft).margin(1e-6));
+    CHECK(right == Catch::Approx(expectedRight).margin(1e-6));
+    CHECK((left * left) + (right * right) == Catch::Approx(1.0F).margin(1e-6));
 }
