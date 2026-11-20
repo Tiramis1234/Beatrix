@@ -89,6 +89,23 @@ bool fallsInSmallSteps(const juce::AudioBuffer<float>& buffer)
     }
     return true;
 }
+
+// True when neither channel moves by 0.002 or more from one sample to the next and left² + right² stays at 1.
+bool pansInSmallStepsAtConstantPower(const juce::AudioBuffer<float>& buffer)
+{
+    for (int i = 1; i < buffer.getNumSamples(); ++i)
+    {
+        const float left = buffer.getSample(0, i);
+        const float right = buffer.getSample(1, i);
+        if (std::abs(left - buffer.getSample(0, i - 1)) >= 0.002F ||
+            std::abs(right - buffer.getSample(1, i - 1)) >= 0.002F ||
+            std::abs((left * left) + (right * right) - 1.0F) > 1e-5F)
+        {
+            return false;
+        }
+    }
+    return true;
+}
 } // namespace
 
 TEST_CASE("zero_db_leaves_the_signal_unchanged")
@@ -346,13 +363,6 @@ TEST_CASE("pan_change_is_smoothed_without_jumps")
     CHECK(buffer.getSample(1, 480) == Catch::Approx(std::sqrt(0.5F)).margin(0.01));
     CHECK(buffer.getSample(0, 1000) == Catch::Approx(0.0F).margin(1e-6));
     CHECK(buffer.getSample(1, 2047) == Catch::Approx(1.0F).margin(1e-6));
-    for (int i = 1; i < buffer.getNumSamples(); ++i)
-    {
-        const float left = buffer.getSample(0, i);
-        const float right = buffer.getSample(1, i);
-        // No click: (π/2) / 960 per sample at most, and the power stays constant along the way.
-        REQUIRE(std::abs(left - buffer.getSample(0, i - 1)) < 0.002F);
-        REQUIRE(std::abs(right - buffer.getSample(1, i - 1)) < 0.002F);
-        REQUIRE((left * left) + (right * right) == Catch::Approx(1.0F).margin(1e-5));
-    }
+    // No click: (π/2) / 960 per sample at most, and the power stays constant along the way.
+    CHECK(pansInSmallStepsAtConstantPower(buffer));
 }
