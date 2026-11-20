@@ -365,6 +365,35 @@ TEST_CASE("muting_while_stopped_is_silent_at_next_play")
     CHECK(isNear(buffer, 0, blockSize, 0.0F));
 }
 
+TEST_CASE("unmuting_during_playback_is_smoothed")
+{
+    beatrix::Project project;
+    beatrix::MixerTrack track;
+    track.mute = true;
+    project.channel(0).setMixer(track);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    REQUIRE(isNear(buffer, 0, blockSize, 0.0F));
+
+    track.mute = false;
+    project.channel(0).setMixer(track);
+    engine.setProject(project);
+    engine.render(buffer, blockSize);
+
+    // Unmuting ramps up like a volume change from silence, so there is no click.
+    CHECK(buffer.getSample(0, 0) < 0.01F);
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(512.0F / 960.0F).margin(0.02));
+    for (int i = 1; i < blockSize; ++i)
+    {
+        CHECK(buffer.getSample(0, i) - buffer.getSample(0, i - 1) < 0.0015F);
+    }
+}
+
 TEST_CASE("master_volume_changed_while_stopped_applies_at_next_play")
 {
     beatrix::Project project;
