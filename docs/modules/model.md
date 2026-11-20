@@ -16,7 +16,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns, ins
 | `beatrix::InstrumentType`, `Waveform` | `src/model/include/beatrix/model/InstrumentParams.h` | Sampler or synth; sine, saw, square or triangle                                 |
 | `beatrix::SamplerParams`, `SynthParams` | `src/model/include/beatrix/model/InstrumentParams.h` | Parameters of each instrument; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#instruments) |
 | `beatrix::MixerTrack`              | `src/model/include/beatrix/model/MixerTrack.h` | Volume, pan, mute and solo of one track; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#mixer) |
-| `beatrix::isAudible`              | `src/model/include/beatrix/model/MixerRules.h` | `isAudible(project, channelIndex)`: whether mute and solo let the channel be heard ([ADR-0034](../adr/0034-mute-and-solo-in-the-engine.md)) |
+| `beatrix::isAudible`              | `src/model/include/beatrix/model/MixerRules.h` | `isAudible(project, channelIndex)`: whether mute and solo let the channel be heard; `isAudible(track, anySoloed)` and `anyChannelSoloed(project)` check many channels with one solo scan ([ADR-0034](../adr/0034-mute-and-solo-in-the-engine.md)) |
 | `beatrix::Channel`                 | `src/model/include/beatrix/model/Channel.h`  | One sequencer row: `pattern()`, `name()`, `instrument()`, `sampler()`, `synth()`, `mixer()` and their setters; equality comparable |
 | `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the list of channels and the `master()` track; equality comparable                    |
 | `beatrix::createDefaultProject`    | `src/model/include/beatrix/model/DefaultProject.h` | `createDefaultProject(kitDirectory)`: the mockup's channels with the drum kit files of `kitDirectory` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)) |
@@ -58,7 +58,7 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 
 ## Threading and real-time rules
 
-Not used on the audio thread yet. `ProjectDocument` and its notifications run on the message thread only; `EngineBridge` in the [engine](engine.md) hands project snapshots to the audio thread ([ADR-0024](../adr/0024-realtime-snapshot-handoff.md)). See [Real-Time Rules](../architecture.md#real-time-rules).
+`isAudible` and `anyChannelSoloed` run on the audio thread (in `Engine::render`), so they and the `Project` accessors they call must not lock, allocate or do I/O. `ProjectDocument` and its notifications run on the message thread only; `EngineBridge` in the [engine](engine.md) hands project snapshots to the audio thread ([ADR-0024](../adr/0024-realtime-snapshot-handoff.md)). See [Real-Time Rules](../architecture.md#real-time-rules).
 
 ## Tests
 
@@ -66,7 +66,7 @@ Not used on the audio thread yet. `ProjectDocument` and its notifications run on
 | ----------------------------------- | -------------------------------------------------------------------------- |
 | `tests/unit/ChannelTests.cpp`       | Name rules, default instrument, switching keeps both parameter sets, setters clamp, equality |
 | `tests/unit/InstrumentParamsTests.cpp` | Defaults, every range limit, path and waveform unchanged by clamping |
-| `tests/unit/MixerRulesTests.cpp`    | All channels heard by default, mute, additive solo, mute wins over solo, invalid index, master ignored |
+| `tests/unit/MixerRulesTests.cpp`    | All channels heard by default, mute, additive solo, mute wins over solo, invalid index, master ignored, the track overload and `anyChannelSoloed` |
 | `tests/unit/MixerTrackTests.cpp`    | Defaults, volume and pan limits, equality, channel and master tracks store clamped values |
 | `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality |
 | `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, copies |

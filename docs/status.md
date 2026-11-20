@@ -21,7 +21,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Sampler: play one-shots                         | Done     | #58             | `SamplerInstrument`, `createInstrument`, see [engine](modules/engine.md) and [ADR-0026](adr/0026-sampler-instrument.md); plays the shipped kit (#34) |
 | Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
 | Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
-| Engine      | Mute, solo                                      | Done     | #39             |
+| Engine      | Mute, solo                                      | Done     | #39             | `isAudible`, faded over 20 ms, see [engine](modules/engine.md) and [ADR-0034](adr/0034-mute-and-solo-in-the-engine.md) |
 | Engine      | Pan                                             | Planned  | #38             |                                                             |
 | Engine      | WAV export                                      | Planned  | #47             |                                                             |
 | GUI         | Main window layout, minimum size                | Done     | #28, #70        | Transport bar, channel rack and mixer fill the window, see [app](modules/app.md) |

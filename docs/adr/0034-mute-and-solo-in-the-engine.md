@@ -26,6 +26,7 @@ Every channel's `MixerTrack` stores `mute` and `solo` ([ADR-0021](0021-mixer-tra
 
 ## Consequences
 
-- `isAudible` loops over the channels on every call, so `mixChannels` does up to 8 × 8 cheap checks per block; it does not lock or allocate.
+- `mixChannels` scans for solo once per block with `anyChannelSoloed` and checks each channel with `isAudible(track, anySoloed)`; neither locks nor allocates.
+- The first block after a `stop()` takes the gains at once (`MixerTrackProcessor::reset`), so a channel muted while stopped is silent from the first sample of the next playback.
 - Mute and solo are smoothed like volume, so the last 20 ms of a muted channel are still heard fading out.
 - Rules and engine behaviour are covered by `MixerRulesTests.cpp` and `EngineMixTests.cpp`.
