@@ -20,6 +20,7 @@ MixerTrackProcessor::MixerTrackProcessor(bool appliesPan) : appliesPan(appliesPa
 void MixerTrackProcessor::prepare(double sampleRate)
 {
     gain.reset(sampleRate, rampSeconds);
+    pan.reset(sampleRate, rampSeconds);
     reset();
 }
 
@@ -40,24 +41,21 @@ void MixerTrackProcessor::process(juce::AudioBuffer<float>& buffer, int startSam
     if (hasVolume)
     {
         gain.setTargetValue(target);
+        pan.setTargetValue(track.pan);
     }
     else
     {
         gain.setCurrentAndTargetValue(target);
+        pan.setCurrentAndTargetValue(track.pan);
         hasVolume = true;
     }
 
-    float left = 1.0F;
-    float right = 1.0F;
-    if (appliesPan)
-    {
-        const float angle = (track.pan + 1.0F) * juce::MathConstants<float>::pi / 4.0F;
-        left = std::cos(angle);
-        right = std::sin(angle);
-    }
     for (int i = startSample; i < startSample + numSamples; ++i)
     {
         const float factor = gain.getNextValue();
+        const float angle = (pan.getNextValue() + 1.0F) * juce::MathConstants<float>::pi / 4.0F;
+        const float left = appliesPan ? std::cos(angle) : 1.0F;
+        const float right = appliesPan ? std::sin(angle) : 1.0F;
         buffer.setSample(0, i, buffer.getSample(0, i) * factor * left);
         buffer.setSample(1, i, buffer.getSample(1, i) * factor * right);
     }

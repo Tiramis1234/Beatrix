@@ -313,3 +313,46 @@ TEST_CASE("pan_law_keeps_constant_power")
     CHECK(right == Catch::Approx(expectedRight).margin(1e-6));
     CHECK((left * left) + (right * right) == Catch::Approx(1.0F).margin(1e-6));
 }
+
+TEST_CASE("first_block_takes_the_pan_at_once")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto left = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(left, 0, 64, trackWithPan(-1.0F));
+
+    processor.reset();
+    auto right = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(right, 0, 64, trackWithPan(1.0F));
+
+    // After prepare() and after reset() the pan applies from the first sample: a loaded project does not sweep.
+    CHECK(channelIsWithin(left, 1, 0.0F, 1e-6F));
+    CHECK(channelIsWithin(right, 0, 0.0F, 1e-6F));
+}
+
+TEST_CASE("pan_change_is_smoothed_without_jumps")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate); // 20 ms are 960 samples
+    auto settle = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(settle, 0, 64, trackWithPan(-1.0F));
+
+    auto buffer = filledBuffer(2048, 1.0F, 1.0F);
+    processor.process(buffer, 0, 2048, trackWithPan(1.0F));
+
+    // The pan moves from hard left to hard right over about 20 ms and passes the centre halfway.
+    CHECK(buffer.getSample(0, 0) > 0.99F);
+    CHECK(buffer.getSample(0, 480) == Catch::Approx(std::sqrt(0.5F)).margin(0.01));
+    CHECK(buffer.getSample(1, 480) == Catch::Approx(std::sqrt(0.5F)).margin(0.01));
+    CHECK(buffer.getSample(0, 1000) == Catch::Approx(0.0F).margin(1e-6));
+    CHECK(buffer.getSample(1, 2047) == Catch::Approx(1.0F).margin(1e-6));
+    for (int i = 1; i < buffer.getNumSamples(); ++i)
+    {
+        const float left = buffer.getSample(0, i);
+        const float right = buffer.getSample(1, i);
+        // No click: (π/2) / 960 per sample at most, and the power stays constant along the way.
+        REQUIRE(std::abs(left - buffer.getSample(0, i - 1)) < 0.002F);
+        REQUIRE(std::abs(right - buffer.getSample(1, i - 1)) < 0.002F);
+        REQUIRE((left * left) + (right * right) == Catch::Approx(1.0F).margin(1e-5));
+    }
+}
