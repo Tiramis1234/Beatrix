@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -22,6 +23,9 @@ constexpr int blockSize = 512;
 
 // The gain of -6 dB, which is a little more than one half.
 const float minusSixDbGain = juce::Decibels::decibelsToGain(-6.0F);
+
+// A channel at the centre gets cos(pi / 4) in both channels: the constant-power pan law, about -3 dB.
+const float centreGain = std::cos(juce::MathConstants<float>::pi / 4.0F);
 
 void addFake(beatrix::Engine& engine, int channel, float level)
 {
@@ -81,7 +85,7 @@ TEST_CASE("master_volume_scales_the_mix")
     engine.render(buffer, blockSize);
 
     // Both channels are summed first, and the master gain is applied to the sum.
-    CHECK(isNear(buffer, 0, blockSize, 0.75F * minusSixDbGain));
+    CHECK(isNear(buffer, 0, blockSize, centreGain * 0.75F * minusSixDbGain));
 }
 
 TEST_CASE("channel_volume_scales_only_its_channel")
@@ -101,7 +105,7 @@ TEST_CASE("channel_volume_scales_only_its_channel")
     engine.render(buffer, blockSize);
 
     // Channel 0 is attenuated, channel 1 is untouched and channel 2 is silent.
-    CHECK(isNear(buffer, 0, blockSize, (0.25F * minusSixDbGain) + 0.5F));
+    CHECK(isNear(buffer, 0, blockSize, centreGain * ((0.25F * minusSixDbGain) + 0.5F)));
 }
 
 TEST_CASE("channel_and_master_volume_are_both_applied")
@@ -118,7 +122,7 @@ TEST_CASE("channel_and_master_volume_are_both_applied")
 
     engine.render(buffer, blockSize);
 
-    CHECK(isNear(buffer, 0, blockSize, 0.5F * minusSixDbGain * minusSixDbGain));
+    CHECK(isNear(buffer, 0, blockSize, centreGain * 0.5F * minusSixDbGain * minusSixDbGain));
 }
 
 TEST_CASE("channel_buffers_do_not_carry_over_between_blocks")
@@ -136,7 +140,7 @@ TEST_CASE("channel_buffers_do_not_carry_over_between_blocks")
     engine.render(buffer, blockSize);
 
     // Instruments add to their buffer, so a second block must start from silence and not from the first block.
-    CHECK(isNear(buffer, 0, blockSize, 0.5F * minusSixDbGain));
+    CHECK(isNear(buffer, 0, blockSize, centreGain * 0.5F * minusSixDbGain));
 }
 
 TEST_CASE("a_split_block_applies_the_volume_to_every_segment")
@@ -153,7 +157,7 @@ TEST_CASE("a_split_block_applies_the_volume_to_every_segment")
 
     engine.render(buffer, 8192);
 
-    CHECK(isNear(buffer, 0, 8192, 0.5F * minusSixDbGain));
+    CHECK(isNear(buffer, 0, 8192, centreGain * 0.5F * minusSixDbGain));
 }
 
 TEST_CASE("volume_applies_to_the_rendered_samples_only")
@@ -171,7 +175,7 @@ TEST_CASE("volume_applies_to_the_rendered_samples_only")
 
     engine.render(buffer, 256);
 
-    CHECK(isNear(buffer, 0, 256, 0.5F * minusSixDbGain));
+    CHECK(isNear(buffer, 0, 256, centreGain * 0.5F * minusSixDbGain));
     CHECK(isNear(buffer, 256, blockSize, 1.0F));
 }
 
@@ -185,7 +189,7 @@ TEST_CASE("volume_changes_are_smoothed_in_the_engine")
     engine.play();
     juce::AudioBuffer<float> buffer(2, blockSize);
     engine.render(buffer, blockSize);
-    REQUIRE(isNear(buffer, 0, blockSize, 1.0F));
+    REQUIRE(isNear(buffer, 0, blockSize, centreGain));
 
     SECTION("master")
     {
@@ -201,8 +205,8 @@ TEST_CASE("volume_changes_are_smoothed_in_the_engine")
     engine.render(buffer, blockSize);
 
     // 20 ms are 960 samples: the block starts near the old volume and ends about halfway down.
-    CHECK(buffer.getSample(0, 0) > 0.99F);
-    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(1.0F - (512.0F / 960.0F)).margin(0.02));
+    CHECK(buffer.getSample(0, 0) > 0.99F * centreGain);
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(centreGain * (1.0F - (512.0F / 960.0F))).margin(0.02));
     CHECK(fallsInSmallSteps(buffer));
 }
 
@@ -219,7 +223,7 @@ TEST_CASE("a_project_with_a_quiet_channel_starts_at_that_volume")
 
     engine.render(buffer, blockSize);
 
-    CHECK(buffer.getSample(0, 0) == Catch::Approx(minusSixDbGain).margin(1e-6));
+    CHECK(buffer.getSample(0, 0) == Catch::Approx(centreGain * minusSixDbGain).margin(1e-6));
 }
 
 TEST_CASE("an_engine_without_prepare_mixes_blocks_of_512_samples")
@@ -234,7 +238,7 @@ TEST_CASE("an_engine_without_prepare_mixes_blocks_of_512_samples")
 
     engine.render(buffer, blockSize);
 
-    CHECK(isNear(buffer, 0, blockSize, 0.5F * minusSixDbGain));
+    CHECK(isNear(buffer, 0, blockSize, centreGain * 0.5F * minusSixDbGain));
 }
 
 TEST_CASE("a_channel_without_an_instrument_is_not_processed")
@@ -257,8 +261,8 @@ TEST_CASE("a_channel_without_an_instrument_is_not_processed")
     engine.render(buffer, blockSize);
 
     // Nothing ran the volume of the empty channel, so it keeps its last gain and ramps down from 1 now.
-    CHECK(buffer.getSample(0, 0) > 0.99F);
-    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(1.0F - (512.0F / 960.0F)).margin(0.02));
+    CHECK(buffer.getSample(0, 0) > 0.99F * centreGain);
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(centreGain * (1.0F - (512.0F / 960.0F))).margin(0.02));
 }
 
 TEST_CASE("inaudible_channel_renders_silence")
@@ -289,7 +293,7 @@ TEST_CASE("inaudible_channel_renders_silence")
     engine.render(buffer, blockSize);
 
     // Silent from the first block: only channel 1 is heard.
-    CHECK(isNear(buffer, 0, blockSize, 0.5F));
+    CHECK(isNear(buffer, 0, blockSize, centreGain * 0.5F));
 }
 
 TEST_CASE("muting_during_playback_is_smoothed")
@@ -302,7 +306,7 @@ TEST_CASE("muting_during_playback_is_smoothed")
     engine.play();
     juce::AudioBuffer<float> buffer(2, blockSize);
     engine.render(buffer, blockSize);
-    REQUIRE(isNear(buffer, 0, blockSize, 1.0F));
+    REQUIRE(isNear(buffer, 0, blockSize, centreGain));
 
     beatrix::MixerTrack track;
     track.mute = true;
@@ -311,8 +315,8 @@ TEST_CASE("muting_during_playback_is_smoothed")
     engine.render(buffer, blockSize);
 
     // Muting ramps down like a volume change to silence, so there is no click.
-    CHECK(buffer.getSample(0, 0) > 0.99F);
-    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(1.0F - (512.0F / 960.0F)).margin(0.02));
+    CHECK(buffer.getSample(0, 0) > 0.99F * centreGain);
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(centreGain * (1.0F - (512.0F / 960.0F))).margin(0.02));
     CHECK(fallsInSmallSteps(buffer));
 }
 
@@ -350,7 +354,7 @@ TEST_CASE("muting_while_stopped_is_silent_at_next_play")
     engine.play();
     juce::AudioBuffer<float> buffer(2, blockSize);
     engine.render(buffer, blockSize);
-    REQUIRE(isNear(buffer, 0, blockSize, 1.0F));
+    REQUIRE(isNear(buffer, 0, blockSize, centreGain));
     engine.stop();
     engine.render(buffer, blockSize);
 
@@ -387,7 +391,7 @@ TEST_CASE("unmuting_during_playback_is_smoothed")
 
     // Unmuting ramps up like a volume change from silence, so there is no click.
     CHECK(buffer.getSample(0, 0) < 0.01F);
-    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(512.0F / 960.0F).margin(0.02));
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(centreGain * 512.0F / 960.0F).margin(0.02));
     for (int i = 1; i < blockSize; ++i)
     {
         CHECK(buffer.getSample(0, i) - buffer.getSample(0, i - 1) < 0.0015F);

@@ -23,6 +23,13 @@ beatrix::MixerTrack trackWithVolume(float volumeDb)
     return track;
 }
 
+beatrix::MixerTrack trackWithPan(float pan)
+{
+    beatrix::MixerTrack track;
+    track.pan = pan;
+    return track;
+}
+
 juce::AudioBuffer<float> filledBuffer(int numSamples, float left, float right)
 {
     juce::AudioBuffer<float> buffer(2, numSamples);
@@ -85,7 +92,7 @@ bool fallsInSmallSteps(const juce::AudioBuffer<float>& buffer)
 
 TEST_CASE("zero_db_leaves_the_signal_unchanged")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate);
     auto buffer = filledBuffer(256, 0.25F, -0.75F);
 
@@ -97,7 +104,7 @@ TEST_CASE("zero_db_leaves_the_signal_unchanged")
 
 TEST_CASE("minus_six_db_halves_the_amplitude")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate);
     auto buffer = filledBuffer(256, 0.5F, -1.0F);
 
@@ -111,7 +118,7 @@ TEST_CASE("minus_six_db_halves_the_amplitude")
 
 TEST_CASE("maximum_volume_boosts_by_six_db")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate);
     auto buffer = filledBuffer(64);
 
@@ -123,7 +130,7 @@ TEST_CASE("maximum_volume_boosts_by_six_db")
 
 TEST_CASE("minimum_volume_is_silent")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate);
 
     SECTION("at_the_minimum")
@@ -148,7 +155,7 @@ TEST_CASE("minimum_volume_is_silent")
 
 TEST_CASE("only_the_given_range_is_changed")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate);
     auto buffer = filledBuffer(128);
 
@@ -161,7 +168,7 @@ TEST_CASE("only_the_given_range_is_changed")
 
 TEST_CASE("volume_change_is_smoothed_without_jumps")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate); // 20 ms are 960 samples
     auto settle = filledBuffer(64, 1.0F, 1.0F);
     processor.process(settle, 0, 64, trackWithVolume(0.0F));
@@ -180,7 +187,7 @@ TEST_CASE("volume_change_is_smoothed_without_jumps")
 
 TEST_CASE("smoothing_goes_up_too_and_continues_across_blocks")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate);
     auto settle = filledBuffer(64, 1.0F, 1.0F);
     processor.process(settle, 0, 64, trackWithVolume(beatrix::minGainDb));
@@ -199,7 +206,7 @@ TEST_CASE("smoothing_goes_up_too_and_continues_across_blocks")
 
 TEST_CASE("prepare_sets_the_ramp_length_and_forgets_the_old_volume")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate);
     auto settle = filledBuffer(64, 1.0F, 1.0F);
     processor.process(settle, 0, 64, trackWithVolume(0.0F));
@@ -220,7 +227,7 @@ TEST_CASE("prepare_sets_the_ramp_length_and_forgets_the_old_volume")
 
 TEST_CASE("reset_forgets_the_old_volume_and_keeps_the_ramp_length")
 {
-    beatrix::MixerTrackProcessor processor;
+    beatrix::MixerTrackProcessor processor(false);
     processor.prepare(sampleRate); // 20 ms are 960 samples
     auto loud = filledBuffer(64, 1.0F, 1.0F);
     processor.process(loud, 0, 64, trackWithVolume(0.0F));
@@ -234,4 +241,40 @@ TEST_CASE("reset_forgets_the_old_volume_and_keeps_the_ramp_length")
     // The first block after reset() takes the volume at once, and the next change still ramps over 960 samples.
     CHECK(hasLevel(silent, 0, 64, 0.0F));
     CHECK(ramp.getSample(0, 479) == Catch::Approx(0.5F).margin(0.02));
+}
+
+TEST_CASE("hard_left_silences_the_right_channel")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(256, 0.25F, -0.75F);
+
+    processor.process(buffer, 0, 256, trackWithPan(-1.0F));
+
+    CHECK(channelIsWithin(buffer, 0, 0.25F, 1e-6F));
+    CHECK(channelIsWithin(buffer, 1, 0.0F, 1e-6F));
+}
+
+TEST_CASE("hard_right_silences_the_left_channel")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(256, 0.25F, -0.75F);
+
+    processor.process(buffer, 0, 256, trackWithPan(1.0F));
+
+    CHECK(channelIsWithin(buffer, 0, 0.0F, 1e-6F));
+    CHECK(channelIsWithin(buffer, 1, -0.75F, 1e-6F));
+}
+
+TEST_CASE("master_processor_ignores_pan")
+{
+    beatrix::MixerTrackProcessor processor(false);
+    processor.prepare(sampleRate);
+    auto buffer = filledBuffer(256, 0.25F, -0.75F);
+
+    processor.process(buffer, 0, 256, trackWithPan(-1.0F));
+
+    CHECK(channelIsWithin(buffer, 0, 0.25F, 0.0F));
+    CHECK(channelIsWithin(buffer, 1, -0.75F, 0.0F));
 }

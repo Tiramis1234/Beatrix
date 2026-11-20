@@ -86,7 +86,7 @@ private:
     StepClock clock;
     std::array<juce::AudioBuffer<float>, Project::maxChannels> channelBuffers; // stereo, one block each
     std::array<MixerTrackProcessor, Project::maxChannels> channelProcessors;
-    MixerTrackProcessor masterProcessor;
+    MixerTrackProcessor masterProcessor{false};
     std::array<const Instrument*, Project::maxChannels> gateOwner{}; // the instrument gateOpen refers to
     std::array<bool, Project::maxChannels> gateOpen{};               // noteOn sent and noteOff not yet
     std::array<StepEvent, stepsPerPattern> events{};
