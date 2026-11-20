@@ -8,6 +8,7 @@ add_executable(beatrix_tests
     unit/EngineRenderTests.cpp
     unit/InstrumentFactoryTests.cpp
     unit/InstrumentParamsTests.cpp
+    unit/MixerRulesTests.cpp
     unit/MixerTrackProcessorTests.cpp
     unit/MixerTrackTests.cpp
     unit/PatternTests.cpp

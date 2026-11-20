@@ -21,14 +21,15 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Sampler: play one-shots                         | Done     | #58             | `SamplerInstrument`, `createInstrument`, see [engine](modules/engine.md) and [ADR-0026](adr/0026-sampler-instrument.md); plays the shipped kit (#34) |
 | Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
 | Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
-| Engine      | Pan, mute, solo                                 | Planned  | #38, #39        |                                                             |
+| Engine      | Mute, solo                                      | Done     | #39             | `isAudible`, faded over 20 ms, see [engine](modules/engine.md) and [ADR-0034](adr/0034-mute-and-solo-in-the-engine.md) |
+| Engine      | Pan                                             | Planned  | #38             |                                                             |
 | Engine      | WAV export                                      | Planned  | #47             |                                                             |
 | GUI         | Main window layout, minimum size                | Done     | #28, #70        | Transport bar, channel rack and mixer fill the window, see [app](modules/app.md) |
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
 | GUI         | Channel rack step grid                          | Done     | #29             | `ChannelRack`, `StepCell`, see [app](modules/app.md) and [ADR-0029](adr/0029-channel-rack-step-grid.md) |
 | GUI         | Channel rack: playing step highlight            | Done     | #35             | The playing column in `accentPlaying` / `linePlaying`, [ADR-0032](adr/0032-playhead-highlight-in-the-channel-rack.md) |
 | GUI         | Play, stop and tempo controls                   | Done     | #31             | `TransportBar` over `EngineTransport`, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
-| GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), pan, mute and solo follow in #38 and #39, see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
+| GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), mute and solo (#39); pan follows in #38, see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
 | GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
 | GUI         | Instrument editor, rename channels              | Planned  | #43, #44        |                                                             |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |

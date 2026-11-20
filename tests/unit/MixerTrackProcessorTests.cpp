@@ -217,3 +217,21 @@ TEST_CASE("prepare_sets_the_ramp_length_and_forgets_the_old_volume")
     CHECK(ramp.getSample(0, 960) < 0.35F);
     CHECK(ramp.getSample(0, 1919) < 0.01F);
 }
+
+TEST_CASE("reset_forgets_the_old_volume_and_keeps_the_ramp_length")
+{
+    beatrix::MixerTrackProcessor processor;
+    processor.prepare(sampleRate); // 20 ms are 960 samples
+    auto loud = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(loud, 0, 64, trackWithVolume(0.0F));
+
+    processor.reset();
+    auto silent = filledBuffer(64, 1.0F, 1.0F);
+    processor.process(silent, 0, 64, trackWithVolume(beatrix::minGainDb));
+    auto ramp = filledBuffer(480, 1.0F, 1.0F);
+    processor.process(ramp, 0, 480, trackWithVolume(0.0F));
+
+    // The first block after reset() takes the volume at once, and the next change still ramps over 960 samples.
+    CHECK(hasLevel(silent, 0, 64, 0.0F));
+    CHECK(ramp.getSample(0, 479) == Catch::Approx(0.5F).margin(0.02));
+}

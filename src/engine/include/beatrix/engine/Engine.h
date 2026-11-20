@@ -16,7 +16,7 @@
 namespace beatrix
 {
 // Renders a project: at every active step it starts the instrument of the channel, and it mixes their output with
-// the volume of each channel and of the master.
+// the volume of each channel and of the master. Channels that mute or solo silence keep playing but are faded out.
 //
 // render() runs on the audio thread and does not lock, allocate, free or do I/O. Every other function runs on the
 // message thread and may be called while render() runs, except prepare(), which the audio device calls while no block
@@ -64,6 +64,7 @@ private:
     [[nodiscard]] Instrument* instrumentAt(int channel) const;
     void takeNewestState();
     void prepareMixer();
+    void resetMixer();
     void clearChannelBuffers(int numSamples);
     void renderSegment(int start, int end);
     void mixChannels(juce::AudioBuffer<float>& buffer, int numSamples);

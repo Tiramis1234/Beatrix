@@ -1,4 +1,7 @@
 #include <beatrix/engine/Engine.h>
+#include <beatrix/model/InstrumentParams.h>
+#include <beatrix/model/MixerRules.h>
+#include <beatrix/model/MixerTrack.h>
 
 #include <juce_core/juce_core.h>
 
@@ -93,6 +96,8 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     {
         releaseGates();
         clock.reset();
+        // Forget the gains of the last playback, so mute, solo and volume changed while stopped apply at once.
+        resetMixer();
     }
 
     if (!playing)
@@ -131,6 +136,15 @@ void Engine::prepareMixer()
         processor.prepare(sampleRate);
     }
     masterProcessor.prepare(sampleRate);
+}
+
+void Engine::resetMixer()
+{
+    for (auto& processor : channelProcessors)
+    {
+        processor.reset();
+    }
+    masterProcessor.reset();
 }
 
 Instrument* Engine::instrumentAt(int channel) const
@@ -235,17 +249,24 @@ void Engine::renderSegment(int start, int end)
     }
 }
 
-// Applies the volume of each channel, adds the channels to the output, then applies the master volume to the sum.
+// Applies the volume of each channel, adds the channels to the output, then applies the master volume to the sum. A
+// channel that mute or solo silences gets the volume minGainDb, so it fades out and back in like a volume change.
 void Engine::mixChannels(juce::AudioBuffer<float>& buffer, int numSamples)
 {
     const Project& project = current->project;
+    const bool anySoloed = anyChannelSoloed(project);
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
         if (instrumentAt(channel) != nullptr)
         {
             const auto index = static_cast<std::size_t>(channel);
             auto& channelBuffer = channelBuffers.at(index);
-            channelProcessors.at(index).process(channelBuffer, 0, numSamples, project.channel(channel).mixer());
+            MixerTrack track = project.channel(channel).mixer();
+            if (!isAudible(track, anySoloed))
+            {
+                track.volumeDb = minGainDb;
+            }
+            channelProcessors.at(index).process(channelBuffer, 0, numSamples, track);
             buffer.addFrom(0, 0, channelBuffer, 0, 0, numSamples);
             buffer.addFrom(1, 0, channelBuffer, 1, 0, numSamples);
         }

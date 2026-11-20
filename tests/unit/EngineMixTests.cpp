@@ -7,8 +7,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cstdint>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "support/FakeInstrument.h"
 
@@ -257,4 +259,158 @@ TEST_CASE("a_channel_without_an_instrument_is_not_processed")
     // Nothing ran the volume of the empty channel, so it keeps its last gain and ramps down from 1 now.
     CHECK(buffer.getSample(0, 0) > 0.99F);
     CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(1.0F - (512.0F / 960.0F)).margin(0.02));
+}
+
+TEST_CASE("inaudible_channel_renders_silence")
+{
+    beatrix::Project project;
+    beatrix::MixerTrack track;
+
+    SECTION("muted")
+    {
+        track.mute = true;
+        project.channel(0).setMixer(track);
+    }
+
+    SECTION("not soloed while another channel is")
+    {
+        track.solo = true;
+        project.channel(1).setMixer(track);
+    }
+
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 0.25F);
+    addFake(engine, 1, 0.5F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+
+    engine.render(buffer, blockSize);
+
+    // Silent from the first block: only channel 1 is heard.
+    CHECK(isNear(buffer, 0, blockSize, 0.5F));
+}
+
+TEST_CASE("muting_during_playback_is_smoothed")
+{
+    beatrix::Project project;
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    REQUIRE(isNear(buffer, 0, blockSize, 1.0F));
+
+    beatrix::MixerTrack track;
+    track.mute = true;
+    project.channel(0).setMixer(track);
+    engine.setProject(project);
+    engine.render(buffer, blockSize);
+
+    // Muting ramps down like a volume change to silence, so there is no click.
+    CHECK(buffer.getSample(0, 0) > 0.99F);
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(1.0F - (512.0F / 960.0F)).margin(0.02));
+    CHECK(fallsInSmallSteps(buffer));
+}
+
+TEST_CASE("muted_instrument_keeps_rendering")
+{
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(0, true);
+    beatrix::MixerTrack track;
+    track.mute = true;
+    project.channel(0).setMixer(track);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    auto fake = std::make_unique<FakeInstrument>(1.0F);
+    const FakeInstrument& recorder = *fake;
+    engine.setInstrument(0, std::move(fake));
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+
+    engine.render(buffer, blockSize);
+
+    // The instrument still plays its note, so unmuting in the middle of a sample is seamless.
+    CHECK(recorder.noteOnSamples() == std::vector<std::int64_t>{0});
+    CHECK(recorder.rendered == blockSize);
+    CHECK(isNear(buffer, 0, blockSize, 0.0F));
+}
+
+TEST_CASE("muting_while_stopped_is_silent_at_next_play")
+{
+    beatrix::Project project;
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    REQUIRE(isNear(buffer, 0, blockSize, 1.0F));
+    engine.stop();
+    engine.render(buffer, blockSize);
+
+    beatrix::MixerTrack track;
+    track.mute = true;
+    project.channel(0).setMixer(track);
+    engine.setProject(project);
+    engine.play();
+    engine.render(buffer, blockSize);
+
+    // The stop forgot the old gain, so the first block of the new playback is silent at once.
+    CHECK(isNear(buffer, 0, blockSize, 0.0F));
+}
+
+TEST_CASE("unmuting_during_playback_is_smoothed")
+{
+    beatrix::Project project;
+    beatrix::MixerTrack track;
+    track.mute = true;
+    project.channel(0).setMixer(track);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    REQUIRE(isNear(buffer, 0, blockSize, 0.0F));
+
+    track.mute = false;
+    project.channel(0).setMixer(track);
+    engine.setProject(project);
+    engine.render(buffer, blockSize);
+
+    // Unmuting ramps up like a volume change from silence, so there is no click.
+    CHECK(buffer.getSample(0, 0) < 0.01F);
+    CHECK(buffer.getSample(0, blockSize - 1) == Catch::Approx(512.0F / 960.0F).margin(0.02));
+    for (int i = 1; i < blockSize; ++i)
+    {
+        CHECK(buffer.getSample(0, i) - buffer.getSample(0, i - 1) < 0.0015F);
+    }
+}
+
+TEST_CASE("master_volume_changed_while_stopped_applies_at_next_play")
+{
+    beatrix::Project project;
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    engine.stop();
+    engine.render(buffer, blockSize);
+
+    project.setMaster(trackWithVolume(beatrix::minGainDb));
+    engine.setProject(project);
+    engine.play();
+    engine.render(buffer, blockSize);
+
+    CHECK(isNear(buffer, 0, blockSize, 0.0F));
 }
