@@ -339,3 +339,49 @@ TEST_CASE("muted_instrument_keeps_rendering")
     CHECK(recorder.rendered == blockSize);
     CHECK(isNear(buffer, 0, blockSize, 0.0F));
 }
+
+TEST_CASE("muting_while_stopped_is_silent_at_next_play")
+{
+    beatrix::Project project;
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    REQUIRE(isNear(buffer, 0, blockSize, 1.0F));
+    engine.stop();
+    engine.render(buffer, blockSize);
+
+    beatrix::MixerTrack track;
+    track.mute = true;
+    project.channel(0).setMixer(track);
+    engine.setProject(project);
+    engine.play();
+    engine.render(buffer, blockSize);
+
+    // The stop forgot the old gain, so the first block of the new playback is silent at once.
+    CHECK(isNear(buffer, 0, blockSize, 0.0F));
+}
+
+TEST_CASE("master_volume_changed_while_stopped_applies_at_next_play")
+{
+    beatrix::Project project;
+    beatrix::Engine engine;
+    engine.prepare(48000.0, blockSize);
+    engine.setProject(project);
+    addFake(engine, 0, 1.0F);
+    engine.play();
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    engine.render(buffer, blockSize);
+    engine.stop();
+    engine.render(buffer, blockSize);
+
+    project.setMaster(trackWithVolume(beatrix::minGainDb));
+    engine.setProject(project);
+    engine.play();
+    engine.render(buffer, blockSize);
+
+    CHECK(isNear(buffer, 0, blockSize, 0.0F));
+}

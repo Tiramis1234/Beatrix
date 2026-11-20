@@ -96,6 +96,8 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     {
         releaseGates();
         clock.reset();
+        // Forget the gains of the last playback, so mute, solo and volume changed while stopped apply at once.
+        resetMixer();
     }
 
     if (!playing)
@@ -134,6 +136,15 @@ void Engine::prepareMixer()
         processor.prepare(sampleRate);
     }
     masterProcessor.prepare(sampleRate);
+}
+
+void Engine::resetMixer()
+{
+    for (auto& processor : channelProcessors)
+    {
+        processor.reset();
+    }
+    masterProcessor.reset();
 }
 
 Instrument* Engine::instrumentAt(int channel) const

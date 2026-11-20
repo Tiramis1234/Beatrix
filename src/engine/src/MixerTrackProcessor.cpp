@@ -14,6 +14,11 @@ constexpr double rampSeconds = 0.02;
 void MixerTrackProcessor::prepare(double sampleRate)
 {
     gain.reset(sampleRate, rampSeconds);
+    reset();
+}
+
+void MixerTrackProcessor::reset()
+{
     hasVolume = false;
 }
 

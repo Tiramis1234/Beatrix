@@ -64,6 +64,7 @@ private:
     [[nodiscard]] Instrument* instrumentAt(int channel) const;
     void takeNewestState();
     void prepareMixer();
+    void resetMixer();
     void clearChannelBuffers(int numSamples);
     void renderSegment(int start, int end);
     void mixChannels(juce::AudioBuffer<float>& buffer, int numSamples);
