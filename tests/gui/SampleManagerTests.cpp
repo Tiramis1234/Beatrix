@@ -12,6 +12,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <utility>
@@ -26,6 +27,9 @@ using Files = std::map<juce::String, juce::MemoryBlock>;
 
 constexpr int blockSize = 512;
 constexpr double rate = 44100.0;
+
+// A channel at the centre gets cos(pi / 4) in both channels: the constant-power pan law, about -3 dB.
+const float centreGain = std::cos(juce::MathConstants<float>::pi / 4.0F);
 
 // A mono WAV of constant level, long enough to sound through the first block.
 juce::MemoryBlock constantWav(float level)
@@ -128,14 +132,14 @@ TEST_CASE("changed_sample_path_loads_the_sample")
     setSamplePath(fixture.document, 0, "kick.wav");
     fixture.manager.finishPendingLoads();
 
-    CHECK(fixture.firstBlockPeak() > 0.4F);
+    CHECK(fixture.firstBlockPeak() > 0.4F * centreGain);
 
     setSamplePath(fixture.document, 0, "snare.wav");
     fixture.manager.finishPendingLoads();
 
     const float snarePeak = fixture.firstBlockPeak();
-    CHECK(snarePeak > 0.2F);
-    CHECK(snarePeak < 0.3F);
+    CHECK(snarePeak > 0.2F * centreGain);
+    CHECK(snarePeak < 0.3F * centreGain);
     CHECK(fixture.errors.empty());
 }
 
@@ -144,7 +148,7 @@ TEST_CASE("failed_load_leaves_the_channel_silent")
     ManagerFixture fixture;
     setSamplePath(fixture.document, 0, "kick.wav");
     fixture.manager.finishPendingLoads();
-    REQUIRE(fixture.firstBlockPeak() > 0.4F);
+    REQUIRE(fixture.firstBlockPeak() > 0.4F * centreGain);
 
     setSamplePath(fixture.document, 3, "missing.wav");
     setSamplePath(fixture.document, 0, "missing.wav");
@@ -190,7 +194,7 @@ TEST_CASE("empty_sample_path_clears_the_sample")
     ManagerFixture fixture;
     setSamplePath(fixture.document, 0, "kick.wav");
     fixture.manager.finishPendingLoads();
-    REQUIRE(fixture.firstBlockPeak() > 0.4F);
+    REQUIRE(fixture.firstBlockPeak() > 0.4F * centreGain);
 
     setSamplePath(fixture.document, 0, "");
     fixture.manager.finishPendingLoads();
@@ -219,7 +223,7 @@ TEST_CASE("loads_the_sample_paths_of_the_initial_project")
 
     fixture.manager.finishPendingLoads();
 
-    CHECK(fixture.firstBlockPeak() > 0.4F);
+    CHECK(fixture.firstBlockPeak() > 0.4F * centreGain);
 }
 
 TEST_CASE("removed_channel_drops_its_sample")

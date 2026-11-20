@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cmath>
 #include <memory>
 
 namespace
@@ -15,6 +16,8 @@ constexpr int stepSamples = 6000; // 120 BPM at 48 kHz: a 1/16 step
 constexpr int renderSamples = stepSamples * 4 + 1;
 constexpr float channel0Level = 0.5F;
 constexpr float channel1Level = 0.25F;
+// A channel at the centre gets cos(pi / 4) in both channels: the constant-power pan law, about -3 dB.
+const float centreGain = std::cos(juce::MathConstants<float>::pi / 4.0F);
 
 std::shared_ptr<const juce::AudioBuffer<float>> impulse(float level)
 {
@@ -56,8 +59,8 @@ TEST_CASE("known_pattern_renders_samples_at_step_positions")
     juce::AudioBuffer<float> buffer(2, renderSamples);
     engine.render(buffer, renderSamples);
 
-    CHECK(sampleEquals(buffer, 0, channel0Level));
-    CHECK(sampleEquals(buffer, stepSamples * 4, channel1Level));
+    CHECK(sampleEquals(buffer, 0, centreGain * channel0Level));
+    CHECK(sampleEquals(buffer, stepSamples * 4, centreGain * channel1Level));
     CHECK(sampleEquals(buffer, 1, 0.0F));
     CHECK(sampleEquals(buffer, stepSamples * 4 - 1, 0.0F));
 }

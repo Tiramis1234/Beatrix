@@ -4,12 +4,18 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
 
+#include <cmath>
+
 namespace beatrix
 {
 namespace
 {
 constexpr double rampSeconds = 0.02;
 } // namespace
+
+MixerTrackProcessor::MixerTrackProcessor(bool appliesPan) : appliesPan(appliesPan)
+{
+}
 
 void MixerTrackProcessor::prepare(double sampleRate)
 {
@@ -41,11 +47,19 @@ void MixerTrackProcessor::process(juce::AudioBuffer<float>& buffer, int startSam
         hasVolume = true;
     }
 
+    float left = 1.0F;
+    float right = 1.0F;
+    if (appliesPan)
+    {
+        const float angle = (track.pan + 1.0F) * juce::MathConstants<float>::pi / 4.0F;
+        left = std::cos(angle);
+        right = std::sin(angle);
+    }
     for (int i = startSample; i < startSample + numSamples; ++i)
     {
         const float factor = gain.getNextValue();
-        buffer.setSample(0, i, buffer.getSample(0, i) * factor);
-        buffer.setSample(1, i, buffer.getSample(1, i) * factor);
+        buffer.setSample(0, i, buffer.getSample(0, i) * factor * left);
+        buffer.setSample(1, i, buffer.getSample(1, i) * factor * right);
     }
 }
 } // namespace beatrix

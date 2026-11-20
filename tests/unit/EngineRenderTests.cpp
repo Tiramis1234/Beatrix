@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -15,6 +16,9 @@
 namespace
 {
 using beatrix::test::FakeInstrument;
+
+// A channel at the centre gets cos(pi / 4) in both channels: the constant-power pan law, about -3 dB.
+const float centreGain = std::cos(juce::MathConstants<float>::pi / 4.0F);
 
 // Gives the engine a fake instrument for the channel and returns it so the test can look at what it recorded.
 FakeInstrument& addFake(beatrix::Engine& engine, int channel, float level = 0.0F)
@@ -128,7 +132,7 @@ TEST_CASE("step_boundary_inside_a_block_splits_rendering")
 
         // No empty segment for the step that starts at sample 0.
         CHECK(fake.segments == std::vector<Segment>{{0, 0, 6000}, {6000, 6000, 2192}});
-        CHECK(hasLevel(buffer, 0, 8192, 0.5F));
+        CHECK(hasLevel(buffer, 0, 8192, centreGain * 0.5F));
     }
 
     SECTION("a_boundary_on_the_block_edge")
@@ -158,7 +162,7 @@ TEST_CASE("instrument_output_is_added_to_a_cleared_buffer")
     engine.render(buffer, 256);
 
     // The old content is gone and both instruments are summed; beyond numSamples nothing is touched.
-    CHECK(hasLevel(buffer, 0, 256, 0.75F));
+    CHECK(hasLevel(buffer, 0, 256, centreGain * 0.75F));
     CHECK(hasLevel(buffer, 256, 512, 1.0F));
 }
 
@@ -529,7 +533,7 @@ TEST_CASE("instruments_beyond_the_project_channels_are_ignored")
 
     CHECK_FALSE(last.calls.empty());
     CHECK(beyond.calls.empty());
-    CHECK(hasLevel(buffer, 0, 512, 0.25F));
+    CHECK(hasLevel(buffer, 0, 512, centreGain * 0.25F));
 }
 
 TEST_CASE("set_instrument_ignores_invalid_channel_index")
@@ -553,7 +557,7 @@ TEST_CASE("set_instrument_ignores_invalid_channel_index")
     juce::AudioBuffer<float> buffer(2, 512);
     engine.render(buffer, 512);
     CHECK(valid.noteOnSamples() == std::vector<std::int64_t>{0});
-    CHECK(hasLevel(buffer, 0, 512, 0.5F));
+    CHECK(hasLevel(buffer, 0, 512, centreGain * 0.5F));
 }
 
 TEST_CASE("replacing_an_instrument_uses_the_new_one")
