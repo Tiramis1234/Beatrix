@@ -8,7 +8,8 @@ namespace beatrix
 {
 // Applies the volume and the constant-power pan of one mixer track to a stereo buffer. It runs on the audio thread, so
 // it does not lock, allocate or do I/O. The gain follows the volume in a 20 ms ramp, so a change makes no click; the
-// first block after prepare() starts at the volume at once.
+// first block after prepare() starts at the volume at once. The pan follows the same ramp, so a pan change makes no
+// click either and the power stays constant along the way.
 class MixerTrackProcessor
 {
 public:
@@ -26,6 +27,7 @@ public:
 private:
     bool appliesPan;
     juce::SmoothedValue<float> gain;
-    bool hasVolume = false; // false until the first process() after prepare()
+    juce::SmoothedValue<float> pan; // follows track.pan in the same ramp as the gain
+    bool hasVolume = false;         // false until the first process() after prepare() or reset()
 };
 } // namespace beatrix
