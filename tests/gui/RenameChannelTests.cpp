@@ -162,3 +162,23 @@ TEST_CASE("empty_name_is_rejected")
 
     fixture.document.removeListener(&counter);
 }
+
+TEST_CASE("name_editor_stays_open_when_the_project_changes")
+{
+    RenameFixture fixture;
+    auto& name = fixture.rack.channelName(renamedChannel);
+    doubleClick(name);
+    auto* editor = name.getCurrentTextEditor();
+    REQUIRE(editor != nullptr);
+    editor->setText("Snare", false);
+
+    // Another part of the app changes the project while the user is typing.
+    fixture.document.modify([](beatrix::Project& project) { project.channel(0).pattern().toggleStep(0); });
+
+    REQUIRE(name.isBeingEdited());
+    CHECK(name.getCurrentTextEditor()->getText() == "Snare");
+
+    typeAndConfirm(name, "Snare");
+    CHECK(fixture.document.project().channel(renamedChannel).name() == "Snare");
+    CHECK(name.getText() == "Snare");
+}

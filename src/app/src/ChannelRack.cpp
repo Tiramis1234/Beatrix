@@ -228,7 +228,11 @@ void ChannelRack::refreshRow(const Project& project, int channel)
     const auto& model = project.channel(channel);
     auto& row = rows_.at(static_cast<std::size_t>(channel));
 
-    row.name->setText(model.name(), juce::dontSendNotification);
+    // Label::setText closes an open editor, so a change from elsewhere must not throw away what the user typed.
+    if (!row.name->isBeingEdited())
+    {
+        row.name->setText(model.name(), juce::dontSendNotification);
+    }
     row.tag->setButtonText(tagText(model.instrument()));
 
     for (int step = 0; step < stepsPerPattern; ++step)
