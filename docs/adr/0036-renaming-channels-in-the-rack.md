@@ -27,3 +27,4 @@
 - Renaming needs no change to the model or to the public GUI contract; only a private method and a guard in `refreshRow` are added.
 - Behaviour is covered by `tests/gui/RenameChannelTests.cpp` (double-click in place, name in rack and mixer, empty name rejected, editor kept open on a project change) and the existing `ChannelTests.cpp` unit tests for `setName`.
 - A later issue that wants renaming in the mixer can reuse the same pattern in `MixerStrip`.
+- Nothing else renames a channel today. Once something does (undo, opening a project with the same channel count), a rename from elsewhere while the editor is open is not shown: Escape leaves the label with the old text, and confirming writes the typed name over the new one. That issue can refresh the row when the editor closes (`Label::Listener::editorHidden`).
