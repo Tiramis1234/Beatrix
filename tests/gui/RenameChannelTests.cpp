@@ -27,6 +27,16 @@ struct RenameFixture
     beatrix::MixerView mixer{document};
 };
 
+struct ChangeCounter final : beatrix::ProjectDocument::Listener
+{
+    void projectChanged(const beatrix::Project& /*project*/) override
+    {
+        ++changes;
+    }
+
+    int changes = 0;
+};
+
 // A real click with the given click count through the label's mouse handlers, so the test needs no window.
 juce::MouseEvent mouseEventOn(juce::Label& label, int clickCount)
 {
@@ -62,6 +72,28 @@ void singleClick(juce::Label& label)
     component.mouseDown(event);
     component.mouseUp(event);
 }
+
+// Types into the open editor and confirms it, like pressing Enter or clicking elsewhere.
+void typeAndConfirm(juce::Label& label, const juce::String& text)
+{
+    auto* editor = label.getCurrentTextEditor();
+    REQUIRE(editor != nullptr);
+    editor->setText(text, false);
+    label.hideEditor(false);
+}
+
+void rename(juce::Label& label, const juce::String& text)
+{
+    doubleClick(label);
+    typeAndConfirm(label, text);
+}
+
+juce::String mixerNameOf(beatrix::MixerStrip& strip)
+{
+    auto* label = dynamic_cast<juce::Label*>(strip.findChildWithID("name"));
+    REQUIRE(label != nullptr);
+    return label->getText();
+}
 } // namespace
 
 TEST_CASE("double_click_edits_the_name_in_place")
@@ -81,4 +113,31 @@ TEST_CASE("double_click_edits_the_name_in_place")
     CHECK(editor->getText() == original);
     CHECK(editor->getParentComponent() == &name); // in place, inside the label
     CHECK(editor->getBounds() == name.getLocalBounds());
+}
+
+TEST_CASE("new_name_shows_in_rack_and_mixer")
+{
+    RenameFixture fixture;
+    const auto before = fixture.document.project();
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+
+    rename(fixture.rack.channelName(renamedChannel), "  Kick ");
+
+    CHECK(fixture.document.project().channel(renamedChannel).name() == "Kick"); // trimmed by the model
+    CHECK(fixture.rack.channelName(renamedChannel).getText() == "Kick");
+    CHECK(mixerNameOf(fixture.mixer.strip(renamedChannel)) == "Kick");
+    CHECK(counter.changes == 1); // one write per rename
+
+    for (int channel = 0; channel < before.channelCount(); ++channel)
+    {
+        if (channel != renamedChannel)
+        {
+            CHECK(fixture.document.project().channel(channel).name() == before.channel(channel).name());
+            CHECK(fixture.rack.channelName(channel).getText() == before.channel(channel).name());
+            CHECK(mixerNameOf(fixture.mixer.strip(channel)) == before.channel(channel).name());
+        }
+    }
+
+    fixture.document.removeListener(&counter);
 }

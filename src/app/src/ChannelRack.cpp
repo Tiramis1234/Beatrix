@@ -244,6 +244,12 @@ void ChannelRack::toggleStep(int channel, int step)
     document_.modify([channel, step](Project& project) { project.channel(channel).pattern().toggleStep(step); });
 }
 
+void ChannelRack::renameChannel(int channel)
+{
+    const auto name = rows_.at(static_cast<std::size_t>(channel)).name->getText();
+    document_.modify([channel, &name](Project& project) { project.channel(channel).setName(name); });
+}
+
 void ChannelRack::rebuildRows(const Project& project)
 {
     rows_.clear();
@@ -263,6 +269,7 @@ void ChannelRack::rebuildRows(const Project& project)
         row.name->setColour(juce::Label::textColourId, colours::cream);
         row.name->setJustificationType(juce::Justification::centredLeft);
         row.name->setEditable(false, true, false); // double-click edits; losing focus confirms, like the tempo
+        row.name->onTextChange = [this, channel] { renameChannel(channel); };
 
         row.tag = std::make_unique<InstrumentTag>();
 

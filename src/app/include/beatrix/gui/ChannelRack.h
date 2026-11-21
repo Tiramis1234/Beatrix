@@ -46,6 +46,7 @@ private:
     void rebuildRows(const Project& project);             // one row per channel, showing the model
     void refreshRow(const Project& project, int channel); // shows the channel without writing back
     void toggleStep(int channel, int step);               // writes the click through the document
+    void renameChannel(int channel);                      // writes the typed name through the document
 
     ProjectDocument& document_;
     Transport& transport_;
