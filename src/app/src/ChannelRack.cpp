@@ -228,7 +228,11 @@ void ChannelRack::refreshRow(const Project& project, int channel)
     const auto& model = project.channel(channel);
     auto& row = rows_.at(static_cast<std::size_t>(channel));
 
-    row.name->setText(model.name(), juce::dontSendNotification);
+    // Label::setText closes an open editor, so a change from elsewhere must not throw away what the user typed.
+    if (!row.name->isBeingEdited())
+    {
+        row.name->setText(model.name(), juce::dontSendNotification);
+    }
     row.tag->setButtonText(tagText(model.instrument()));
 
     for (int step = 0; step < stepsPerPattern; ++step)
@@ -242,6 +246,14 @@ void ChannelRack::refreshRow(const Project& project, int channel)
 void ChannelRack::toggleStep(int channel, int step)
 {
     document_.modify([channel, step](Project& project) { project.channel(channel).pattern().toggleStep(step); });
+}
+
+void ChannelRack::renameChannel(int channel)
+{
+    const auto name = rows_.at(static_cast<std::size_t>(channel)).name->getText();
+    document_.modify([channel, &name](Project& project) { project.channel(channel).setName(name); });
+    // A rejected (empty) name leaves the project as it was, so no listener runs; show the kept name again.
+    refreshRow(document_.project(), channel);
 }
 
 void ChannelRack::rebuildRows(const Project& project)
@@ -262,6 +274,8 @@ void ChannelRack::rebuildRows(const Project& project)
         row.name->setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::plain));
         row.name->setColour(juce::Label::textColourId, colours::cream);
         row.name->setJustificationType(juce::Justification::centredLeft);
+        row.name->setEditable(false, true, false); // double-click edits; losing focus confirms, like the tempo
+        row.name->onTextChange = [this, channel] { renameChannel(channel); };
 
         row.tag = std::make_unique<InstrumentTag>();
 
