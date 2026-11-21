@@ -141,3 +141,24 @@ TEST_CASE("new_name_shows_in_rack_and_mixer")
 
     fixture.document.removeListener(&counter);
 }
+
+TEST_CASE("empty_name_is_rejected")
+{
+    RenameFixture fixture;
+    auto& name = fixture.rack.channelName(renamedChannel);
+    rename(name, "Kick");
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+
+    for (const auto* empty : {"", "   "})
+    {
+        rename(name, empty);
+
+        CHECK(fixture.document.project().channel(renamedChannel).name() == "Kick");
+        CHECK(name.getText() == "Kick"); // the label shows the old name again
+        CHECK(mixerNameOf(fixture.mixer.strip(renamedChannel)) == "Kick");
+    }
+    CHECK(counter.changes == 0); // a rejected name changes nothing
+
+    fixture.document.removeListener(&counter);
+}

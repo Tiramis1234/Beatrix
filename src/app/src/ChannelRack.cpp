@@ -248,6 +248,8 @@ void ChannelRack::renameChannel(int channel)
 {
     const auto name = rows_.at(static_cast<std::size_t>(channel)).name->getText();
     document_.modify([channel, &name](Project& project) { project.channel(channel).setName(name); });
+    // A rejected (empty) name leaves the project as it was, so no listener runs; show the kept name again.
+    refreshRow(document_.project(), channel);
 }
 
 void ChannelRack::rebuildRows(const Project& project)
