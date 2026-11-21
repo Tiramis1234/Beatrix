@@ -2,6 +2,7 @@
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/MixerStrip.h>
 #include <beatrix/gui/MixerView.h>
+#include <beatrix/gui/StepCell.h>
 #include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -73,13 +74,26 @@ void singleClick(juce::Label& label)
     component.mouseUp(event);
 }
 
-// Types into the open editor and confirms it, like pressing Enter or clicking elsewhere.
-void typeAndConfirm(juce::Label& label, const juce::String& text)
+void typeInto(juce::Label& label, const juce::String& text)
 {
     auto* editor = label.getCurrentTextEditor();
     REQUIRE(editor != nullptr);
     editor->setText(text, false);
-    label.hideEditor(false);
+}
+
+// The open editor is modal, so a click elsewhere reaches it as inputAttemptWhenModal; the label then confirms or
+// discards the text as its loss-of-focus flag says. Enter and the editor's own focus loss arrive as posted messages,
+// which the tests do not dispatch.
+void clickElsewhere(juce::Label& label)
+{
+    static_cast<juce::Component&>(label).inputAttemptWhenModal();
+}
+
+// Types into the open editor and clicks elsewhere, which confirms the edit.
+void typeAndConfirm(juce::Label& label, const juce::String& text)
+{
+    typeInto(label, text);
+    clickElsewhere(label);
 }
 
 void rename(juce::Label& label, const juce::String& text)
@@ -170,22 +184,42 @@ TEST_CASE("empty_name_is_rejected")
     fixture.document.removeListener(&counter);
 }
 
+TEST_CASE("escape_keeps_the_old_name")
+{
+    RenameFixture fixture;
+    auto& name = fixture.rack.channelName(renamedChannel);
+    rename(name, "Kick");
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+
+    doubleClick(name);
+    typeInto(name, "Snare");
+    name.hideEditor(true); // what Escape does once its posted message arrives
+
+    CHECK_FALSE(name.isBeingEdited());
+    CHECK(fixture.document.project().channel(renamedChannel).name() == "Kick");
+    CHECK(name.getText() == "Kick");
+    CHECK(counter.changes == 0);
+
+    fixture.document.removeListener(&counter);
+}
+
 TEST_CASE("name_editor_stays_open_when_the_project_changes")
 {
     RenameFixture fixture;
     auto& name = fixture.rack.channelName(renamedChannel);
+    auto& cell = dynamic_cast<beatrix::StepCell&>(fixture.rack.stepCell(renamedChannel, 0));
     doubleClick(name);
-    auto* editor = name.getCurrentTextEditor();
-    REQUIRE(editor != nullptr);
-    editor->setText("Snare", false);
+    typeInto(name, "Snare");
 
-    // Another part of the app changes the project while the user is typing.
-    fixture.document.modify([](beatrix::Project& project) { project.channel(0).pattern().toggleStep(0); });
+    // Another part of the app changes the edited channel while the user is typing.
+    fixture.document.modify([](beatrix::Project& project) { project.channel(renamedChannel).pattern().toggleStep(0); });
 
     REQUIRE(name.isBeingEdited());
     CHECK(name.getCurrentTextEditor()->getText() == "Snare");
+    CHECK(cell.isStepOn()); // the rest of the row still shows the change
 
-    typeAndConfirm(name, "Snare");
+    clickElsewhere(name);
     CHECK(fixture.document.project().channel(renamedChannel).name() == "Snare");
     CHECK(name.getText() == "Snare");
 }
