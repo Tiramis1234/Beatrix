@@ -94,6 +94,22 @@ juce::String mixerNameOf(beatrix::MixerStrip& strip)
     REQUIRE(label != nullptr);
     return label->getText();
 }
+
+// Every channel but the renamed one shows the same name as before, in the model, the rack and the mixer.
+void checkOtherChannelsKeepTheirNames(RenameFixture& fixture, const beatrix::Project& before)
+{
+    for (int channel = 0; channel < before.channelCount(); ++channel)
+    {
+        if (channel == renamedChannel)
+        {
+            continue;
+        }
+        const auto& expected = before.channel(channel).name();
+        CHECK(fixture.document.project().channel(channel).name() == expected);
+        CHECK(fixture.rack.channelName(channel).getText() == expected);
+        CHECK(mixerNameOf(fixture.mixer.strip(channel)) == expected);
+    }
+}
 } // namespace
 
 TEST_CASE("double_click_edits_the_name_in_place")
@@ -128,16 +144,7 @@ TEST_CASE("new_name_shows_in_rack_and_mixer")
     CHECK(fixture.rack.channelName(renamedChannel).getText() == "Kick");
     CHECK(mixerNameOf(fixture.mixer.strip(renamedChannel)) == "Kick");
     CHECK(counter.changes == 1); // one write per rename
-
-    for (int channel = 0; channel < before.channelCount(); ++channel)
-    {
-        if (channel != renamedChannel)
-        {
-            CHECK(fixture.document.project().channel(channel).name() == before.channel(channel).name());
-            CHECK(fixture.rack.channelName(channel).getText() == before.channel(channel).name());
-            CHECK(mixerNameOf(fixture.mixer.strip(channel)) == before.channel(channel).name());
-        }
-    }
+    checkOtherChannelsKeepTheirNames(fixture, before);
 
     fixture.document.removeListener(&counter);
 }
