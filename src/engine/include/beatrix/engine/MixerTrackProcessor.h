@@ -25,7 +25,7 @@ public:
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples, const MixerTrack& track);
 
 private:
-    bool appliesPan;
+    bool panEnabled;
     juce::SmoothedValue<float> gain;
     juce::SmoothedValue<float> pan; // follows track.pan in the same ramp as the gain
     bool hasVolume = false;         // false until the first process() after prepare() or reset()
