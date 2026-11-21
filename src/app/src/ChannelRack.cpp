@@ -262,6 +262,7 @@ void ChannelRack::rebuildRows(const Project& project)
         row.name->setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::plain));
         row.name->setColour(juce::Label::textColourId, colours::cream);
         row.name->setJustificationType(juce::Justification::centredLeft);
+        row.name->setEditable(false, true, false); // double-click edits; losing focus confirms, like the tempo
 
         row.tag = std::make_unique<InstrumentTag>();
 

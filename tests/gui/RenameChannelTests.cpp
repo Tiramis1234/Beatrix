@@ -1,0 +1,84 @@
+#include <beatrix/gui/ChannelRack.h>
+#include <beatrix/gui/MainComponent.h>
+#include <beatrix/gui/MixerStrip.h>
+#include <beatrix/gui/MixerView.h>
+#include <beatrix/model/ProjectDocument.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "support/FakeTransport.h"
+
+namespace
+{
+// The rack is 307 px tall in the main window at its minimum size.
+constexpr int rackHeight = 307;
+constexpr int renamedChannel = 2;
+
+struct RenameFixture
+{
+    RenameFixture()
+    {
+        rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+    }
+
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::ChannelRack rack{document, transport};
+    beatrix::MixerView mixer{document};
+};
+
+// A real click with the given click count through the label's mouse handlers, so the test needs no window.
+juce::MouseEvent mouseEventOn(juce::Label& label, int clickCount)
+{
+    const auto centre = label.getLocalBounds().getCentre().toFloat();
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent{juce::Desktop::getInstance().getMainMouseSource(),
+                            centre,
+                            juce::ModifierKeys{},
+                            1.0F,
+                            0.0F,
+                            0.0F,
+                            0.0F,
+                            0.0F,
+                            &label,
+                            &label,
+                            now,
+                            centre,
+                            now,
+                            clickCount,
+                            false};
+}
+
+// Label hides its mouse handlers, so the calls go through Component, as the mouse source would.
+void doubleClick(juce::Label& label)
+{
+    static_cast<juce::Component&>(label).mouseDoubleClick(mouseEventOn(label, 2));
+}
+
+void singleClick(juce::Label& label)
+{
+    const auto event = mouseEventOn(label, 1);
+    auto& component = static_cast<juce::Component&>(label);
+    component.mouseDown(event);
+    component.mouseUp(event);
+}
+} // namespace
+
+TEST_CASE("double_click_edits_the_name_in_place")
+{
+    RenameFixture fixture;
+    auto& name = fixture.rack.channelName(renamedChannel);
+    const auto original = fixture.document.project().channel(renamedChannel).name();
+
+    singleClick(name);
+    CHECK_FALSE(name.isBeingEdited()); // a single click leaves the name alone
+
+    doubleClick(name);
+
+    REQUIRE(name.isBeingEdited());
+    auto* editor = name.getCurrentTextEditor();
+    REQUIRE(editor != nullptr);
+    CHECK(editor->getText() == original);
+    CHECK(editor->getParentComponent() == &name); // in place, inside the label
+    CHECK(editor->getBounds() == name.getLocalBounds());
+}
