@@ -13,7 +13,7 @@ namespace
 constexpr double rampSeconds = 0.02;
 } // namespace
 
-MixerTrackProcessor::MixerTrackProcessor(bool appliesPan) : appliesPan(appliesPan)
+MixerTrackProcessor::MixerTrackProcessor(bool appliesPan) : panEnabled(appliesPan)
 {
 }
 
@@ -54,8 +54,8 @@ void MixerTrackProcessor::process(juce::AudioBuffer<float>& buffer, int startSam
     {
         const float factor = gain.getNextValue();
         const float angle = (pan.getNextValue() + 1.0F) * juce::MathConstants<float>::pi / 4.0F;
-        const float left = appliesPan ? std::cos(angle) : 1.0F;
-        const float right = appliesPan ? std::sin(angle) : 1.0F;
+        const float left = panEnabled ? std::cos(angle) : 1.0F;
+        const float right = panEnabled ? std::sin(angle) : 1.0F;
         buffer.setSample(0, i, buffer.getSample(0, i) * factor * left);
         buffer.setSample(1, i, buffer.getSample(1, i) * factor * right);
     }
