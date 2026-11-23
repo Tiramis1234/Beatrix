@@ -18,12 +18,16 @@ add_library(gui STATIC
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
     src/EngineTransport.cpp
+    src/InstrumentEditor.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp
+    src/ParameterCard.cpp
     src/SampleManager.cpp
     src/SampleOverview.cpp
+    src/SamplerEditor.cpp
     src/StepCell.cpp
+    src/SynthEditor.cpp
     src/SynthShapes.cpp
     src/TransportBar.cpp
     src/ValueText.cpp)

@@ -38,6 +38,7 @@ add_executable(beatrix_gui_tests
     gui/EditorValuesTests.cpp
     gui/ChannelRackTests.cpp
     gui/GuiTestMain.cpp
+    gui/InstrumentEditorTests.cpp
     gui/MainComponentLayoutTests.cpp
     gui/MixerViewTests.cpp
     gui/RenameChannelTests.cpp
