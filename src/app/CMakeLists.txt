@@ -24,7 +24,8 @@ add_library(gui STATIC
     src/SampleManager.cpp
     src/SampleOverview.cpp
     src/StepCell.cpp
-    src/TransportBar.cpp)
+    src/TransportBar.cpp
+    src/ValueText.cpp)
 add_library(beatrix::gui ALIAS gui)
 set_target_properties(gui PROPERTIES OUTPUT_NAME beatrix_gui)
 

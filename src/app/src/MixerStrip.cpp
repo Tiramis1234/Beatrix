@@ -1,5 +1,6 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MixerStrip.h>
+#include <beatrix/gui/ValueText.h>
 #include <beatrix/model/InstrumentParams.h>
 
 namespace beatrix
@@ -15,15 +16,6 @@ constexpr int buttonHeight = 24;
 constexpr int buttonWidth = 28;
 constexpr int valueBoxHeight = 22;
 constexpr float nameFontHeight = 13.0F;
-
-juce::String decibelText(double decibels)
-{
-    if (decibels <= minGainDb)
-    {
-        return {juce::CharPointer_UTF8("-\xe2\x88\x9e dB")}; // minus infinity
-    }
-    return juce::String(decibels, 1) + " dB";
-}
 } // namespace
 
 MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex) : document_(document), channelIndex_(channelIndex)
