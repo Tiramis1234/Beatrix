@@ -2,11 +2,14 @@
 #include <beatrix/gui/InstrumentEditor.h>
 #include <beatrix/gui/InstrumentEditorWindows.h>
 #include <beatrix/gui/MainComponent.h>
+#include <beatrix/model/InstrumentParams.h>
 #include <beatrix/model/Project.h>
 #include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <cstdlib>
 
 #include "support/FakeTransport.h"
 
@@ -25,6 +28,29 @@ void clickTag(beatrix::ChannelRack& rack, int channel)
     tag->onClick();
 }
 
+void rename(beatrix::ProjectDocument& document, int channel, const juce::String& name)
+{
+    document.modify([channel, &name](beatrix::Project& project) { project.channel(channel).setName(name); });
+}
+
+void makeSynth(beatrix::ProjectDocument& document, int channel)
+{
+    document.modify([channel](beatrix::Project& project)
+                    { project.channel(channel).setInstrument(beatrix::InstrumentType::synth); });
+}
+
+void removeLastChannel(beatrix::ProjectDocument& document)
+{
+    document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(project.channelCount() - 1)); });
+}
+
+// The window the desktop shows in front of the others.
+juce::Component* frontWindow()
+{
+    auto& desktop = juce::Desktop::getInstance();
+    return desktop.getComponent(desktop.getNumComponents() - 1);
+}
+
 struct WindowsFixture
 {
     beatrix::ProjectDocument document;
@@ -36,7 +62,7 @@ struct WindowsFixture
 TEST_CASE("clicking_the_instrument_tag_opens_the_editor")
 {
     beatrix::MainComponent main;
-    main.document().modify([](beatrix::Project& project) { project.channel(2).setName("Hat"); });
+    rename(main.document(), 2, "Hat");
     const int windowsBefore = juce::TopLevelWindow::getNumTopLevelWindows();
 
     clickTag(main.channelRack(), 2);
@@ -49,11 +75,19 @@ TEST_CASE("clicking_the_instrument_tag_opens_the_editor")
     CHECK(editorIn(window)->channelIndex() == 2);
     CHECK(juce::TopLevelWindow::getNumTopLevelWindows() == windowsBefore + 1);
     CHECK(main.instrumentEditors().window(1) == nullptr);
+}
 
-    // A second click brings the same window back instead of opening another one.
+TEST_CASE("clicking_the_tag_again_keeps_one_window")
+{
+    beatrix::MainComponent main;
     clickTag(main.channelRack(), 2);
+    auto* window = main.instrumentEditors().window(2);
+    const int windowsAfterFirst = juce::TopLevelWindow::getNumTopLevelWindows();
+
+    clickTag(main.channelRack(), 2);
+
     CHECK(main.instrumentEditors().window(2) == window);
-    CHECK(juce::TopLevelWindow::getNumTopLevelWindows() == windowsBefore + 1);
+    CHECK(juce::TopLevelWindow::getNumTopLevelWindows() == windowsAfterFirst);
 }
 
 TEST_CASE("editor_window_fits_its_editor")
@@ -68,12 +102,46 @@ TEST_CASE("editor_window_fits_its_editor")
     CHECK(window->getContentComponent()->getHeight() == beatrix::InstrumentEditor::samplerHeight);
     CHECK_FALSE(window->isResizable());
     CHECK(window->getHeight() > beatrix::InstrumentEditor::samplerHeight); // plus the title bar
+}
 
-    // Switching to the synth makes the editor taller, and the window follows.
-    fixture.document.modify([](beatrix::Project& project)
-                            { project.channel(0).setInstrument(beatrix::InstrumentType::synth); });
+TEST_CASE("editor_window_follows_a_type_change")
+{
+    WindowsFixture fixture;
+    fixture.windows.open(0);
+    auto* window = fixture.windows.window(0);
+    REQUIRE(window != nullptr);
+
+    makeSynth(fixture.document, 0);
+
     CHECK(window->getContentComponent()->getHeight() == beatrix::InstrumentEditor::synthHeight);
     CHECK(window->getHeight() > beatrix::InstrumentEditor::synthHeight);
+}
+
+TEST_CASE("editor_window_opens_in_the_middle_of_the_screen")
+{
+    WindowsFixture fixture;
+
+    fixture.windows.open(5);
+
+    auto* window = fixture.windows.window(5);
+    REQUIRE(window != nullptr);
+    // The area of the monitor the window is on, without task bars, which is where JUCE centres a window.
+    const auto centre = window->getScreenBounds().getCentre();
+    const auto screenCentre = window->getParentMonitorArea().getCentre();
+    CHECK(std::abs(centre.x - screenCentre.x) <= 1);
+    CHECK(std::abs(centre.y - screenCentre.y) <= 1);
+}
+
+TEST_CASE("opening_an_open_editor_brings_it_to_the_front")
+{
+    WindowsFixture fixture;
+    fixture.windows.open(3);
+    fixture.windows.open(4);
+    REQUIRE(frontWindow() == fixture.windows.window(4));
+
+    fixture.windows.open(3);
+
+    CHECK(frontWindow() == fixture.windows.window(3));
 }
 
 TEST_CASE("closing_the_editor_window_hides_it_until_opened_again")
@@ -94,11 +162,15 @@ TEST_CASE("closing_the_editor_window_hides_it_until_opened_again")
 TEST_CASE("editor_window_title_follows_the_channel_name")
 {
     WindowsFixture fixture;
+    fixture.windows.open(0);
     fixture.windows.open(4);
 
-    fixture.document.modify([](beatrix::Project& project) { project.channel(4).setName("Clap"); });
+    rename(fixture.document, 0, "Kick");
+    rename(fixture.document, 4, "Clap");
 
+    REQUIRE(fixture.windows.window(0) != nullptr);
     REQUIRE(fixture.windows.window(4) != nullptr);
+    CHECK(fixture.windows.window(0)->getName() == "Kick");
     CHECK(fixture.windows.window(4)->getName() == "Clap");
 }
 
@@ -108,7 +180,7 @@ TEST_CASE("editor_window_closes_when_its_channel_is_removed")
     fixture.windows.open(6);
     fixture.windows.open(7);
 
-    fixture.document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(7)); });
+    removeLastChannel(fixture.document);
 
     CHECK(fixture.windows.window(7) == nullptr);
     CHECK(fixture.windows.window(6) != nullptr);
@@ -117,7 +189,7 @@ TEST_CASE("editor_window_closes_when_its_channel_is_removed")
 TEST_CASE("editor_window_of_a_missing_channel_does_not_open")
 {
     WindowsFixture fixture;
-    fixture.document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(7)); });
+    removeLastChannel(fixture.document);
 
     fixture.windows.open(7);
     fixture.windows.open(-1);
