@@ -22,9 +22,10 @@ public:
     // Advances by numSamples and writes the steps that start inside them; returns how many.
     // No allocation; events.size() >= 16 is always enough.
     int advance(int numSamples, std::span<StepEvent> events);
+    // The exact length of one step at the given tempo and the prepared sample rate, in samples.
+    [[nodiscard]] double stepLength(double tempo) const;
 
 private:
-    [[nodiscard]] double stepLength() const;
     [[nodiscard]] double nextStepStart() const;
 
     double sampleRate = 44100.0;
