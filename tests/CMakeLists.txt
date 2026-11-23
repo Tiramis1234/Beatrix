@@ -35,6 +35,7 @@ catch_discover_tests(beatrix_tests)
 add_executable(beatrix_gui_tests
     gui/AudioHostTests.cpp
     gui/AudioSettingsTests.cpp
+    gui/EditorStyleTests.cpp
     gui/EditorValuesTests.cpp
     gui/ChannelRackTests.cpp
     gui/GuiTestMain.cpp
@@ -42,6 +43,7 @@ add_executable(beatrix_gui_tests
     gui/InstrumentEditorWindowsTests.cpp
     gui/MainComponentLayoutTests.cpp
     gui/MixerViewTests.cpp
+    gui/ParameterCardTests.cpp
     gui/RenameChannelTests.cpp
     gui/SampleManagerTests.cpp
     gui/SampleOverviewTests.cpp

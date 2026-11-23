@@ -108,3 +108,49 @@ TEST_CASE("envelope_without_any_stage_length_keeps_only_the_sustain")
     CHECK(points.at(3) == juce::Point<float>(0.25F, 0.25F));
     CHECK(points.at(4) == juce::Point<float>(0.25F, 0.0F));
 }
+
+TEST_CASE("map_to_area_puts_zero_at_the_bottom_left")
+{
+    const juce::Rectangle<float> area(10.0F, 20.0F, 200.0F, 100.0F);
+
+    CHECK(beatrix::mapToArea({0.0F, 0.0F}, area) == juce::Point<float>(10.0F, 120.0F));
+    CHECK(beatrix::mapToArea({1.0F, 1.0F}, area) == juce::Point<float>(210.0F, 20.0F));
+    CHECK(beatrix::mapToArea({0.25F, 0.5F}, area) == juce::Point<float>(60.0F, 70.0F));
+}
+
+TEST_CASE("waveform_points_draw_four_cycles_across_the_area")
+{
+    // 256 points wide, so point n sits at x = 10 + n; the level fills 80% of the height around the middle (70).
+    const juce::Rectangle<float> area(10.0F, 20.0F, 256.0F, 100.0F);
+
+    const auto points = beatrix::waveformPoints(beatrix::Waveform::saw, area);
+
+    REQUIRE(points.size() == 257);
+    CHECK(points.at(0) == juce::Point<float>(10.0F, 110.0F));
+    CHECK(points.at(32).x == Approx(42.0));
+    CHECK(points.at(32).y == Approx(70.0));
+    CHECK(points.at(64) == juce::Point<float>(74.0F, 110.0F)); // the second cycle starts low again
+    CHECK(points.at(256).x == Approx(266.0));
+    CHECK(points.at(256).y == Approx(30.0)); // the last cycle ends at its peak
+}
+
+TEST_CASE("waveform_points_follow_the_waveform")
+{
+    const juce::Rectangle<float> area(0.0F, 0.0F, 256.0F, 100.0F);
+
+    const auto square = beatrix::waveformPoints(beatrix::Waveform::square, area);
+    CHECK(square.at(16).y == Approx(10.0));
+    CHECK(square.at(48).y == Approx(90.0));
+
+    const auto sine = beatrix::waveformPoints(beatrix::Waveform::sine, area);
+    CHECK(sine.at(0).y == Approx(50.0));
+    CHECK(sine.at(16).y == Approx(10.0));
+}
+
+TEST_CASE("path_through_joins_the_points_in_order")
+{
+    const auto path = beatrix::pathThrough({{5.0F, 5.0F}, {15.0F, 10.0F}, {25.0F, 5.0F}});
+
+    CHECK(path.getBounds() == juce::Rectangle<float>(5.0F, 5.0F, 20.0F, 5.0F));
+    CHECK(path.getCurrentPosition() == juce::Point<float>(25.0F, 5.0F));
+}

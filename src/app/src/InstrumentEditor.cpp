@@ -1,7 +1,8 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/EditorStyle.h>
 #include <beatrix/gui/InstrumentEditor.h>
 
-#include <utility>
+#include <functional>
 
 namespace beatrix
 {
@@ -13,8 +14,17 @@ constexpr int typeHeight = 28;
 constexpr int samplerTypeWidth = 86;
 constexpr int synthTypeWidth = 72;
 constexpr int typeGap = 4;
-constexpr float nameFontHeight = 18.0F;
-constexpr float subtitleFontHeight = 11.0F;
+
+const LabelStyle nameStyle{.typeface = BeatrixLookAndFeel::uiFontName,
+                           .height = 18.0F,
+                           .bold = true,
+                           .colour = colours::cream,
+                           .justification = juce::Justification::centredLeft};
+const LabelStyle subtitleStyle{.typeface = BeatrixLookAndFeel::monoFontName,
+                               .height = 11.0F,
+                               .bold = false,
+                               .colour = colours::muted,
+                               .justification = juce::Justification::centredRight};
 
 const juce::String samplerSubtitle(juce::CharPointer_UTF8("One-shot \xc2\xb7 a retrigger cuts the previous voice"));
 const juce::String synthSubtitle(
@@ -25,21 +35,14 @@ InstrumentEditor::InstrumentEditor(ProjectDocument& document, int channelIndex, 
     : document_(document), channelIndex_(channelIndex), sampler_(document, channelIndex, preview),
       synth_(document, channelIndex, preview)
 {
-    name_.setComponentID("channelName");
-    name_.setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::bold));
-    name_.setColour(juce::Label::textColourId, colours::cream);
-    name_.setBorderSize({});
-
-    samplerType_.setComponentID("typeSampler");
+    setComponentIds({{&name_, "channelName"},
+                     {&samplerType_, "typeSampler"},
+                     {&synthType_, "typeSynth"},
+                     {&subtitle_, "subtitle"}});
+    applyLabelStyle(name_, nameStyle);
+    applyLabelStyle(subtitle_, subtitleStyle);
     samplerType_.onClick = [this] { setInstrument(InstrumentType::sampler); };
-    synthType_.setComponentID("typeSynth");
     synthType_.onClick = [this] { setInstrument(InstrumentType::synth); };
-
-    subtitle_.setComponentID("subtitle");
-    subtitle_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, subtitleFontHeight, juce::Font::plain));
-    subtitle_.setColour(juce::Label::textColourId, colours::muted);
-    subtitle_.setJustificationType(juce::Justification::centredRight);
-    subtitle_.setBorderSize({});
 
     addAndMakeVisible(name_);
     addAndMakeVisible(samplerType_);
@@ -63,9 +66,9 @@ int InstrumentEditor::channelIndex() const
     return channelIndex_;
 }
 
-void InstrumentEditor::setSampleSources(StreamOpener open, SampleChooser choose)
+void InstrumentEditor::setSampleSources(const StreamOpener& open, const SampleChooser& choose)
 {
-    sampler_.setSampleSources(std::move(open), std::move(choose));
+    sampler_.setSampleSources(open, choose);
 }
 
 void InstrumentEditor::projectChanged(const Project& project)
@@ -90,14 +93,15 @@ void InstrumentEditor::projectChanged(const Project& project)
 
 void InstrumentEditor::setInstrument(InstrumentType type)
 {
-    document_.modify(
-        [this, type](Project& project)
+    // A named function, not a temporary in the call, so mutation testing reports only the call (ADR-0037).
+    const std::function<void(Project&)> write = [this, type](Project& project)
+    {
+        if (channelIndex_ < project.channelCount())
         {
-            if (channelIndex_ < project.channelCount())
-            {
-                project.channel(channelIndex_).setInstrument(type);
-            }
-        });
+            project.channel(channelIndex_).setInstrument(type);
+        }
+    };
+    document_.modify(write);
 }
 
 void InstrumentEditor::paint(juce::Graphics& g)

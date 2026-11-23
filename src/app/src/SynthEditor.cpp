@@ -1,12 +1,16 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/EditorStyle.h>
 #include <beatrix/gui/SynthEditor.h>
 #include <beatrix/gui/SynthShapes.h>
 #include <beatrix/gui/ValueText.h>
 
 #include <array>
-#include <cmath>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
+#include <memory>
+#include <utility>
+#include <vector>
 
 namespace beatrix
 {
@@ -25,226 +29,318 @@ constexpr int viewHeight = 160;
 constexpr int captionHeight = 18;
 constexpr int captionGap = 6;
 constexpr int sectionGap = 14;
-constexpr int viewInset = 12;
-constexpr int letterHeight = 14;
-constexpr float cornerSize = 6.0F;
+constexpr float viewInset = 12.0F;
+constexpr float letterHeight = 14.0F;
+constexpr float letterWidth = 14.0F;
 constexpr float strokeWidth = 2.0F;
 constexpr float fillAlpha = 0.15F;
-constexpr float waveHeight = 0.8F; // of half the view, so the peaks stay off the edges
-constexpr int cyclesShown = 4;
-constexpr int pointsPerCycle = 64;
-constexpr float smallFontHeight = 10.0F;
-constexpr float noteFontHeight = 14.0F;
-constexpr double attackMidpointMs = 250.0;
-constexpr double decayMidpointMs = 500.0;
-constexpr double minimumCutoffHz = 20.0;
-constexpr double maximumCutoffHz = 20000.0;
-constexpr double maximumAttackMs = 2000.0;
-constexpr double maximumDecayMs = 5000.0;
+constexpr std::size_t envelopeCards = 4; // the first row; cutoff, resonance and gain follow
 
 constexpr std::array<const char*, 4> waveformNames{"Sine", "Saw", "Square", "Triangle"};
+constexpr std::array<const char*, 4> stageLetters{"A", "D", "S", "R"};
 
-void setUpCaption(juce::Label& label, const juce::String& id, const juce::String& text,
-                  juce::Justification justification = juce::Justification::centredLeft)
+const LabelStyle captionStyle{.typeface = BeatrixLookAndFeel::monoFontName,
+                              .height = 10.0F,
+                              .bold = false,
+                              .colour = colours::muted,
+                              .justification = juce::Justification::centredLeft};
+const LabelStyle noteCaptionStyle{.typeface = BeatrixLookAndFeel::monoFontName,
+                                  .height = 10.0F,
+                                  .bold = false,
+                                  .colour = colours::muted,
+                                  .justification = juce::Justification::centredRight};
+const LabelStyle stageStyle{.typeface = BeatrixLookAndFeel::monoFontName,
+                            .height = 10.0F,
+                            .bold = false,
+                            .colour = colours::muted,
+                            .justification = juce::Justification::centred};
+const LabelStyle noteStyle{.typeface = BeatrixLookAndFeel::monoFontName,
+                           .height = 14.0F,
+                           .bold = true,
+                           .colour = colours::cream,
+                           .justification = juce::Justification::centred};
+
+const juce::String noteText("Note");
+const juce::String envelopeText("ENVELOPE");
+const juce::String filterText(juce::CharPointer_UTF8("FILTER \xc2\xb7 OUTPUT"));
+const juce::String amplitudeText("AMP ENVELOPE");
+
+juce::String resonanceText(double value)
 {
-    label.setComponentID(id);
-    label.setText(text, juce::dontSendNotification);
-    label.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, smallFontHeight, juce::Font::plain));
-    label.setColour(juce::Label::textColourId, colours::muted);
-    label.setJustificationType(justification);
-    label.setBorderSize({});
+    return {value, 2};
 }
 
-// The dark, outlined box both views draw in, with their caption in the top left corner. Returns the area left for
-// the shape.
-juce::Rectangle<float> paintViewBox(juce::Graphics& g, juce::Rectangle<float> bounds, const juce::String& caption)
+// One slider card of the synth: its texts, its range with the value half way along the slider (the geometric middle
+// makes the cutoff logarithmic, the arithmetic middle keeps a slider linear), and the parameter it edits. The
+// double-click value is the SynthParams default.
+struct CardSetup
 {
-    g.setColour(colours::graphite);
-    g.fillRoundedRectangle(bounds, cornerSize);
-    g.setColour(colours::line);
-    g.drawRoundedRectangle(bounds.reduced(0.5F), cornerSize, 1.0F);
+    const char* id;
+    const char* title;
+    const char* minimum; // UTF-8
+    const char* maximum;
+    double low;
+    double high;
+    double middle;
+    float SynthParams::* field;
+    juce::String (*text)(double);
+};
 
-    auto area = bounds.reduced(viewInset);
-    g.setColour(colours::muted);
-    g.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, smallFontHeight, juce::Font::plain));
-    g.drawText(caption, area.removeFromTop(captionHeight), juce::Justification::topLeft, false);
-    return area;
-}
-
-void setUpTimeCard(ParameterCard& card, double maximum, double midpoint, float reset)
-{
-    auto& slider = card.slider();
-    slider.setRange(0.0, maximum);
-    slider.setSkewFactorFromMidPoint(midpoint);
-    slider.setDoubleClickReturnValue(true, reset);
-    slider.textFromValueFunction = durationText;
-}
+const std::array<CardSetup, 7> cardSetups{{
+    {.id = "attack",
+     .title = "Attack",
+     .minimum = "0 ms",
+     .maximum = "2 s",
+     .low = 0.0,
+     .high = 2000.0,
+     .middle = 250.0,
+     .field = &SynthParams::attackMs,
+     .text = durationText},
+    {.id = "decay",
+     .title = "Decay",
+     .minimum = "0 ms",
+     .maximum = "5 s",
+     .low = 0.0,
+     .high = 5000.0,
+     .middle = 500.0,
+     .field = &SynthParams::decayMs,
+     .text = durationText},
+    {.id = "sustain",
+     .title = "Sustain",
+     .minimum = "0 %",
+     .maximum = "100 %",
+     .low = 0.0,
+     .high = 1.0,
+     .middle = 0.5,
+     .field = &SynthParams::sustain,
+     .text = percentText},
+    {.id = "release",
+     .title = "Release",
+     .minimum = "0 ms",
+     .maximum = "5 s",
+     .low = 0.0,
+     .high = 5000.0,
+     .middle = 500.0,
+     .field = &SynthParams::releaseMs,
+     .text = durationText},
+    {.id = "cutoff",
+     .title = "Cutoff",
+     .minimum = "20 Hz",
+     .maximum = "20 kHz",
+     .low = 20.0,
+     .high = 20000.0,
+     .middle = 632.455532,
+     .field = &SynthParams::cutoffHz,
+     .text = frequencyText},
+    {.id = "resonance",
+     .title = "Resonance",
+     .minimum = "0",
+     .maximum = "1",
+     .low = 0.0,
+     .high = 1.0,
+     .middle = 0.5,
+     .field = &SynthParams::resonance,
+     .text = resonanceText},
+    {.id = "synthGain",
+     .title = "Gain",
+     .minimum = "-\xe2\x88\x9e",
+     .maximum = "+6 dB",
+     .low = minGainDb,
+     .high = maxGainDb,
+     .middle = (minGainDb + maxGainDb) / 2.0,
+     .field = &SynthParams::gainDb,
+     .text = decibelText},
+}};
 } // namespace
+
+// The write is a named function, not a temporary in the call, so mutation testing reports only the call (ADR-0037).
+template <typename Change>
+void SynthEditor::edit(const Change& change)
+{
+    const std::function<void(Project&)> write = [this, &change](Project& project)
+    {
+        if (channelIndex_ >= project.channelCount())
+        {
+            return; // the channel is gone; its window is about to close
+        }
+        auto& channel = project.channel(channelIndex_);
+        auto params = channel.synth();
+        change(params);
+        channel.setSynth(params);
+    };
+    document_.modify(write);
+}
+
+SynthWaveformView::SynthWaveformView()
+{
+    setComponentIds({{&caption_, "waveformViewCaption"}});
+    applyLabelStyle(caption_, captionStyle);
+    addAndMakeVisible(caption_);
+    setWaveform(waveform_);
+}
 
 void SynthWaveformView::setWaveform(Waveform waveform)
 {
     waveform_ = waveform;
+    const auto name = juce::String(waveformNames.at(static_cast<std::size_t>(waveform))).toUpperCase();
+    const juce::String text = juce::String(juce::CharPointer_UTF8("WAVEFORM \xc2\xb7 ")) + name;
+    caption_.setText(text, juce::dontSendNotification);
     repaint();
+}
+
+juce::Rectangle<float> SynthWaveformView::shapeArea() const
+{
+    return getLocalBounds().toFloat().reduced(viewInset).withTrimmedTop(captionHeight);
 }
 
 void SynthWaveformView::paint(juce::Graphics& g)
 {
-    const auto name = juce::String(waveformNames.at(static_cast<std::size_t>(waveform_))).toUpperCase();
-    const auto area =
-        paintViewBox(g, getLocalBounds().toFloat(), juce::String(juce::CharPointer_UTF8("WAVEFORM \xc2\xb7 ")) + name);
-
+    paintPanel(g, getLocalBounds().toFloat(), colours::graphite);
+    const auto area = shapeArea();
     g.setColour(colours::line);
     g.drawHorizontalLine(juce::roundToInt(area.getCentreY()), area.getX(), area.getRight());
 
-    juce::Path wave;
-    const int points = cyclesShown * pointsPerCycle;
-    for (int point = 0; point <= points; ++point)
-    {
-        const double cycles = static_cast<double>(point) / pointsPerCycle;
-        // The last point closes the last cycle instead of starting a new one.
-        const double phase = point == points ? 1.0 - 1e-9 : cycles - std::floor(cycles);
-        const float x = area.getX() + (area.getWidth() * static_cast<float>(point) / static_cast<float>(points));
-        const float y = area.getCentreY() - (waveformLevel(waveform_, phase) * area.getHeight() * waveHeight / 2.0F);
-        if (point == 0)
-        {
-            wave.startNewSubPath(x, y);
-        }
-        else
-        {
-            wave.lineTo(x, y);
-        }
-    }
+    const auto wave = pathThrough(waveformPoints(waveform_, area));
+    const juce::PathStrokeType stroke(strokeWidth);
     g.setColour(colours::accent);
-    g.strokePath(wave, juce::PathStrokeType(strokeWidth));
+    g.strokePath(wave, stroke);
+}
+
+void SynthWaveformView::resized()
+{
+    caption_.setBounds(getLocalBounds().reduced(juce::roundToInt(viewInset)).removeFromTop(captionHeight));
+}
+
+EnvelopeView::EnvelopeView()
+{
+    setComponentIds({{&caption_, "envelopeViewCaption"},
+                     {&stageNames_.at(0), "stageAttack"},
+                     {&stageNames_.at(1), "stageDecay"},
+                     {&stageNames_.at(2), "stageSustain"},
+                     {&stageNames_.at(3), "stageRelease"}});
+    applyLabelStyle(caption_, captionStyle);
+    caption_.setText(amplitudeText, juce::dontSendNotification);
+    addAndMakeVisible(caption_);
+    for (std::size_t stage = 0; stage < stageNames_.size(); ++stage)
+    {
+        auto& name = stageNames_.at(stage);
+        applyLabelStyle(name, stageStyle);
+        const juce::String letter(stageLetters.at(stage));
+        name.setText(letter, juce::dontSendNotification);
+        addAndMakeVisible(name);
+    }
 }
 
 void EnvelopeView::setParams(const SynthParams& params)
 {
     params_ = params;
+    placeStageNames();
     repaint();
+}
+
+juce::Rectangle<float> EnvelopeView::shapeArea() const
+{
+    return getLocalBounds().toFloat().reduced(viewInset).withTrimmedTop(captionHeight).withTrimmedBottom(letterHeight);
 }
 
 void EnvelopeView::paint(juce::Graphics& g)
 {
-    auto area = paintViewBox(g, getLocalBounds().toFloat(), "AMP ENVELOPE");
-    const auto letters = area.removeFromBottom(letterHeight);
-
-    // From 0..1 with y up to the pixels of the area.
-    auto mapped = envelopePoints(params_);
-    for (auto& corner : mapped)
+    paintPanel(g, getLocalBounds().toFloat(), colours::graphite);
+    const auto area = shapeArea();
+    std::vector<juce::Point<float>> corners;
+    for (const auto& corner : envelopePoints(params_))
     {
-        corner = {area.getX() + (corner.x * area.getWidth()), area.getBottom() - (corner.y * area.getHeight())};
+        corners.push_back(mapToArea(corner, area));
     }
 
-    juce::Path shape;
-    shape.startNewSubPath(mapped.front());
-    for (std::size_t index = 1; index < mapped.size(); ++index)
-    {
-        shape.lineTo(mapped.at(index));
-    }
-    auto filled = shape;
-    filled.closeSubPath();
+    // Filling closes the path from the end of the release back to the start.
+    const auto shape = pathThrough(corners);
     g.setColour(colours::accent.withAlpha(fillAlpha));
-    g.fillPath(filled);
+    g.fillPath(shape);
+    const juce::PathStrokeType stroke(strokeWidth);
     g.setColour(colours::accent);
-    g.strokePath(shape, juce::PathStrokeType(strokeWidth));
+    g.strokePath(shape, stroke);
+}
 
-    // A, D, S and R under the middle of their stage.
-    g.setColour(colours::muted);
-    g.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, smallFontHeight, juce::Font::plain));
-    constexpr std::array<const char*, 4> stageNames{"A", "D", "S", "R"};
-    for (std::size_t stage = 0; stage < stageNames.size(); ++stage)
+void EnvelopeView::resized()
+{
+    caption_.setBounds(getLocalBounds().reduced(juce::roundToInt(viewInset)).removeFromTop(captionHeight));
+    placeStageNames();
+}
+
+// Each name sits under the middle of its stage, just below the shape.
+void EnvelopeView::placeStageNames()
+{
+    const auto area = shapeArea();
+    const auto corners = envelopePoints(params_);
+    for (std::size_t stage = 0; stage < stageNames_.size(); ++stage)
     {
-        const float middle = (mapped.at(stage).x + mapped.at(stage + 1).x) / 2.0F;
-        g.drawText(stageNames.at(stage), letters.withX(middle - (letterHeight / 2.0F)).withWidth(letterHeight),
-                   juce::Justification::centred, false);
+        const float middle = (corners.at(stage).x + corners.at(stage + 1).x) / 2.0F;
+        const float centre = area.getX() + (middle * area.getWidth());
+        const juce::Rectangle<float> bounds(centre - (letterWidth / 2.0F), area.getBottom(), letterWidth, letterHeight);
+        stageNames_.at(stage).setBounds(bounds.toNearestInt());
     }
 }
 
 SynthEditor::SynthEditor(ProjectDocument& document, int channelIndex, Transport& preview)
-    : document_(document), channelIndex_(channelIndex), preview_(preview), attack_("attack", "Attack", "0 ms", "2 s"),
-      decay_("decay", "Decay", "0 ms", "5 s"), sustain_("sustain", "Sustain", "0 %", "100 %"),
-      release_("release", "Release", "0 ms", "5 s"), cutoff_("cutoff", "Cutoff", "20 Hz", "20 kHz"),
-      resonance_("resonance", "Resonance", "0", "1"),
-      gain_("synthGain", "Gain", juce::CharPointer_UTF8("-\xe2\x88\x9e"), "+6 dB")
+    : document_(document), channelIndex_(channelIndex), preview_(preview)
 {
-    setComponentID("synthEditor");
-    const SynthParams defaults;
+    setComponentIds({{this, "synthEditor"},
+                     {&noteCaption_, "noteCaption"},
+                     {&noteDown_, "noteDown"},
+                     {&note_, "note"},
+                     {&noteUp_, "noteUp"},
+                     {&previewButton_, "synthPreview"},
+                     {&waveformView_, "waveformView"},
+                     {&envelopeView_, "envelopeView"},
+                     {&envelopeCaption_, "envelopeCaption"},
+                     {&filterCaption_, "filterCaption"}});
 
     for (std::size_t index = 0; index < waveforms_.size(); ++index)
     {
         auto& button = waveforms_.at(index);
         const juce::String name(waveformNames.at(index));
+        const juce::String id = "waveform" + name;
         button.setButtonText(name);
-        button.setComponentID("waveform" + name);
+        button.setComponentID(id);
         button.onClick = [this, index]
         { edit([index](SynthParams& params) { params.waveform = static_cast<Waveform>(index); }); };
         addAndMakeVisible(button);
     }
 
-    setUpCaption(noteCaption_, "noteCaption", "Note", juce::Justification::centredRight);
-    note_.setComponentID("note");
-    note_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, noteFontHeight, juce::Font::bold));
-    note_.setColour(juce::Label::textColourId, colours::cream);
-    note_.setJustificationType(juce::Justification::centred);
-    noteDown_.setComponentID("noteDown");
+    applyLabelStyle(noteCaption_, noteCaptionStyle);
+    applyLabelStyle(note_, noteStyle);
+    applyLabelStyle(envelopeCaption_, captionStyle);
+    applyLabelStyle(filterCaption_, captionStyle);
+    noteCaption_.setText(noteText, juce::dontSendNotification);
+    envelopeCaption_.setText(envelopeText, juce::dontSendNotification);
+    filterCaption_.setText(filterText, juce::dontSendNotification);
     noteDown_.onClick = [this] { edit([](SynthParams& params) { --params.note; }); };
-    noteUp_.setComponentID("noteUp");
     noteUp_.onClick = [this] { edit([](SynthParams& params) { ++params.note; }); };
-    previewButton_.setComponentID("synthPreview");
     previewButton_.setColour(juce::TextButton::buttonColourId, colours::cream);
     previewButton_.setColour(juce::TextButton::textColourOffId, colours::graphite);
     previewButton_.onClick = [this] { preview_.previewChannel(channelIndex_); };
 
-    waveformView_.setComponentID("waveformView");
-    envelopeView_.setComponentID("envelopeView");
-    setUpCaption(envelopeCaption_, "envelopeCaption", "ENVELOPE");
-    setUpCaption(filterCaption_, "filterCaption", juce::CharPointer_UTF8("FILTER \xc2\xb7 OUTPUT"));
+    const SynthParams defaults;
+    for (const auto& setup : cardSetups)
+    {
+        const juce::String minimum = juce::String::fromUTF8(setup.minimum);
+        auto card = std::make_unique<ParameterCard>(setup.id, setup.title, minimum, setup.maximum);
+        auto& slider = card->slider();
+        slider.setRange(setup.low, setup.high);
+        slider.setSkewFactorFromMidPoint(setup.middle);
+        slider.setDoubleClickReturnValue(true, defaults.*setup.field);
+        slider.textFromValueFunction = setup.text;
+        const std::function<void(double)> onChange = [this, field = setup.field](double value)
+        { edit([field, value](SynthParams& params) { params.*field = static_cast<float>(value); }); };
+        card->setOnChange(onChange);
+        addAndMakeVisible(*card);
+        cards_.push_back(std::move(card));
+    }
 
-    setUpTimeCard(attack_, maximumAttackMs, attackMidpointMs, defaults.attackMs);
-    attack_.onChange = [this](double value)
-    { edit([value](SynthParams& params) { params.attackMs = static_cast<float>(value); }); };
-    setUpTimeCard(decay_, maximumDecayMs, decayMidpointMs, defaults.decayMs);
-    decay_.onChange = [this](double value)
-    { edit([value](SynthParams& params) { params.decayMs = static_cast<float>(value); }); };
-    setUpTimeCard(release_, maximumDecayMs, decayMidpointMs, defaults.releaseMs);
-    release_.onChange = [this](double value)
-    { edit([value](SynthParams& params) { params.releaseMs = static_cast<float>(value); }); };
-
-    auto& sustain = sustain_.slider();
-    sustain.setRange(0.0, 1.0);
-    sustain.setDoubleClickReturnValue(true, defaults.sustain);
-    sustain.textFromValueFunction = percentText;
-    sustain_.onChange = [this](double value)
-    { edit([value](SynthParams& params) { params.sustain = static_cast<float>(value); }); };
-
-    auto& cutoff = cutoff_.slider();
-    cutoff.setRange(minimumCutoffHz, maximumCutoffHz);
-    // Logarithmic: the geometric middle of the range sits half way.
-    cutoff.setSkewFactorFromMidPoint(std::sqrt(minimumCutoffHz * maximumCutoffHz));
-    cutoff.setDoubleClickReturnValue(true, defaults.cutoffHz);
-    cutoff.textFromValueFunction = frequencyText;
-    cutoff_.onChange = [this](double value)
-    { edit([value](SynthParams& params) { params.cutoffHz = static_cast<float>(value); }); };
-
-    auto& resonance = resonance_.slider();
-    resonance.setRange(0.0, 1.0);
-    resonance.setDoubleClickReturnValue(true, defaults.resonance);
-    resonance.textFromValueFunction = [](double value) { return juce::String(value, 2); };
-    resonance_.onChange = [this](double value)
-    { edit([value](SynthParams& params) { params.resonance = static_cast<float>(value); }); };
-
-    auto& gain = gain_.slider();
-    gain.setRange(minGainDb, maxGainDb);
-    gain.setDoubleClickReturnValue(true, defaults.gainDb);
-    gain.textFromValueFunction = decibelText;
-    gain_.onChange = [this](double value)
-    { edit([value](SynthParams& params) { params.gainDb = static_cast<float>(value); }); };
-
-    for (auto* child : std::initializer_list<juce::Component*>{&noteCaption_, &noteDown_, &note_, &noteUp_,
-                                                               &previewButton_, &waveformView_, &envelopeView_,
-                                                               &envelopeCaption_, &filterCaption_, &attack_, &decay_,
-                                                               &sustain_, &release_, &cutoff_, &resonance_, &gain_})
+    for (auto* child :
+         std::initializer_list<juce::Component*>{&noteCaption_, &noteDown_, &note_, &noteUp_, &previewButton_,
+                                                 &waveformView_, &envelopeView_, &envelopeCaption_, &filterCaption_})
     {
         addAndMakeVisible(child);
     }
@@ -258,32 +354,14 @@ void SynthEditor::refresh(const Channel& channel)
         waveforms_.at(index).setToggleState(params.waveform == static_cast<Waveform>(index),
                                             juce::dontSendNotification);
     }
-    note_.setText(noteName(params.note), juce::dontSendNotification);
+    const juce::String note = noteName(params.note);
+    note_.setText(note, juce::dontSendNotification);
     waveformView_.setWaveform(params.waveform);
     envelopeView_.setParams(params);
-    attack_.setValue(params.attackMs);
-    decay_.setValue(params.decayMs);
-    sustain_.setValue(params.sustain);
-    release_.setValue(params.releaseMs);
-    cutoff_.setValue(params.cutoffHz);
-    resonance_.setValue(params.resonance);
-    gain_.setValue(params.gainDb);
-}
-
-void SynthEditor::edit(const std::function<void(SynthParams&)>& change)
-{
-    document_.modify(
-        [this, &change](Project& project)
-        {
-            if (channelIndex_ >= project.channelCount())
-            {
-                return; // the channel is gone; its window is about to close
-            }
-            auto& channel = project.channel(channelIndex_);
-            auto params = channel.synth();
-            change(params);
-            channel.setSynth(params);
-        });
+    for (std::size_t index = 0; index < cards_.size(); ++index)
+    {
+        cards_.at(index)->setValue(params.*cardSetups.at(index).field);
+    }
 }
 
 void SynthEditor::resized()
@@ -310,22 +388,22 @@ void SynthEditor::resized()
     views.removeFromLeft(gap);
     envelopeView_.setBounds(views);
 
-    // Two rows of cards with a caption each: four envelope cards, then three for the filter and the output.
-    const auto layOutRow = [&area](juce::Label& caption, std::initializer_list<ParameterCard*> cards)
+    // Two rows of cards with a caption each: the envelope, then the filter and the output.
+    const auto layOutRow = [this, &area](juce::Label& caption, std::size_t first, std::size_t last)
     {
         area.removeFromTop(sectionGap);
         caption.setBounds(area.removeFromTop(captionHeight));
         area.removeFromTop(captionGap);
         auto cardRow = area.removeFromTop(ParameterCard::preferredHeight);
-        const auto count = static_cast<int>(cards.size());
+        const auto count = static_cast<int>(last - first);
         const int width = (cardRow.getWidth() - (gap * (count - 1))) / count;
-        for (auto* card : cards)
+        for (std::size_t index = first; index < last; ++index)
         {
-            card->setBounds(cardRow.removeFromLeft(width));
+            cards_.at(index)->setBounds(cardRow.removeFromLeft(width));
             cardRow.removeFromLeft(gap);
         }
     };
-    layOutRow(envelopeCaption_, {&attack_, &decay_, &sustain_, &release_});
-    layOutRow(filterCaption_, {&cutoff_, &resonance_, &gain_});
+    layOutRow(envelopeCaption_, 0, envelopeCards);
+    layOutRow(filterCaption_, envelopeCards, cards_.size());
 }
 } // namespace beatrix

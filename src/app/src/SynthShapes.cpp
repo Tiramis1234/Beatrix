@@ -8,20 +8,9 @@ namespace
 {
 constexpr float sustainWidth = 0.25F;
 constexpr float stagesWidth = 1.0F - sustainWidth;
-
-float triangleLevel(double phase)
-{
-    // Rises from 0 to 1 in the first quarter, falls to -1 by three quarters and comes back to 0.
-    if (phase < 0.25)
-    {
-        return static_cast<float>(4.0 * phase);
-    }
-    if (phase < 0.75)
-    {
-        return static_cast<float>(2.0 - (4.0 * phase));
-    }
-    return static_cast<float>((4.0 * phase) - 4.0);
-}
+constexpr int cyclesShown = 4;
+constexpr int pointsPerCycle = 64;
+constexpr float waveHeight = 0.8F;
 } // namespace
 
 float waveformLevel(Waveform waveform, double phase)
@@ -35,7 +24,8 @@ float waveformLevel(Waveform waveform, double phase)
     case Waveform::square:
         return phase < 0.5 ? 1.0F : -1.0F;
     case Waveform::triangle:
-        return triangleLevel(phase);
+        // 0 at the start, 1 at a quarter, -1 at three quarters.
+        return static_cast<float>(1.0 - (4.0 * std::abs(std::fmod(phase + 0.25, 1.0) - 0.5)));
     }
     return 0.0F; // GCOVR_EXCL_LINE: every Waveform is handled above
 }
@@ -53,5 +43,37 @@ std::array<juce::Point<float>, 5> envelopePoints(const SynthParams& params)
              {decayEnd, params.sustain},
              {releaseStart, params.sustain},
              {releaseEnd, 0.0F}}};
+}
+
+juce::Point<float> mapToArea(juce::Point<float> normalised, juce::Rectangle<float> area)
+{
+    return {area.getX() + (normalised.x * area.getWidth()), area.getBottom() - (normalised.y * area.getHeight())};
+}
+
+std::vector<juce::Point<float>> waveformPoints(Waveform waveform, juce::Rectangle<float> area)
+{
+    constexpr int pointCount = cyclesShown * pointsPerCycle;
+    std::vector<juce::Point<float>> points;
+    for (int point = 0; point <= pointCount; ++point)
+    {
+        const double cycles = static_cast<double>(point) / pointsPerCycle;
+        // The last point ends the last cycle instead of starting a new one.
+        const double phase = point == pointCount ? 1.0 : cycles - std::floor(cycles);
+        const float level = waveformLevel(waveform, phase) * waveHeight;
+        const float x = static_cast<float>(point) / static_cast<float>(pointCount);
+        points.push_back(mapToArea({x, (level + 1.0F) / 2.0F}, area));
+    }
+    return points;
+}
+
+juce::Path pathThrough(const std::vector<juce::Point<float>>& points)
+{
+    juce::Path path;
+    path.startNewSubPath(points.front());
+    for (const auto& point : points)
+    {
+        path.lineTo(point); // the first one adds nothing visible
+    }
+    return path;
 }
 } // namespace beatrix

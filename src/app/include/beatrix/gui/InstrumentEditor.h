@@ -33,7 +33,7 @@ public:
 
     [[nodiscard]] int channelIndex() const;
     // How the sampler view reads and chooses sample files; see SamplerEditor::setSampleSources.
-    void setSampleSources(StreamOpener open, SampleChooser choose);
+    void setSampleSources(const StreamOpener& open, const SampleChooser& choose);
 
     void paint(juce::Graphics& g) override;
     void resized() override;

@@ -158,3 +158,32 @@ TEST_CASE("sample_info_text_shows_rate_channels_and_length")
 
     CHECK(beatrix::sampleInfoText({}).isEmpty()); // no sample, no info
 }
+
+TEST_CASE("peak_bars_share_the_width_and_centre_on_the_middle")
+{
+    const juce::Rectangle<float> area(10.0F, 20.0F, 40.0F, 100.0F);
+
+    const auto bars = beatrix::peakBars({1.0F, 0.5F, 0.0F, 1.5F}, area, 2.0F);
+
+    // Four slots of 10, each bar 2 narrower; a peak above 1 is as tall as the area.
+    REQUIRE(bars.size() == 4);
+    CHECK(bars.at(0) == juce::Rectangle<float>(10.0F, 20.0F, 8.0F, 100.0F));
+    CHECK(bars.at(1) == juce::Rectangle<float>(20.0F, 45.0F, 8.0F, 50.0F));
+    CHECK(bars.at(2) == juce::Rectangle<float>(30.0F, 70.0F, 8.0F, 0.0F));
+    CHECK(bars.at(3) == juce::Rectangle<float>(40.0F, 20.0F, 8.0F, 100.0F));
+    CHECK(beatrix::peakBars({}, area, 2.0F).empty());
+}
+
+TEST_CASE("overview_peak_holds_a_positive_maximum")
+{
+    // Silence then a rise to 0.5 in one bar: the bar's lowest sample is 0, its highest 0.5.
+    juce::AudioBuffer<float> mono(1, 4);
+    mono.clear();
+    mono.setSample(0, 3, 0.5F);
+    OneFile file(wavOf(mono, 48000.0));
+
+    const auto overview = beatrix::readSampleOverview(file.opener(), "sample.wav", 1);
+
+    REQUIRE(overview.peaks.size() == 1);
+    CHECK(overview.peaks.at(0) == Catch::Approx(0.5).margin(1e-6));
+}

@@ -18,21 +18,22 @@ public:
                   const juce::String& maximumText);
 
     juce::Slider& slider();      // set its range and textFromValueFunction before the first setValue()
-    void setValue(double value); // shows the value without calling onChange
+    void setValue(double value); // moves the slider and shows the value, without calling the change handler
 
-    std::function<void(double value)> onChange; // the user moved the slider
+    // Called with the value whenever the user moves the slider. The value label follows setValue() only, so the owner
+    // shows the stored value once it has written it.
+    void setOnChange(const std::function<void(double value)>& handler);
 
     void paint(juce::Graphics& g) override;
     void resized() override;
 
 private:
-    void showValue();
-
     juce::Label title_;
     juce::Label value_;
+    juce::Slider slider_;
     juce::Label minimum_;
     juce::Label maximum_;
-    juce::Slider slider_;
+    std::function<void(double value)> onChange_;
 
     JUCE_LEAK_DETECTOR(ParameterCard)
 };

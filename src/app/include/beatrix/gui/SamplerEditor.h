@@ -15,15 +15,18 @@
 
 namespace beatrix
 {
-// Asks the user for a sample file and calls onChosen with its full path; a cancelled choice calls nothing. The
-// default one opens a juce::FileChooser; tests inject one that answers at once.
+// Asks the user for a sample file and calls onChosen with its full path, or with an empty path when the user cancels.
+// The default one opens a juce::FileChooser; tests inject one that answers at once.
 using SampleChooser = std::function<void(const std::function<void(const juce::String& path)>& onChosen)>;
 
-// The waveform of the loaded sample as bars of its peaks, centred on the middle line.
+// The waveform of the loaded sample as bars of its peaks (peakBars), centred on the middle line.
 class SampleWaveformView final : public juce::Component
 {
 public:
-    void setPeaks(std::vector<float> peaks);
+    static constexpr float barInset = 16.0F; // keeps the loudest bar off the edges
+    static constexpr float barGap = 2.0F;
+
+    void setPeaks(const std::vector<float>& peaks);
     void paint(juce::Graphics& g) override;
 
 private:
@@ -43,7 +46,7 @@ public:
     SamplerEditor(ProjectDocument& document, int channelIndex, Transport& preview);
 
     // Replaces how files are read and chosen, and reads the shown file again with the new opener.
-    void setSampleSources(StreamOpener open, SampleChooser choose);
+    void setSampleSources(const StreamOpener& open, const SampleChooser& choose);
     void refresh(const Channel& channel); // shows the channel without writing back
 
     void paint(juce::Graphics& g) override;
@@ -52,8 +55,9 @@ public:
 private:
     void chooseWithDialog(const std::function<void(const juce::String& path)>& onChosen);
     void loadSample();
-    void edit(const std::function<void(SamplerParams&)>& change); // writes the changed params through the document
-    void showSample();                                            // reads the file the shown path names
+    template <typename Change>
+    void edit(const Change& change); // writes the changed SamplerParams through the document
+    void showSample();               // reads the file the shown path names
 
     ProjectDocument& document_;
     int channelIndex_;

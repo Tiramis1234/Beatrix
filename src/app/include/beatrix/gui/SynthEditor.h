@@ -9,32 +9,49 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
-#include <functional>
+#include <memory>
+#include <vector>
 
 namespace beatrix
 {
-// A few cycles of the selected waveform.
+// Four cycles of the selected waveform (waveformPoints) over a centre line, with "WAVEFORM · SAW" above them.
 class SynthWaveformView final : public juce::Component
 {
 public:
+    SynthWaveformView();
+
     void setWaveform(Waveform waveform);
+    [[nodiscard]] juce::Rectangle<float> shapeArea() const; // where the cycles are drawn
+
     void paint(juce::Graphics& g) override;
+    void resized() override;
 
 private:
     Waveform waveform_ = Waveform::saw;
+    juce::Label caption_;
 
     JUCE_LEAK_DETECTOR(SynthWaveformView)
 };
 
-// The shape of the amp envelope with its attack, decay, sustain and release.
+// The shape of the amp envelope (envelopePoints), filled below its outline, with "AMP ENVELOPE" above it and the
+// names A, D, S and R under the middle of their stage.
 class EnvelopeView final : public juce::Component
 {
 public:
+    EnvelopeView();
+
     void setParams(const SynthParams& params);
+    [[nodiscard]] juce::Rectangle<float> shapeArea() const; // where the shape is drawn
+
     void paint(juce::Graphics& g) override;
+    void resized() override;
 
 private:
+    void placeStageNames();
+
     SynthParams params_;
+    juce::Label caption_;
+    std::array<juce::Label, 4> stageNames_;
 
     JUCE_LEAK_DETECTOR(EnvelopeView)
 };
@@ -52,7 +69,8 @@ public:
     void resized() override;
 
 private:
-    void edit(const std::function<void(SynthParams&)>& change); // writes the changed params through the document
+    template <typename Change>
+    void edit(const Change& change); // writes the changed SynthParams through the document
 
     ProjectDocument& document_;
     int channelIndex_;
@@ -68,13 +86,7 @@ private:
     EnvelopeView envelopeView_;
     juce::Label envelopeCaption_;
     juce::Label filterCaption_;
-    ParameterCard attack_;
-    ParameterCard decay_;
-    ParameterCard sustain_;
-    ParameterCard release_;
-    ParameterCard cutoff_;
-    ParameterCard resonance_;
-    ParameterCard gain_;
+    std::vector<std::unique_ptr<ParameterCard>> cards_; // attack, decay, sustain, release, cutoff, resonance, gain
 
     JUCE_LEAK_DETECTOR(SynthEditor)
 };
