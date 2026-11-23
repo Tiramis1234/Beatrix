@@ -129,13 +129,11 @@ void EnvelopeView::paint(juce::Graphics& g)
     auto area = paintViewBox(g, getLocalBounds().toFloat(), "AMP ENVELOPE");
     const auto letters = area.removeFromBottom(letterHeight);
 
-    const auto corners = envelopePoints(params_);
-    std::array<juce::Point<float>, corners.size()> mapped{};
-    for (std::size_t index = 0; index < corners.size(); ++index)
+    // From 0..1 with y up to the pixels of the area.
+    auto mapped = envelopePoints(params_);
+    for (auto& corner : mapped)
     {
-        const auto& corner = corners.at(index);
-        mapped.at(index) = {area.getX() + (corner.x * area.getWidth()),
-                            area.getBottom() - (corner.y * area.getHeight())};
+        corner = {area.getX() + (corner.x * area.getWidth()), area.getBottom() - (corner.y * area.getHeight())};
     }
 
     juce::Path shape;

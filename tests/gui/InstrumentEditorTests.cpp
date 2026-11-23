@@ -34,7 +34,8 @@ juce::Component* findById(juce::Component& root, const juce::String& id)
     }
     for (auto* child : root.getChildren())
     {
-        if (auto* found = findById(*child, id))
+        auto* found = findById(*child, id);
+        if (found != nullptr)
         {
             return found;
         }

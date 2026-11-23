@@ -52,7 +52,7 @@ juce::String frequencyText(double hertz)
 
 juce::String noteName(int midiNote)
 {
-    const auto name = noteNames.at(static_cast<std::size_t>(midiNote % notesPerOctave));
-    return juce::String(name) + juce::String((midiNote / notesPerOctave) - 1);
+    const juce::String name(noteNames.at(static_cast<std::size_t>(midiNote % notesPerOctave)));
+    return name + juce::String((midiNote / notesPerOctave) - 1);
 }
 } // namespace beatrix
