@@ -29,8 +29,8 @@ Condensed from [docs/status.md](docs/status.md), which is the source of truth.
 | Area   | Done | Planned |
 | ------ | ---- | ------- |
 | Model  | Tempo and 16-step patterns with up to 8 channels, change notifications, channel names and instruments, mixer track state | Save and open `.btx` projects |
-| Engine | Sample-accurate step clock, instrument interface and render, lock-free project snapshots, channel and master volume, pan, mute and solo | Sampler, synth, WAV export |
-| GUI    | Main window layout, look and feel with embedded fonts, play, stop and tempo controls | Step grid, mixer strips and meters, instrument editors, audio settings, playback through the device |
+| Engine | Sample-accurate step clock, instrument interface and render, lock-free project snapshots, channel and master volume, pan, mute and solo, channel preview | Sampler, synth, WAV export |
+| GUI    | Main window layout, look and feel with embedded fonts, play, stop and tempo controls, instrument editors | Step grid, mixer strips and meters, audio settings, playback through the device |
 
 ## Architecture
 
