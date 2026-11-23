@@ -19,6 +19,7 @@ add_library(gui STATIC
     src/ChannelRack.cpp
     src/EngineTransport.cpp
     src/InstrumentEditor.cpp
+    src/InstrumentEditorWindows.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp

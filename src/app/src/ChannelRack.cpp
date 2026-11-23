@@ -128,6 +128,11 @@ juce::Label& ChannelRack::channelName(int channel)
     return *rows_.at(static_cast<std::size_t>(channel)).name;
 }
 
+void ChannelRack::setInstrumentTagHandler(std::function<void(int channel)> handler)
+{
+    onInstrumentTag_ = std::move(handler);
+}
+
 void ChannelRack::resized()
 {
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
@@ -278,6 +283,13 @@ void ChannelRack::rebuildRows(const Project& project)
         row.name->onTextChange = [this, channel] { renameChannel(channel); };
 
         row.tag = std::make_unique<InstrumentTag>();
+        row.tag->onClick = [this, channel]
+        {
+            if (onInstrumentTag_ != nullptr)
+            {
+                onInstrumentTag_(channel);
+            }
+        };
 
         for (int step = 0; step < stepsPerPattern; ++step)
         {
