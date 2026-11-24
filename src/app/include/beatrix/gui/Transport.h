@@ -16,6 +16,5 @@ public:
     virtual void stop() = 0;
     [[nodiscard]] virtual bool isPlaying() const = 0;
     [[nodiscard]] virtual int playheadStep() const = 0; // −1 when stopped
-    virtual void previewChannel(int channelIndex) = 0;  // plays the channel once, also while stopped (#43)
 };
 } // namespace beatrix

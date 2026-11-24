@@ -11,7 +11,6 @@
 
 #include <array>
 #include <atomic>
-#include <cstdint>
 #include <memory>
 
 namespace beatrix
@@ -46,11 +45,6 @@ public:
     // The step (0 to 15) that started last, 0 right after play(), or -1 when stopped. After a quick stop() and play()
     // it may show the previous step until the next block starts.
     [[nodiscard]] int playheadStep() const;
-    // Plays the channel once outside the pattern (ADR-0037): its instrument gets noteOn at the start of the next block
-    // and noteOff one step later, or at the next step while playing. It also sounds while stopped: then only the
-    // previewed channels render, through their mixer track, until stop(). Lock-free; an invalid index, a channel the
-    // project does not have and a channel without an instrument are ignored.
-    void previewChannel(int channelIndex);
     // Clears the first numSamples samples of the buffer, then writes the mix to its channels 0 and 1: every instrument
     // renders into its own buffer, the volume of its channel is applied, the channels are summed and the master volume
     // is applied last. numSamples must not exceed the block size given to prepare() or the buffer's size. A block may
@@ -73,14 +67,10 @@ private:
     void resetMixer();
     void clearChannelBuffers(int numSamples);
     void renderSegment(int start, int end);
-    void mixChannels(juce::AudioBuffer<float>& buffer, int numSamples, bool previewsOnly);
+    void mixChannels(juce::AudioBuffer<float>& buffer, int numSamples);
     void updateInstruments();
     void startStep(int step);
     void releaseGates();
-    void endPreviews();
-    void startPreviews(std::uint32_t requests);
-    void renderPreviews(juce::AudioBuffer<float>& buffer, int numSamples, std::uint32_t requests);
-    void renderPreview(int channel, int numSamples);
 
     // Message thread
     double sampleRate = 44100.0; // the same defaults as StepClock, until prepare() is called
@@ -91,12 +81,9 @@ private:
     // Audio thread, apart from the atomics
     const State* current = nullptr; // the snapshot of the block being rendered
     std::atomic<bool> playing{false};
-    std::atomic<bool> restartRequested{false};     // set by stop(), handled at the start of the next render()
-    std::atomic<int> playhead{-1};                 // the step that started last; only meaningful while playing
-    std::atomic<std::uint32_t> previewRequests{0}; // one bit per channel, set by previewChannel()
+    std::atomic<bool> restartRequested{false}; // set by stop(), handled at the start of the next render()
+    std::atomic<int> playhead{-1};             // the step that started last; only meaningful while playing
     StepClock clock;
-    std::array<bool, Project::maxChannels> previewing{}; // previewed since the last stop, so it renders while stopped
-    std::array<int, Project::maxChannels> previewGateLeft{}; // samples until a stopped preview's noteOff
     std::array<juce::AudioBuffer<float>, Project::maxChannels> channelBuffers; // stereo, one block each
     std::array<MixerTrackProcessor, Project::maxChannels> channelProcessors;
     MixerTrackProcessor masterProcessor{false};

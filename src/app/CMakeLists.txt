@@ -15,24 +15,15 @@ juce_add_binary_data(beatrix_binary_data
 add_library(gui STATIC
     src/AudioHost.cpp
     src/AudioSettings.cpp
-    src/EditorStyle.cpp
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
     src/EngineTransport.cpp
-    src/InstrumentEditor.cpp
-    src/InstrumentEditorWindows.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp
-    src/ParameterCard.cpp
     src/SampleManager.cpp
-    src/SampleOverview.cpp
-    src/SamplerEditor.cpp
     src/StepCell.cpp
-    src/SynthEditor.cpp
-    src/SynthShapes.cpp
-    src/TransportBar.cpp
-    src/ValueText.cpp)
+    src/TransportBar.cpp)
 add_library(beatrix::gui ALIAS gui)
 set_target_properties(gui PROPERTIES OUTPUT_NAME beatrix_gui)
 

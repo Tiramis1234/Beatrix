@@ -4,7 +4,6 @@
 #include <beatrix/gui/AudioHost.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/EngineTransport.h>
-#include <beatrix/gui/InstrumentEditorWindows.h>
 #include <beatrix/gui/MixerView.h>
 #include <beatrix/gui/SampleManager.h>
 #include <beatrix/gui/TransportBar.h>
@@ -30,7 +29,6 @@ public:
     TransportBar& transportBar();
     ChannelRack& channelRack();
     MixerView& mixerView();
-    [[nodiscard]] InstrumentEditorWindows& instrumentEditors(); // opened by the rack's instrument tags
 
     // The window applies this so it cannot be resized below the layout's minimum size.
     juce::ComponentBoundsConstrainer& boundsConstrainer();
@@ -46,7 +44,6 @@ private:
     TransportBar transportBar_;
     ChannelRack channelRack_;
     MixerView mixerView_;
-    InstrumentEditorWindows instrumentEditors_; // after the document and the transport, so it is destroyed first
     juce::ComponentBoundsConstrainer boundsConstrainer_;
 
     JUCE_LEAK_DETECTOR(MainComponent)

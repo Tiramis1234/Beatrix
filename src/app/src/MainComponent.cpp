@@ -27,11 +27,9 @@ void logLoadError(int channelIndex, const juce::String& error)
 MainComponent::MainComponent()
     : audioHost_(document_), sampleLoader_([](const juce::String& path) { return openFile(path); }),
       sampleManager_(document_, audioHost_, sampleLoader_), engineTransport_(audioHost_.engine()),
-      transportBar_(document_, engineTransport_), channelRack_(document_, engineTransport_), mixerView_(document_),
-      instrumentEditors_(document_, engineTransport_)
+      transportBar_(document_, engineTransport_), channelRack_(document_, engineTransport_), mixerView_(document_)
 {
     sampleManager_.setLoadErrorHandler(logLoadError);
-    channelRack_.setInstrumentTagHandler([this](int channel) { instrumentEditors_.open(channel); });
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 
     addAndMakeVisible(transportBar_);
@@ -67,11 +65,6 @@ ChannelRack& MainComponent::channelRack()
 MixerView& MainComponent::mixerView()
 {
     return mixerView_;
-}
-
-InstrumentEditorWindows& MainComponent::instrumentEditors()
-{
-    return instrumentEditors_;
 }
 
 juce::ComponentBoundsConstrainer& MainComponent::boundsConstrainer()
