@@ -17,6 +17,7 @@ add_library(gui STATIC
     src/AudioSettings.cpp
     src/BeatrixLookAndFeel.cpp
     src/ChannelRack.cpp
+    src/EditorText.cpp
     src/EngineTransport.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp

@@ -37,6 +37,7 @@ add_executable(beatrix_gui_tests
     gui/AudioHostTests.cpp
     gui/AudioSettingsTests.cpp
     gui/ChannelRackTests.cpp
+    gui/EditorTextTests.cpp
     gui/GuiTestMain.cpp
     gui/MainComponentLayoutTests.cpp
     gui/MixerViewTests.cpp
