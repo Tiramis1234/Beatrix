@@ -24,6 +24,7 @@ add_library(gui STATIC
     src/MixerView.cpp
     src/ParameterCard.cpp
     src/SampleManager.cpp
+    src/SamplerEditor.cpp
     src/SampleOverview.cpp
     src/StepCell.cpp
     src/TransportBar.cpp)
