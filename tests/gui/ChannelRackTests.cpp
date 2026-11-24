@@ -1206,24 +1206,3 @@ TEST_CASE("highlight_survives_a_channel_count_change")
     checkColumnIsHighlighted(rack, 9, channelCount - 1);
     checkColumnIsNotHighlighted(rack, 8, channelCount - 1);
 }
-
-TEST_CASE("clicking_the_instrument_tag_calls_the_handler")
-{
-    RackFixture fixture;
-    auto& rack = fixture.rack;
-
-    // Without a handler a click does nothing.
-    REQUIRE(tagOf(rack, 2).onClick != nullptr);
-    tagOf(rack, 2).onClick();
-
-    std::vector<int> clicked;
-    rack.setInstrumentTagHandler([&clicked](int channel) { clicked.push_back(channel); });
-    tagOf(rack, 2).onClick();
-    tagOf(rack, 0).onClick();
-    CHECK(clicked == std::vector<int>{2, 0});
-
-    // Rebuilt rows keep the handler and their own channel.
-    fixture.document.modify([](beatrix::Project& project) { static_cast<void>(project.removeChannel(7)); });
-    tagOf(rack, 6).onClick();
-    CHECK(clicked == std::vector<int>{2, 0, 6});
-}

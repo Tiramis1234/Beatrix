@@ -25,9 +25,4 @@ int EngineTransport::playheadStep() const
 {
     return engine_->playheadStep();
 }
-
-void EngineTransport::previewChannel(int channelIndex)
-{
-    engine_->previewChannel(channelIndex);
-}
 } // namespace beatrix

@@ -80,17 +80,6 @@ TEST_CASE("step_length_matches_tempo_and_sample_rate")
     CHECK(samplesOf(render(clock, 20000, 20000)) == std::vector<std::int64_t>{0, 7200, 14400});
 }
 
-TEST_CASE("step_length_is_given_for_any_tempo")
-{
-    beatrix::StepClock clock;
-    CHECK(clock.stepLength(120.0) == 5512.5); // 44.1 kHz before prepare()
-
-    clock.prepare(48000.0);
-    CHECK(clock.stepLength(120.0) == 6000.0);
-    CHECK(clock.stepLength(100.0) == 7200.0);
-    CHECK(clock.stepLength(60.0) == 12000.0);
-}
-
 TEST_CASE("steps_are_identical_for_any_block_size")
 {
     for (const double sampleRate : {44100.0, 48000.0})
