@@ -1,8 +1,12 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
 
 #include <juce_core/juce_core.h>
 
+#include <cstddef>
+#include <functional>
 #include <memory>
+#include <utility>
 
 namespace beatrix
 {
@@ -17,6 +21,30 @@ std::unique_ptr<juce::InputStream> openFile(const juce::String& path)
     return juce::File(path).createInputStream();
 }
 
+constexpr int editorWidth = 920;
+constexpr int editorHeight = 680;
+
+// A window around one channel's instrument editor; closing it calls onClose, which destroys it.
+class EditorWindow final : public juce::DocumentWindow
+{
+public:
+    EditorWindow(const juce::String& name, std::function<void()> close)
+        : juce::DocumentWindow(name, colours::panel, juce::DocumentWindow::closeButton), onClose(std::move(close))
+    {
+        setUsingNativeTitleBar(true);
+    }
+
+    void closeButtonPressed() override
+    {
+        onClose(); // destroys this window, so nothing may follow
+    }
+
+private:
+    std::function<void()> onClose;
+
+    JUCE_LEAK_DETECTOR(EditorWindow)
+};
+
 // There is no place in the GUI for errors yet, so a sample that cannot be loaded is only logged.
 void logLoadError(int channelIndex, const juce::String& error)
 {
@@ -30,6 +58,7 @@ MainComponent::MainComponent()
       transportBar_(document_, engineTransport_), channelRack_(document_, engineTransport_), mixerView_(document_)
 {
     sampleManager_.setLoadErrorHandler(logLoadError);
+    channelRack_.onInstrumentTagClicked = [this](int channel) { openInstrumentEditor(channel); };
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 
     addAndMakeVisible(transportBar_);
@@ -65,6 +94,27 @@ ChannelRack& MainComponent::channelRack()
 MixerView& MainComponent::mixerView()
 {
     return mixerView_;
+}
+
+juce::DocumentWindow* MainComponent::instrumentEditorWindow(int channel)
+{
+    return editorWindows_.at(static_cast<std::size_t>(channel)).get();
+}
+
+void MainComponent::openInstrumentEditor(int channel)
+{
+    auto& window = editorWindows_.at(static_cast<std::size_t>(channel));
+    if (window == nullptr)
+    {
+        window =
+            std::make_unique<EditorWindow>(document_.project().channel(channel).name(), [&window] { window.reset(); });
+        auto editor = std::make_unique<InstrumentEditor>(document_, channel, engineTransport_);
+        editor->setSize(editorWidth, editorHeight);
+        window->setContentOwned(editor.release(), true);
+        window->centreWithSize(window->getWidth(), window->getHeight());
+        window->setVisible(true);
+    }
+    window->toFront(true);
 }
 
 juce::ComponentBoundsConstrainer& MainComponent::boundsConstrainer()

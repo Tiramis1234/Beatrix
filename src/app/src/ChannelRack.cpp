@@ -278,6 +278,14 @@ void ChannelRack::rebuildRows(const Project& project)
         row.name->onTextChange = [this, channel] { renameChannel(channel); };
 
         row.tag = std::make_unique<InstrumentTag>();
+        row.tag->setTitle("Channel " + juce::String(channel + 1) + " instrument");
+        row.tag->onClick = [this, channel]
+        {
+            if (onInstrumentTagClicked)
+            {
+                onInstrumentTagClicked(channel);
+            }
+        };
 
         for (int step = 0; step < stepsPerPattern; ++step)
         {

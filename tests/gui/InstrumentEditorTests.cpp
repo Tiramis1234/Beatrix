@@ -1,4 +1,6 @@
+#include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/InstrumentEditor.h>
+#include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/SamplerEditor.h>
 #include <beatrix/gui/SynthEditor.h>
 #include <beatrix/model/InstrumentParams.h>
@@ -481,4 +483,66 @@ TEST_CASE("instrument_editor_reads_the_sample_from_the_file_system")
 
     CHECK(editor.samplerEditor().pathLabel().getText() == missing);
     CHECK(editor.samplerEditor().infoLabel().getText() == "Cannot read the file");
+}
+
+namespace
+{
+void clickTag(beatrix::MainComponent& main, int channel)
+{
+    auto* tag = dynamic_cast<juce::Button*>(&main.channelRack().instrumentTag(channel));
+    REQUIRE(tag != nullptr);
+    click(*tag);
+}
+} // namespace
+
+TEST_CASE("clicking_the_instrument_tag_opens_the_editor")
+{
+    beatrix::MainComponent main;
+    REQUIRE(main.instrumentEditorWindow(2) == nullptr);
+
+    clickTag(main, 2);
+
+    auto* window = main.instrumentEditorWindow(2);
+    REQUIRE(window != nullptr);
+    CHECK(window->isVisible());
+    CHECK(window->getName() == "Channel 3");
+    auto* editor = dynamic_cast<beatrix::InstrumentEditor*>(window->getContentComponent());
+    REQUIRE(editor != nullptr);
+    CHECK(editor->channelIndex() == 2);
+    CHECK(main.instrumentEditorWindow(1) == nullptr);
+}
+
+TEST_CASE("clicking_the_tag_again_reuses_the_open_editor")
+{
+    beatrix::MainComponent main;
+
+    clickTag(main, 4);
+    auto* first = main.instrumentEditorWindow(4);
+    clickTag(main, 4);
+
+    CHECK(main.instrumentEditorWindow(4) == first);
+}
+
+TEST_CASE("closing_an_editor_window_destroys_it")
+{
+    beatrix::MainComponent main;
+    clickTag(main, 0);
+    REQUIRE(main.instrumentEditorWindow(0) != nullptr);
+
+    main.instrumentEditorWindow(0)->closeButtonPressed();
+
+    CHECK(main.instrumentEditorWindow(0) == nullptr);
+}
+
+TEST_CASE("editor_preview_plays_through_the_engine")
+{
+    beatrix::MainComponent main;
+    clickTag(main, 0);
+    auto* editor = dynamic_cast<beatrix::InstrumentEditor*>(main.instrumentEditorWindow(0)->getContentComponent());
+    REQUIRE(editor != nullptr);
+
+    click(editor->samplerEditor().previewButton());
+
+    // The engine stays stopped; the preview does not start the pattern.
+    CHECK_FALSE(main.audioHost().engine().isPlaying());
 }
