@@ -190,6 +190,16 @@ TEST_CASE("saw_and_square_are_band_limited")
                Catch::Matchers::Approx(Samples{0.0F, 0.4375F, -0.6875F, 0.6875F, -0.4375F, 0.0F}).margin(margin));
 }
 
+TEST_CASE("square_falls_at_exactly_half_the_cycle")
+{
+    // At 1760 Hz, 440 Hz advances the phase by exactly 0.25: the falling jump lands on the 3rd sample, which polyBLEP
+    // puts at its midpoint, 0.
+    auto square = makeSynth(1760.0, beatrix::Waveform::square, a4);
+    square.noteOn();
+
+    CHECK_THAT(renderNext(square, 4), Catch::Matchers::Approx(Samples{0.0F, 1.0F, 0.0F, -1.0F}).margin(margin));
+}
+
 TEST_CASE("note_off_ends_the_tone")
 {
     auto synth = makeSynth(periodOf100, beatrix::Waveform::sine, a4);
