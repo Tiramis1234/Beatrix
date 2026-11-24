@@ -1,5 +1,6 @@
 #include <beatrix/engine/InstrumentFactory.h>
 #include <beatrix/engine/SamplerInstrument.h>
+#include <beatrix/engine/SynthInstrument.h>
 #include <beatrix/model/Channel.h>
 #include <beatrix/model/InstrumentParams.h>
 
@@ -26,10 +27,12 @@ TEST_CASE("factory_creates_a_new_instrument_on_every_call")
     CHECK(first != second);
 }
 
-TEST_CASE("factory_creates_nothing_for_synth_channels_until_the_synth_exists")
+TEST_CASE("factory_creates_a_synth_for_synth_channels")
 {
     beatrix::Channel channel;
     channel.setInstrument(beatrix::InstrumentType::synth);
 
-    CHECK(beatrix::createInstrument(channel) == nullptr);
+    const auto instrument = beatrix::createInstrument(channel);
+
+    CHECK(dynamic_cast<beatrix::SynthInstrument*>(instrument.get()) != nullptr);
 }
