@@ -22,9 +22,11 @@ public:
     // Advances by numSamples and writes the steps that start inside them; returns how many.
     // No allocation; events.size() >= 16 is always enough.
     int advance(int numSamples, std::span<StepEvent> events);
+    // The length of one step, rounded up to the sample where the next step starts (6000 at 120 BPM and 48 kHz).
+    [[nodiscard]] static std::int64_t samplesPerStep(double rate, double tempo);
 
 private:
-    [[nodiscard]] double stepLength() const;
+    [[nodiscard]] static double stepLength(double rate, double tempo);
     [[nodiscard]] double nextStepStart() const;
 
     double sampleRate = 44100.0;

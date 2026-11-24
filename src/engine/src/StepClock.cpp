@@ -65,14 +65,19 @@ int StepClock::advance(int numSamples, std::span<StepEvent> events)
     return count;
 }
 
-double StepClock::stepLength() const
+std::int64_t StepClock::samplesPerStep(double rate, double tempo)
 {
-    return sampleRate * secondsPerMinute / bpm / stepsPerBeat;
+    return firstSampleAt(stepLength(rate, tempo));
+}
+
+double StepClock::stepLength(double rate, double tempo)
+{
+    return rate * secondsPerMinute / tempo / stepsPerBeat;
 }
 
 double StepClock::nextStepStart() const
 {
     // Multiplying instead of adding one step length per step keeps the rounding error from accumulating.
-    return segmentStart + (static_cast<double>(segmentSteps) * stepLength());
+    return segmentStart + (static_cast<double>(segmentSteps) * stepLength(sampleRate, bpm));
 }
 } // namespace beatrix
