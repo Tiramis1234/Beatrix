@@ -1,3 +1,4 @@
+#include <beatrix/gui/InstrumentEditor.h>
 #include <beatrix/gui/SamplerEditor.h>
 #include <beatrix/gui/SynthEditor.h>
 #include <beatrix/model/InstrumentParams.h>
@@ -370,4 +371,114 @@ TEST_CASE("synth_editor_lays_out_and_paints_every_waveform")
     CHECK(editor.card(Parameter::gain).getBottom() <= 600);
     CHECK(editor.card(Parameter::cutoff).getY() > editor.card(Parameter::attack).getBottom());
     CHECK(editor.envelopeArea().getX() > plot.getRight());
+}
+
+namespace
+{
+struct EditorFixture
+{
+    explicit EditorFixture(int channel = 2) : editor(document, channel, transport)
+    {
+        editor.setSize(920, 680);
+    }
+
+    [[nodiscard]] beatrix::InstrumentType type(int channel = 2) const
+    {
+        return document.project().channel(channel).instrument();
+    }
+
+    beatrix::ProjectDocument document{projectWithSynth(2)};
+    beatrix::test::FakeTransport transport;
+    beatrix::InstrumentEditor editor;
+};
+} // namespace
+
+TEST_CASE("instrument_editor_shows_the_view_of_the_channel_type")
+{
+    EditorFixture synth;
+    EditorFixture sampler(1);
+
+    CHECK(synth.editor.nameLabel().getText() == "Channel 3");
+    CHECK(synth.editor.synthButton().getToggleState());
+    CHECK(synth.editor.synthEditor().isVisible());
+    CHECK_FALSE(synth.editor.samplerEditor().isVisible());
+    CHECK(sampler.editor.samplerButton().getToggleState());
+    CHECK(sampler.editor.samplerEditor().isVisible());
+    CHECK_FALSE(sampler.editor.synthEditor().isVisible());
+}
+
+TEST_CASE("switching_instrument_type_updates_the_model")
+{
+    EditorFixture fixture;
+
+    click(fixture.editor.samplerButton());
+
+    CHECK(fixture.type() == beatrix::InstrumentType::sampler);
+    CHECK(fixture.editor.samplerEditor().isVisible());
+    CHECK_FALSE(fixture.editor.synthEditor().isVisible());
+    // The synth settings are kept for when the channel switches back.
+    CHECK(fixture.document.project().channel(2).synth() == projectWithSynth(2).channel(2).synth());
+
+    click(fixture.editor.synthButton());
+
+    CHECK(fixture.type() == beatrix::InstrumentType::synth);
+    CHECK(fixture.editor.synthEditor().isVisible());
+    CHECK(fixture.type(1) == beatrix::InstrumentType::sampler);
+}
+
+TEST_CASE("instrument_editor_follows_changes_made_elsewhere")
+{
+    EditorFixture fixture;
+
+    fixture.document.modify(
+        [](beatrix::Project& project)
+        {
+            REQUIRE(project.channel(2).setName("Bass"));
+            project.channel(2).setInstrument(beatrix::InstrumentType::sampler);
+        });
+
+    CHECK(fixture.editor.nameLabel().getText() == "Bass");
+    CHECK(fixture.editor.samplerButton().getToggleState());
+    CHECK_FALSE(fixture.editor.synthButton().getToggleState());
+    CHECK(fixture.editor.samplerEditor().isVisible());
+}
+
+TEST_CASE("instrument_editor_ignores_a_removed_channel")
+{
+    beatrix::ProjectDocument document{projectWithSynth(7)};
+    beatrix::test::FakeTransport transport;
+    beatrix::InstrumentEditor editor(document, 7, transport);
+
+    document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(7)); });
+    click(editor.samplerButton());
+
+    CHECK(document.project().channelCount() == 7);
+    CHECK(editor.synthEditor().isVisible());
+}
+
+TEST_CASE("instrument_editor_lays_out_and_paints")
+{
+    EditorFixture fixture;
+
+    const auto image = fixture.editor.createComponentSnapshot(fixture.editor.getLocalBounds());
+
+    CHECK(image.getHeight() == 680);
+    CHECK(fixture.editor.samplerButton().getX() > fixture.editor.nameLabel().getX());
+    CHECK(fixture.editor.synthButton().getX() > fixture.editor.samplerButton().getRight() - 1);
+    CHECK(fixture.editor.synthEditor().getY() >= fixture.editor.synthButton().getBottom());
+    CHECK(fixture.editor.synthEditor().getBounds() == fixture.editor.samplerEditor().getBounds());
+    CHECK(fixture.editor.synthEditor().getBottom() == 680);
+}
+
+TEST_CASE("instrument_editor_reads_the_sample_from_the_file_system")
+{
+    const auto missing = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                             .getChildFile("beatrix-missing-sample.wav")
+                             .getFullPathName();
+    beatrix::ProjectDocument document{projectWithSample(0, missing)};
+    beatrix::test::FakeTransport transport;
+    beatrix::InstrumentEditor editor(document, 0, transport);
+
+    CHECK(editor.samplerEditor().pathLabel().getText() == missing);
+    CHECK(editor.samplerEditor().infoLabel().getText() == "Cannot read the file");
 }
