@@ -2,9 +2,11 @@
 
 #include <beatrix/gui/Transport.h>
 
+#include <vector>
+
 namespace beatrix::test
 {
-// Records play/stop calls; the test sets the playhead step the transport reports.
+// Records play, stop and preview calls; the test sets the playhead step the transport reports.
 class FakeTransport final : public Transport
 {
 public:
@@ -31,9 +33,15 @@ public:
         return step;
     }
 
+    void previewChannel(int channelIndex) override
+    {
+        previewedChannels.push_back(channelIndex);
+    }
+
     bool playing = false;
     int step = -1;
     int playCalls = 0;
     int stopCalls = 0;
+    std::vector<int> previewedChannels;
 };
 } // namespace beatrix::test

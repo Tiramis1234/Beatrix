@@ -10,7 +10,10 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <array>
+#include <cstdint>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include "../unit/support/FakeInstrument.h"
 #include "support/FakeAudioDevice.h"
@@ -178,6 +181,22 @@ TEST_CASE("transport_shows_the_step_the_engine_is_playing")
     renderSamples(engine, 6144); // step 2 starts at 5512.5 samples at 120 BPM and 44.1 kHz
 
     CHECK(transport.playheadStep() == 1);
+}
+
+TEST_CASE("transport_preview_plays_the_channel_once")
+{
+    beatrix::Engine engine;
+    auto fake = std::make_unique<FakeInstrument>(fakeLevel);
+    FakeInstrument& reference = *fake;
+    engine.setInstrument(2, std::move(fake));
+    beatrix::EngineTransport transport(engine);
+
+    transport.previewChannel(2);
+    renderSamples(engine, 6144); // one step lasts 5512.5 samples at 120 BPM and 44.1 kHz
+
+    CHECK(reference.noteOnSamples() == std::vector<std::int64_t>{0});
+    CHECK(reference.noteOffSamples() == std::vector<std::int64_t>{5513});
+    CHECK_FALSE(transport.isPlaying());
 }
 
 TEST_CASE("audio_host_renders_the_engine_in_the_device_callback")
