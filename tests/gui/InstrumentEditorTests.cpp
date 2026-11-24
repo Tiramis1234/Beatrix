@@ -1,4 +1,5 @@
 #include <beatrix/gui/SamplerEditor.h>
+#include <beatrix/gui/SynthEditor.h>
 #include <beatrix/model/InstrumentParams.h>
 #include <beatrix/model/Project.h>
 #include <beatrix/model/ProjectDocument.h>
@@ -176,4 +177,197 @@ TEST_CASE("sampler_editor_lays_out_and_paints")
     CHECK(fixture.editor.overview().getY() > fixture.editor.loadButton().getBottom());
     CHECK(fixture.editor.gainCard().getY() > fixture.editor.overview().getBottom());
     CHECK(fixture.editor.gainCard().getBottom() <= 500);
+}
+
+namespace
+{
+using Parameter = beatrix::SynthEditor::Parameter;
+
+beatrix::Project projectWithSynth(int channel)
+{
+    beatrix::Project project;
+    project.channel(channel).setInstrument(beatrix::InstrumentType::synth);
+    project.channel(channel).setSynth({.waveform = beatrix::Waveform::square,
+                                       .attackMs = 5.0F,
+                                       .decayMs = 180.0F,
+                                       .sustain = 0.6F,
+                                       .releaseMs = 120.0F,
+                                       .cutoffHz = 2400.0F,
+                                       .resonance = 0.35F,
+                                       .gainDb = -2.0F,
+                                       .note = 48});
+    return project;
+}
+
+struct SynthFixture
+{
+    explicit SynthFixture(int channel = 2) : editor(document, channel, transport)
+    {
+        editor.setSize(920, 600);
+    }
+
+    [[nodiscard]] const beatrix::SynthParams& synth(int channel = 2) const
+    {
+        return document.project().channel(channel).synth();
+    }
+
+    beatrix::ProjectDocument document{projectWithSynth(2)};
+    beatrix::test::FakeTransport transport;
+    beatrix::SynthEditor editor;
+};
+} // namespace
+
+TEST_CASE("synth_editor_shows_the_parameters_of_its_channel")
+{
+    SynthFixture fixture;
+    auto& editor = fixture.editor;
+
+    CHECK(editor.waveformButton(beatrix::Waveform::square).getToggleState());
+    CHECK_FALSE(editor.waveformButton(beatrix::Waveform::saw).getToggleState());
+    CHECK(editor.noteLabel().getText() == "C3");
+    CHECK(editor.card(Parameter::attack).valueText() == "5 ms");
+    CHECK(editor.card(Parameter::decay).valueText() == "180 ms");
+    CHECK(editor.card(Parameter::sustain).valueText() == "60 %");
+    CHECK(editor.card(Parameter::release).valueText() == "120 ms");
+    CHECK(editor.card(Parameter::cutoff).valueText() == "2.4 kHz");
+    CHECK(editor.card(Parameter::resonance).valueText() == "0.35");
+    CHECK(editor.card(Parameter::gain).valueText() == "-2.0 dB");
+}
+
+TEST_CASE("changing_synth_parameters_updates_the_model")
+{
+    SynthFixture fixture;
+    auto& editor = fixture.editor;
+
+    click(editor.waveformButton(beatrix::Waveform::triangle));
+    editor.card(Parameter::attack).slider().setValue(20.0, juce::sendNotificationSync);
+    editor.card(Parameter::decay).slider().setValue(300.0, juce::sendNotificationSync);
+    editor.card(Parameter::sustain).slider().setValue(0.25, juce::sendNotificationSync);
+    editor.card(Parameter::release).slider().setValue(800.0, juce::sendNotificationSync);
+    editor.card(Parameter::cutoff).slider().setValue(500.0, juce::sendNotificationSync);
+    editor.card(Parameter::resonance).slider().setValue(0.75, juce::sendNotificationSync);
+    editor.card(Parameter::gain).slider().setValue(-6.0, juce::sendNotificationSync);
+    click(editor.noteUpButton());
+    click(editor.noteUpButton());
+    click(editor.noteDownButton());
+
+    const beatrix::SynthParams expected{.waveform = beatrix::Waveform::triangle,
+                                        .attackMs = 20.0F,
+                                        .decayMs = 300.0F,
+                                        .sustain = 0.25F,
+                                        .releaseMs = 800.0F,
+                                        .cutoffHz = 500.0F,
+                                        .resonance = 0.75F,
+                                        .gainDb = -6.0F,
+                                        .note = 49};
+    CHECK(fixture.synth() == expected);
+    CHECK(editor.noteLabel().getText() == "C#3");
+    CHECK(editor.waveformButton(beatrix::Waveform::triangle).getToggleState());
+    CHECK_FALSE(editor.waveformButton(beatrix::Waveform::square).getToggleState());
+    CHECK(fixture.document.project().channel(1).synth() == beatrix::SynthParams{});
+}
+
+TEST_CASE("every_waveform_button_selects_its_waveform")
+{
+    SynthFixture fixture;
+
+    for (const auto waveform :
+         {beatrix::Waveform::sine, beatrix::Waveform::saw, beatrix::Waveform::square, beatrix::Waveform::triangle})
+    {
+        click(fixture.editor.waveformButton(waveform));
+        CHECK(fixture.synth().waveform == waveform);
+    }
+}
+
+TEST_CASE("note_buttons_stop_at_the_ends_of_the_midi_range")
+{
+    SynthFixture fixture;
+    fixture.document.modify(
+        [](beatrix::Project& project)
+        {
+            auto synth = project.channel(2).synth();
+            synth.note = 127;
+            project.channel(2).setSynth(synth);
+        });
+
+    click(fixture.editor.noteUpButton());
+    CHECK(fixture.synth().note == 127);
+
+    fixture.document.modify(
+        [](beatrix::Project& project)
+        {
+            auto synth = project.channel(2).synth();
+            synth.note = 0;
+            project.channel(2).setSynth(synth);
+        });
+
+    click(fixture.editor.noteDownButton());
+    CHECK(fixture.synth().note == 0);
+    CHECK(fixture.editor.noteLabel().getText() == "C-1");
+}
+
+TEST_CASE("synth_preview_plays_its_channel")
+{
+    SynthFixture fixture;
+
+    click(fixture.editor.previewButton());
+
+    CHECK(fixture.transport.previewedChannels == std::vector<int>{2});
+}
+
+TEST_CASE("synth_editor_follows_changes_made_elsewhere")
+{
+    SynthFixture fixture;
+
+    fixture.document.modify([](beatrix::Project& project) { project.channel(2).setSynth({}); });
+
+    CHECK(fixture.editor.waveformButton(beatrix::Waveform::saw).getToggleState());
+    CHECK(fixture.editor.card(Parameter::cutoff).valueText() == "5.0 kHz");
+    CHECK(fixture.editor.noteLabel().getText() == "C3");
+}
+
+TEST_CASE("synth_editor_ignores_a_removed_channel")
+{
+    beatrix::ProjectDocument document{projectWithSynth(7)};
+    beatrix::test::FakeTransport transport;
+    beatrix::SynthEditor editor(document, 7, transport);
+
+    document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(7)); });
+    editor.card(Parameter::gain).slider().setValue(-6.0, juce::sendNotificationSync);
+    click(editor.waveformButton(beatrix::Waveform::sine));
+    click(editor.noteUpButton());
+
+    CHECK(document.project().channelCount() == 7);
+    CHECK(editor.noteLabel().getText() == "C3");
+}
+
+TEST_CASE("synth_editor_lays_out_and_paints_every_waveform")
+{
+    SynthFixture fixture;
+    auto& editor = fixture.editor;
+
+    std::vector<juce::Image> images;
+    for (const auto waveform :
+         {beatrix::Waveform::sine, beatrix::Waveform::saw, beatrix::Waveform::square, beatrix::Waveform::triangle})
+    {
+        click(editor.waveformButton(waveform));
+        images.push_back(editor.createComponentSnapshot(editor.getLocalBounds()));
+    }
+
+    // The waveform drawing differs between the shapes.
+    const auto plot = editor.waveformArea();
+    REQUIRE_FALSE(plot.isEmpty());
+    int differences = 0;
+    for (int x = plot.getX(); x < plot.getRight(); x += 2)
+    {
+        for (int y = plot.getY(); y < plot.getBottom(); y += 2)
+        {
+            differences += images.at(0).getPixelAt(x, y) != images.at(2).getPixelAt(x, y) ? 1 : 0;
+        }
+    }
+    CHECK(differences > 0);
+    CHECK(editor.previewButton().getRight() <= 920);
+    CHECK(editor.card(Parameter::gain).getBottom() <= 600);
+    CHECK(editor.card(Parameter::cutoff).getY() > editor.card(Parameter::attack).getBottom());
+    CHECK(editor.envelopeArea().getX() > plot.getRight());
 }

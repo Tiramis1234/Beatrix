@@ -27,6 +27,7 @@ add_library(gui STATIC
     src/SamplerEditor.cpp
     src/SampleOverview.cpp
     src/StepCell.cpp
+    src/SynthEditor.cpp
     src/TransportBar.cpp)
 add_library(beatrix::gui ALIAS gui)
 set_target_properties(gui PROPERTIES OUTPUT_NAME beatrix_gui)
