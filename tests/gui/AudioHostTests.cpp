@@ -131,6 +131,16 @@ void playFirstChannelOnStepOne(beatrix::ProjectDocument& document, beatrix::Audi
     document.modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(0, true); });
     host.engine().play();
 }
+
+// A named function, not a lambda: clang-format versions disagree on multi-line lambdas in a call.
+void makeFirstChannelAMutedSynth(beatrix::Project& project)
+{
+    auto& channel = project.channel(0);
+    channel.setInstrument(beatrix::InstrumentType::synth);
+    auto synth = channel.synth();
+    synth.gainDb = beatrix::minGainDb;
+    channel.setSynth(synth);
+}
 } // namespace
 
 TEST_CASE("transport_play_starts_the_engine")
@@ -374,8 +384,7 @@ TEST_CASE("sample_on_a_synth_channel_waits_until_it_becomes_a_sampler")
     FakeAudioDevice device(44100.0, blockSize);
     host.audioDeviceAboutToStart(&device);
     playFirstChannelOnStepOne(document, host);
-    document.modify([](beatrix::Project& project)
-                    { project.channel(0).setInstrument(beatrix::InstrumentType::synth); });
+    document.modify(makeFirstChannelAMutedSynth); // any sound would come from the sample
 
     host.setSample(0, constantSample(0.5F));
     CHECK(peak(runCallback(host, 2, blockSize), 0) == 0.0F);

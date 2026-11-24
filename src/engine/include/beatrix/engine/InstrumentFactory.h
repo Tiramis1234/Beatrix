@@ -7,7 +7,7 @@
 
 namespace beatrix
 {
-// Creates the instrument the channel's type asks for, with no sample loaded. Returns nullptr for a type without an
-// instrument yet (the synth); the engine keeps such a channel silent.
+// Creates the instrument the channel's type asks for: a SamplerInstrument with no sample loaded, or a
+// SynthInstrument.
 std::unique_ptr<Instrument> createInstrument(const Channel& channel);
 } // namespace beatrix

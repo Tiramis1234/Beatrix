@@ -1,5 +1,6 @@
 #include <beatrix/engine/InstrumentFactory.h>
 #include <beatrix/engine/SamplerInstrument.h>
+#include <beatrix/engine/SynthInstrument.h>
 #include <beatrix/model/InstrumentParams.h>
 
 #include <memory>
@@ -12,6 +13,6 @@ std::unique_ptr<Instrument> createInstrument(const Channel& channel)
     {
         return std::make_unique<SamplerInstrument>();
     }
-    return nullptr; // the synth arrives with its own issue
+    return std::make_unique<SynthInstrument>();
 }
 } // namespace beatrix

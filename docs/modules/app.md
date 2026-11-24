@@ -123,7 +123,7 @@ GUI tests run in `beatrix_gui_tests`, whose own `main` (`tests/gui/GuiTestMain.c
 
 ## Status and open issues
 
-Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), channel rack step grid (#29), the playing step highlight (#35), mixer strips (#61), playback through the audio device (#60), the default project and background sample loading (#34), the audio settings dialog (#36), renaming channels (#44). The rack has no instrument editor (#43) yet, and no title or pattern label; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter or Export WAV yet (#45, #40, #47). Play starts the engine and the drum channels play the shipped kit; samples are not reloaded when the device rate changes. Planned:
+Implemented: main window layout (#28), look and feel and embedded fonts (#70), GUI library and test runner (#51), play, stop and tempo controls (#31), channel rack step grid (#29), the playing step highlight (#35), mixer strips (#61), playback through the audio device (#60), the default project and background sample loading (#34), the audio settings dialog (#36), renaming channels (#44). The rack has no instrument editor (#43) yet, and no title or pattern label; the mixer has no meters or "Mixer" title yet; the transport bar has no file name, meter or Export WAV yet (#45, #40, #47). Play starts the engine, the drum channels play the shipped kit and the synth channels play their tone; samples are not reloaded when the device rate changes. Planned:
 
 - #43 – instrument editor
 - #40 – mixer peak meters and clip indicator
