@@ -19,6 +19,7 @@ add_executable(beatrix_tests
     unit/SampleLoaderTests.cpp
     unit/SamplerInstrumentTests.cpp
     unit/StepClockTests.cpp
+    unit/SynthInstrumentTests.cpp
     unit/WindowTitleTests.cpp)
 
 target_link_libraries(beatrix_tests PRIVATE beatrix::engine beatrix::model Catch2::Catch2WithMain)
