@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-11-17
+- **Last updated:** 2026-11-24
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -19,7 +19,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Lock-free project snapshots                     | Done     | #59             | `RealtimeSnapshot`, `EngineBridge`, see [engine](modules/engine.md) and [ADR-0024](adr/0024-realtime-snapshot-handoff.md); the audio host publishes through it |
 | Engine      | Sampler: load files                             | Done     | #32             | `SampleLoader`, see [engine](modules/engine.md) and [ADR-0030](adr/0030-sample-loader.md); called by the app's `SampleManager` (#34) |
 | Engine      | Sampler: play one-shots                         | Done     | #58             | `SamplerInstrument`, `createInstrument`, see [engine](modules/engine.md) and [ADR-0026](adr/0026-sampler-instrument.md); plays the shipped kit (#34) |
-| Engine      | Synth: oscillator, envelope, filter             | Planned  | #41, #42        |                                                             |
+| Engine      | Synth: oscillator                               | Done     | #41             | `SynthInstrument`, gated, polyBLEP on saw and square, see [engine](modules/engine.md) and [ADR-0038](adr/0038-synth-oscillator.md) |
+| Engine      | Synth: envelope, filter                         | Planned  | #42             |                                                             |
 | Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
 | Engine      | Mute, solo                                      | Done     | #39             | `isAudible`, faded over 20 ms, see [engine](modules/engine.md) and [ADR-0034](adr/0034-mute-and-solo-in-the-engine.md) |
 | Engine      | Pan                                             | Done     | #38             | Constant-power, smoothed over 20 ms; not on the master, see [ADR-0035](adr/0035-constant-power-pan.md) |
