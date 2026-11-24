@@ -31,7 +31,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Play, stop and tempo controls                   | Done     | #31             | `TransportBar` over `EngineTransport`, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
 | GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), mute and solo (#39) and pan (#38), see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
 | GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
-| GUI         | Instrument editor                               | Planned  | #43             |                                                             |
+| GUI         | Instrument editor, channel preview              | Done     | #43             | `InstrumentEditor` in a window per channel, opened from the `SMP` / `SYN` tag; `Engine::previewChannel`, see [app](modules/app.md) and [ADR-0037](adr/0037-instrument-editor-and-channel-preview.md); synth channels preview silently until #41, #42 |
 | GUI         | Rename channels                                 | Done     | #44             | Double-click the name in `ChannelRack`, see [ADR-0036](adr/0036-renaming-channels-in-the-rack.md) |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |
 | GUI         | Audio settings dialog                           | Done     | #36             | `AudioSettingsStore`, `showAudioSettingsDialog`, stored in user settings, see [app](modules/app.md) and [ADR-0033](adr/0033-audio-settings-in-user-settings.md) |
@@ -51,6 +51,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click, but has no instrument editor (#43), and no title or pattern label; the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop, tempo and Audio settings but no file name, meter or Export WAV (#45, #40, #47).
+- `engine` includes `juce_audio_basics` (`juce::AudioBuffer`) and `juce_core`, but links no JUCE module itself; it gets JUCE through `model` and `beatrix_juce`, which compiles all modules once (`cmake/JuceModules.cmake`). It does not use `juce_dsp` or `juce_audio_formats` yet, which [architecture.md](architecture.md#modules) lists as dependencies. No issue yet.
+- The channel rack shows the grid and highlights the playing column, renames channels on a double-click and opens a channel's instrument editor from its tag, but has no title or pattern label; the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop, tempo and Audio settings but no file name, meter or Export WAV (#45, #40, #47).
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.

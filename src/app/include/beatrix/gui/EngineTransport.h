@@ -5,7 +5,8 @@
 
 namespace beatrix
 {
-// The transport bar's view of the engine: Play and Stop start and stop it, and the playhead is the step it plays.
+// The GUI's view of the engine: Play and Stop start and stop it, the playhead is the step it plays, and a preview plays
+// one channel through it.
 class EngineTransport final : public Transport
 {
 public:
@@ -15,6 +16,7 @@ public:
     void stop() override;
     [[nodiscard]] bool isPlaying() const override;
     [[nodiscard]] int playheadStep() const override;
+    void previewChannel(int channelIndex) override;
 
 private:
     Engine* engine_;

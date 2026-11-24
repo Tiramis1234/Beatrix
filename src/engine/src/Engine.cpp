@@ -6,13 +6,25 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 
 namespace beatrix
 {
 // What the message thread shares with the audio thread must never block it.
-static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
+static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free &&
+              std::atomic<std::uint32_t>::is_always_lock_free);
+static_assert(Project::maxChannels <= 32); // previewRequests has one bit per channel
+
+namespace
+{
+std::uint32_t bitOf(int channel)
+{
+    return std::uint32_t{1} << static_cast<std::uint32_t>(channel);
+}
+} // namespace
 
 Engine::Engine()
 {
@@ -81,6 +93,15 @@ int Engine::playheadStep() const
     return playing ? playhead.load() : -1;
 }
 
+void Engine::previewChannel(int channelIndex)
+{
+    if (channelIndex < 0 || channelIndex >= Project::maxChannels)
+    {
+        return;
+    }
+    previewRequests.fetch_or(bitOf(channelIndex));
+}
+
 void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
 {
     // GCOVR_EXCL_BR_START: the failing branches only log and break into a debugger, which no test does
@@ -98,15 +119,20 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
         clock.reset();
         // Forget the gains of the last playback, so mute, solo and volume changed while stopped apply at once.
         resetMixer();
+        endPreviews();
     }
 
+    // Taken after the restart, so a preview asked for right after stop() still plays.
+    const std::uint32_t requests = previewRequests.exchange(0);
     if (!playing)
     {
+        renderPreviews(buffer, numSamples, requests);
         return;
     }
 
     clock.setTempo(current->project.tempo());
     updateInstruments();
+    startPreviews(requests);
     clearChannelBuffers(numSamples);
 
     const int eventCount = clock.advance(numSamples, events);
@@ -120,7 +146,7 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
         playhead = event.step;
     }
     renderSegment(cursor, numSamples);
-    mixChannels(buffer, numSamples);
+    mixChannels(buffer, numSamples, false);
 }
 
 // Gives every mixer processor the sample rate and every channel a stereo buffer of one block. This is the only place
@@ -221,6 +247,95 @@ void Engine::releaseGates()
     }
 }
 
+// A stop ends every preview: the gates are already closed, and the channels no longer render while stopped.
+void Engine::endPreviews()
+{
+    previewing.fill(false);
+}
+
+// Starts the requested previews. An open gate is closed first; the new one lasts one step at the project tempo.
+void Engine::startPreviews(std::uint32_t requests)
+{
+    const Project& project = current->project;
+    const auto gateLength = static_cast<int>(std::ceil(clock.stepLength(project.tempo())));
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        Instrument* instrument = instrumentAt(channel);
+        if ((requests & bitOf(channel)) == 0 || instrument == nullptr)
+        {
+            continue;
+        }
+
+        const auto index = static_cast<std::size_t>(channel);
+        if (gateOpen.at(index))
+        {
+            instrument->noteOff();
+        }
+        instrument->noteOn();
+        gateOpen.at(index) = true;
+        gateOwner.at(index) = instrument;
+        previewing.at(index) = true;
+        previewGateLeft.at(index) = gateLength;
+    }
+}
+
+// While stopped only the previewed channels render and are mixed. Without any, nothing is called and the buffer stays
+// cleared, as before previews existed.
+void Engine::renderPreviews(juce::AudioBuffer<float>& buffer, int numSamples, std::uint32_t requests)
+{
+    const Project& project = current->project;
+    bool anyPreview = false;
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        Instrument* instrument = instrumentAt(channel);
+        const bool previewed = previewing.at(static_cast<std::size_t>(channel)) || (requests & bitOf(channel)) != 0;
+        if (previewed && instrument != nullptr)
+        {
+            instrument->update(project.channel(channel)); // before any note, as in playback
+            anyPreview = true;
+        }
+    }
+    if (!anyPreview)
+    {
+        return;
+    }
+
+    startPreviews(requests);
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        if (previewing.at(static_cast<std::size_t>(channel)) && instrumentAt(channel) != nullptr)
+        {
+            renderPreview(channel, numSamples);
+        }
+    }
+    mixChannels(buffer, numSamples, true);
+}
+
+// Renders one block of a stopped preview into its channel buffer. The gate closes on the exact sample one step after
+// noteOn; the instrument keeps rendering afterwards, so a one-shot sample plays to its end.
+void Engine::renderPreview(int channel, int numSamples)
+{
+    const auto index = static_cast<std::size_t>(channel);
+    Instrument* instrument = instrumentAt(channel);
+    auto& channelBuffer = channelBuffers.at(index);
+    int& gateLeft = previewGateLeft.at(index);
+    channelBuffer.clear(0, numSamples);
+
+    if (gateOpen.at(index) && gateLeft <= numSamples)
+    {
+        instrument->render(channelBuffer, 0, gateLeft);
+        instrument->noteOff();
+        gateOpen.at(index) = false;
+        if (gateLeft < numSamples)
+        {
+            instrument->render(channelBuffer, gateLeft, numSamples - gateLeft);
+        }
+        return;
+    }
+    instrument->render(channelBuffer, 0, numSamples);
+    gateLeft -= numSamples;
+}
+
 // The instruments add to their buffers, so the part of the block they will render starts from silence. Every channel
 // is cleared, with or without an instrument, so no buffer ever holds old samples.
 void Engine::clearChannelBuffers(int numSamples)
@@ -250,16 +365,17 @@ void Engine::renderSegment(int start, int end)
 }
 
 // Applies the volume of each channel, adds the channels to the output, then applies the master volume to the sum. A
-// channel that mute or solo silences gets the volume minGainDb, so it fades out and back in like a volume change.
-void Engine::mixChannels(juce::AudioBuffer<float>& buffer, int numSamples)
+// channel that mute or solo silences gets the volume minGainDb, so it fades out and back in like a volume change. With
+// previewsOnly, only the previewed channels are mixed: the others did not render this block.
+void Engine::mixChannels(juce::AudioBuffer<float>& buffer, int numSamples, bool previewsOnly)
 {
     const Project& project = current->project;
     const bool anySoloed = anyChannelSoloed(project);
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        if (instrumentAt(channel) != nullptr)
+        const auto index = static_cast<std::size_t>(channel);
+        if (instrumentAt(channel) != nullptr && (!previewsOnly || previewing.at(index)))
         {
-            const auto index = static_cast<std::size_t>(channel);
             auto& channelBuffer = channelBuffers.at(index);
             MixerTrack track = project.channel(channel).mixer();
             if (!isAudible(track, anySoloed))
