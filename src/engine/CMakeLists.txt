@@ -10,7 +10,8 @@ add_library(engine STATIC
 add_library(beatrix::engine ALIAS engine)
 
 target_include_directories(engine PUBLIC include)
-target_link_libraries(engine PUBLIC beatrix::model)
+# beatrix::juce brings juce_audio_basics, juce_audio_formats and juce_dsp, compiled once there.
+target_link_libraries(engine PUBLIC beatrix::model beatrix::juce)
 
 beatrix_set_warnings(engine)
 beatrix_enable_coverage(engine)
