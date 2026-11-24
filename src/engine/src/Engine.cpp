@@ -12,7 +12,9 @@
 namespace beatrix
 {
 // What the message thread shares with the audio thread must never block it.
-static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
+static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free &&
+              std::atomic<std::uint32_t>::is_always_lock_free);
+static_assert(Project::maxChannels <= 32); // a preview request is one bit per channel
 
 Engine::Engine()
 {
@@ -81,6 +83,17 @@ int Engine::playheadStep() const
     return playing ? playhead.load() : -1;
 }
 
+void Engine::previewChannel(int channelIndex)
+{
+    if (channelIndex < 0 || channelIndex >= Project::maxChannels)
+    {
+        jassertfalse; // GCOVR_EXCL_BR_LINE: the branch that breaks into a debugger is never taken in tests
+        return;
+    }
+
+    previewRequests.fetch_or(std::uint32_t{1} << static_cast<unsigned>(channelIndex));
+}
+
 void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
 {
     // GCOVR_EXCL_BR_START: the failing branches only log and break into a debugger, which no test does
@@ -98,16 +111,22 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
         clock.reset();
         // Forget the gains of the last playback, so mute, solo and volume changed while stopped apply at once.
         resetMixer();
+        previewing.fill(false);
     }
 
+    const std::uint32_t requests = previewRequests.exchange(0);
     if (!playing)
     {
+        renderPreviews(buffer, numSamples, requests);
         return;
     }
 
+    // From now on the pattern decides when the notes end.
+    previewing.fill(false);
     clock.setTempo(current->project.tempo());
     updateInstruments();
     clearChannelBuffers(numSamples);
+    startPreviews(requests);
 
     const int eventCount = clock.advance(numSamples, events);
     int cursor = 0;
@@ -218,6 +237,95 @@ void Engine::releaseGates()
             current->instruments.at(index)->noteOff();
             gateOpen.at(index) = false;
         }
+    }
+}
+
+// Starts a note at the start of the block on every requested channel that has an instrument. A gate that is still
+// open is closed first, so the instrument hears a new note.
+void Engine::startPreviews(std::uint32_t requests)
+{
+    const Project& project = current->project;
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        const auto index = static_cast<std::size_t>(channel);
+        Instrument* instrument = instrumentAt(channel);
+        if ((requests & (std::uint32_t{1} << static_cast<unsigned>(channel))) == 0 || instrument == nullptr)
+        {
+            continue;
+        }
+
+        if (gateOpen.at(index))
+        {
+            instrument->noteOff();
+        }
+        instrument->noteOn();
+        gateOpen.at(index) = true;
+        gateOwner.at(index) = instrument;
+        previewing.at(index) = true;
+        previewGateLeft.at(index) = StepClock::samplesPerStep(sampleRate, project.tempo());
+    }
+}
+
+// While stopped only the previewed channels are updated, rendered and mixed; with none, the block stays silent and
+// no instrument is called.
+void Engine::renderPreviews(juce::AudioBuffer<float>& buffer, int numSamples, std::uint32_t requests)
+{
+    const Project& project = current->project;
+    bool anyPreviewing = false;
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        const auto index = static_cast<std::size_t>(channel);
+        const bool requested = (requests & (std::uint32_t{1} << static_cast<unsigned>(channel))) != 0;
+        Instrument* instrument = instrumentAt(channel);
+        if (instrument != nullptr && (requested || previewing.at(index)))
+        {
+            instrument->update(project.channel(channel));
+            anyPreviewing = true;
+        }
+    }
+    if (!anyPreviewing)
+    {
+        return;
+    }
+
+    clearChannelBuffers(numSamples);
+    startPreviews(requests);
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        if (previewing.at(static_cast<std::size_t>(channel)) && instrumentAt(channel) != nullptr)
+        {
+            renderPreview(channel, numSamples);
+        }
+    }
+    mixChannels(buffer, numSamples);
+}
+
+// Renders the block of one previewed channel and closes its gate on the sample where it ends. A gate always has at
+// least one sample left in its block, and a gate that ends on the block's last sample leaves no empty segment.
+void Engine::renderPreview(int channel, int numSamples)
+{
+    const auto index = static_cast<std::size_t>(channel);
+    Instrument* instrument = instrumentAt(channel);
+    auto& channelBuffer = channelBuffers.at(index);
+    if (!gateOpen.at(index))
+    {
+        instrument->render(channelBuffer, 0, numSamples);
+        return;
+    }
+    if (previewGateLeft.at(index) > numSamples)
+    {
+        previewGateLeft.at(index) -= numSamples;
+        instrument->render(channelBuffer, 0, numSamples);
+        return;
+    }
+
+    const auto gateEnd = static_cast<int>(previewGateLeft.at(index));
+    instrument->render(channelBuffer, 0, gateEnd);
+    instrument->noteOff();
+    gateOpen.at(index) = false;
+    if (gateEnd < numSamples)
+    {
+        instrument->render(channelBuffer, gateEnd, numSamples - gateEnd);
     }
 }
 
