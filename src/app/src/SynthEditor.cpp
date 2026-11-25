@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <memory>
 
 namespace beatrix
@@ -102,10 +103,7 @@ juce::Path pathThrough(const Points& points)
 {
     juce::Path path;
     path.startNewSubPath(points.front());
-    for (std::size_t index = 1; index < points.size(); ++index)
-    {
-        path.lineTo(points.at(index));
-    }
+    std::for_each(std::next(points.begin()), points.end(), [&path](juce::Point<float> point) { path.lineTo(point); });
     return path;
 }
 } // namespace

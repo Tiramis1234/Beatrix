@@ -13,6 +13,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -91,16 +92,22 @@ struct SamplerFixture
     beatrix::SamplerEditor editor;
 };
 
-// Destroys a component in place and overwrites its memory, so a listener it left behind crashes the next
-// notification instead of reading what is left of the object.
-template <typename Editor, typename... Args>
-void destroyAndClear(Args&&... args)
+// Space for a component that a test creates and destroys in place, then overwrites, so a listener the component left
+// behind crashes the next notification instead of reading what is left of it. The test keeps the space alive past
+// that notification, so the compiler cannot drop the overwrite as a store to a dead object.
+template <typename Editor>
+struct ClearedSpace
 {
-    alignas(Editor) std::array<std::byte, sizeof(Editor)> storage{};
-    auto* editor = new (storage.data()) Editor(std::forward<Args>(args)...);
-    editor->~Editor();
-    storage.fill(std::byte{0});
-}
+    template <typename... Args>
+    void createAndDestroy(Args&&... args)
+    {
+        auto* editor = new (bytes.data()) Editor(std::forward<Args>(args)...);
+        editor->~Editor();
+        bytes.fill(std::byte{0});
+    }
+
+    alignas(Editor) std::array<std::byte, sizeof(Editor)> bytes{};
+};
 } // namespace
 
 TEST_CASE("sampler_editor_shows_the_sample_of_its_channel")
@@ -623,7 +630,8 @@ TEST_CASE("sampler_editor_stops_listening_when_destroyed")
     beatrix::ProjectDocument document;
     beatrix::test::FakeTransport transport;
 
-    destroyAndClear<beatrix::SamplerEditor>(document, 0, transport, openerFor({}));
+    ClearedSpace<beatrix::SamplerEditor> space;
+    space.createAndDestroy(document, 0, transport, openerFor({}));
     document.modify([](beatrix::Project& project) { project.setTempo(90.0); });
 
     CHECK(document.project().tempo() == 90.0);
@@ -696,17 +704,17 @@ TEST_CASE("waveform_drawing_follows_each_shape")
 TEST_CASE("envelope_drawing_shares_the_width_by_the_times")
 {
     // 400 x 100: attack, decay and release share 70% by their times, at least 4% (16 px) each; sustain gets 30%.
-    const juce::Rectangle<float> area{0.0F, 0.0F, 400.0F, 100.0F};
+    const juce::Rectangle<float> area{0.0F, 30.0F, 400.0F, 100.0F};
     const beatrix::SynthParams synth{.attackMs = 5.0F, .decayMs = 180.0F, .sustain = 0.6F, .releaseMs = 120.0F};
 
     const auto points = beatrix::SynthEditor::envelopePoints(synth, area);
 
     const float decayEnd = 16.0F + (280.0F * 180.0F / 305.0F);
-    checkPoint(points.at(0), 0.0F, 100.0F);
-    checkPoint(points.at(1), 16.0F, 0.0F);
-    checkPoint(points.at(2), decayEnd, 40.0F);
-    checkPoint(points.at(3), decayEnd + 120.0F, 40.0F);
-    checkPoint(points.at(4), 400.0F, 100.0F);
+    checkPoint(points.at(0), 0.0F, 130.0F);
+    checkPoint(points.at(1), 16.0F, 30.0F);
+    checkPoint(points.at(2), decayEnd, 70.0F);
+    checkPoint(points.at(3), decayEnd + 120.0F, 70.0F);
+    checkPoint(points.at(4), 400.0F, 130.0F);
 }
 
 TEST_CASE("envelope_drawing_keeps_short_segments_visible_and_inside_the_area")
@@ -784,6 +792,8 @@ TEST_CASE("synth_editor_draws_the_waveform_and_the_envelope")
     CHECK(image.getPixelAt(60, 104) == accent);  // the top of the square
     CHECK(image.getPixelAt(140, 206) == accent); // its bottom
     CHECK(image.getPixelAt(60, 155) == beatrix::colours::line);
+    CHECK(image.getPixelAt(37, 155) == beatrix::colours::line); // the centre line starts at the plot
+    CHECK(image.getPixelAt(30, 155) == graphite);
     CHECK(image.getPixelAt(60, 130) == graphite);
     CHECK(image.getPixelAt(200, 72) == beatrix::colours::line); // the panel outline
     CHECK(image.getPixelAt(720, 144) == accent);                // the sustain level
@@ -799,8 +809,17 @@ TEST_CASE("synth_editor_captions_its_drawings")
     SynthFixture fixture;
     const auto image = fixture.editor.createComponentSnapshot(fixture.editor.getLocalBounds());
 
-    CHECK(inked(image, {32, 78, 60, 12}, beatrix::colours::graphite));  // "WAVEFORM"
-    CHECK(inked(image, {478, 78, 80, 12}, beatrix::colours::graphite)); // "AMP ENVELOPE"
+    CHECK(inked(image, {32, 78, 60, 12}, beatrix::colours::graphite)); // "WAVEFORM"
+    int brightest = 0;
+    for (int x = 32; x < 92; ++x)
+    {
+        for (int y = 78; y < 90; ++y)
+        {
+            brightest = std::max(brightest, static_cast<int>(image.getPixelAt(x, y).getRed()));
+        }
+    }
+    CHECK(brightest > static_cast<int>(beatrix::colours::line.getRed()) + 32); // muted, not the outline colour
+    CHECK(inked(image, {478, 78, 80, 12}, beatrix::colours::graphite));        // "AMP ENVELOPE"
     CHECK_FALSE(inked(image, {300, 78, 100, 12}, beatrix::colours::graphite));
 }
 
@@ -809,7 +828,8 @@ TEST_CASE("synth_editor_stops_listening_when_destroyed")
     beatrix::ProjectDocument document;
     beatrix::test::FakeTransport transport;
 
-    destroyAndClear<beatrix::SynthEditor>(document, 0, transport);
+    ClearedSpace<beatrix::SynthEditor> space;
+    space.createAndDestroy(document, 0, transport);
     document.modify([](beatrix::Project& project) { project.setTempo(90.0); });
 
     CHECK(document.project().tempo() == 90.0);
@@ -888,7 +908,8 @@ TEST_CASE("instrument_editor_stops_listening_when_destroyed")
     beatrix::ProjectDocument document;
     beatrix::test::FakeTransport transport;
 
-    destroyAndClear<beatrix::InstrumentEditor>(document, 0, transport);
+    ClearedSpace<beatrix::InstrumentEditor> space;
+    space.createAndDestroy(document, 0, transport);
     document.modify([](beatrix::Project& project) { project.setTempo(90.0); });
 
     CHECK(document.project().tempo() == 90.0);

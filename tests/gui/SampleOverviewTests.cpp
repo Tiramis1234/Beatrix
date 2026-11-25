@@ -261,3 +261,36 @@ TEST_CASE("overview_without_a_sample_paints_only_why")
     CHECK_FALSE(hasInk(image, {20, 20, 80, 90}, beatrix::colours::graphite));
     CHECK_FALSE(hasInk(image, {0, 130, 400, 20}, juce::Colours::transparentBlack));
 }
+
+namespace
+{
+// The leftmost column of the right half of the axis that holds any ink: where the length label starts.
+int lengthLabelStart(const juce::Image& image)
+{
+    for (int x = 200; x < 400; ++x)
+    {
+        if (hasInk(image, {x, 130, 1, 20}, juce::Colours::transparentBlack))
+        {
+            return x;
+        }
+    }
+    return 400;
+}
+
+int lengthLabelStartFor(int frames)
+{
+    juce::AudioBuffer<float> audio(1, frames);
+    audio.clear();
+    SampleOverview overview(openerFor({{"sample.wav", wavFile(audio, 48000.0)}}));
+    overview.setSize(400, 150);
+    overview.setPath("sample.wav");
+    return lengthLabelStart(overview.createComponentSnapshot(overview.getLocalBounds()));
+}
+} // namespace
+
+TEST_CASE("overview_axis_ends_with_the_length_of_the_sample")
+{
+    // Right-aligned, "600 ms" (0.6 s) starts further left than "3 ms" (128 frames).
+    CHECK(lengthLabelStartFor(28800) < lengthLabelStartFor(128));
+    CHECK(lengthLabelStartFor(128) < 400);
+}
