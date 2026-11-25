@@ -25,7 +25,7 @@ We will build the editor from three components: `InstrumentEditor` (the channel'
 
 ## Consequences
 
-- The editor works for synth channels before the synth instrument exists (#41); until then a synth preview is silent.
+- The synth view edits the envelope, cutoff and resonance, which the synth oscillator (ADR-0038) does not apply yet; a synth preview plays its waveform, note and gain.
 - A previewed channel stays in the stopped render until `stop()` or `play()`, which costs one channel of rendering while it is silent.
 - `Transport` implementations, including test doubles, must implement `previewChannel`.
 - Editors are indexed by channel. After a channel is removed, an open editor shows the channel that took its index, and one past the last channel ignores its controls.
