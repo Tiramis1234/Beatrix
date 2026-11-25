@@ -10,6 +10,7 @@ Everything about Beatrix beyond the [README](../README.md). Working rules live i
 | [status.md](status.md)                    | What is implemented and what is planned, with issues       |
 | [ui/](ui/README.md)                       | UI mockup: colours, fonts, screens                         |
 | [adr/](adr/README.md)                     | Architecture decision records                              |
+| [worklog/](worklog/README.md)             | Work log: what each person did, per task                   |
 | [CONTRIBUTORS.md](CONTRIBUTORS.md)        | People and roles                                           |
 
 ## Modules
