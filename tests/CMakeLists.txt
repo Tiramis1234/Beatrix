@@ -36,6 +36,7 @@ catch_discover_tests(beatrix_tests)
 add_executable(beatrix_gui_tests
     gui/AudioHostTests.cpp
     gui/AudioSettingsTests.cpp
+    gui/ChannelEditTests.cpp
     gui/ChannelRackTests.cpp
     gui/EditorTextTests.cpp
     gui/GuiTestMain.cpp

@@ -19,18 +19,22 @@ constexpr float barGap = 1.0F;
 constexpr float axisFontHeight = 11.0F;
 constexpr float cornerSize = 6.0F;
 constexpr float millisecondsPerSecond = 1000.0F;
+
+const juce::String noSampleText{"No sample loaded"};
+const juce::String unreadableText{"Cannot read the file"};
+const juce::String startText{"0 ms"};
 } // namespace
 
 SampleOverview::SampleOverview(StreamOpener opener) : open_(std::move(opener))
 {
-    clear("No sample loaded");
+    clear(noSampleText);
 }
 
 void SampleOverview::setPath(const juce::String& path)
 {
     if (path.isEmpty())
     {
-        clear("No sample loaded");
+        clear(noSampleText);
         return;
     }
 
@@ -44,7 +48,7 @@ void SampleOverview::setPath(const juce::String& path)
     }
     if (reader == nullptr || reader->lengthInSamples <= 0)
     {
-        clear("Cannot read the file");
+        clear(unreadableText);
         return;
     }
 
@@ -100,7 +104,8 @@ void SampleOverview::paint(juce::Graphics& g)
     g.setColour(colours::line);
     g.drawRoundedRectangle(area.toFloat().reduced(0.5F), cornerSize, 1.0F);
 
-    g.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, axisFontHeight, juce::Font::plain));
+    const juce::Font font(juce::FontOptions(BeatrixLookAndFeel::monoFontName, axisFontHeight, juce::Font::plain));
+    g.setFont(font);
     g.setColour(colours::muted);
     if (!hasSample())
     {
@@ -108,11 +113,11 @@ void SampleOverview::paint(juce::Graphics& g)
         return;
     }
 
-    g.drawText("0 ms", axis, juce::Justification::centredLeft, false);
-    g.drawText(editorText::duration(static_cast<float>(lengthSeconds_) * millisecondsPerSecond), axis,
-               juce::Justification::centredRight, false);
+    const juce::String endText = editorText::duration(static_cast<float>(lengthSeconds_) * millisecondsPerSecond);
+    g.drawText(startText, axis, juce::Justification::centredLeft, false);
+    g.drawText(endText, axis, juce::Justification::centredRight, false);
 
-    const auto bars = area.reduced(0, padding).toFloat();
+    const auto bars = area.reduced(padding).toFloat();
     const float barWidth = bars.getWidth() / static_cast<float>(peakCount);
     g.setColour(colours::accent);
     for (int part = 0; part < peakCount; ++part)

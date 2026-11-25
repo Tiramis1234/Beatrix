@@ -10,6 +10,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace beatrix
 {
@@ -52,8 +53,9 @@ private:
     int channelIndex_;
     Transport& preview_;
     FileChooser chooseFile_;
-    std::unique_ptr<juce::FileChooser> dialog_; // kept alive while the system dialog is open
-    juce::String shownPath_;
+    std::function<void(const juce::String& path)> onChosen_; // what a chosen file does
+    std::unique_ptr<juce::FileChooser> dialog_;              // kept alive while the system dialog is open
+    std::optional<juce::String> shownPath_;                  // the path the waveform shows, none before the first
     juce::Label path_;
     juce::Label info_;
     juce::TextButton load_{"Load sample"};

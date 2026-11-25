@@ -15,7 +15,12 @@ constexpr float titleFontHeight = 15.0F;
 constexpr float rangeFontHeight = 10.0F;
 constexpr float cornerSize = 6.0F;
 
-void style(juce::Label& label, const juce::String& id, const juce::FontOptions& font, juce::Colour colour,
+const juce::String nameId{"name"};
+const juce::String valueId{"value"};
+const juce::String minimumId{"minimum"};
+const juce::String maximumId{"maximum"};
+
+void style(juce::Label& label, const juce::String& id, const juce::Font& font, juce::Colour colour,
            juce::Justification justification)
 {
     label.setComponentID(id);
@@ -30,13 +35,13 @@ ParameterCard::ParameterCard(const juce::String& name, juce::Range<double> range
                              const juce::String& minimumText, const juce::String& maximumText)
     : format_(std::move(format))
 {
-    const juce::FontOptions title(BeatrixLookAndFeel::uiFontName, titleFontHeight, juce::Font::plain);
-    const juce::FontOptions value(BeatrixLookAndFeel::monoFontName, titleFontHeight, juce::Font::plain);
-    const juce::FontOptions small(BeatrixLookAndFeel::monoFontName, rangeFontHeight, juce::Font::plain);
-    style(name_, "name", title, colours::cream, juce::Justification::centredLeft);
-    style(value_, "value", value, colours::cream, juce::Justification::centredRight);
-    style(minimum_, "minimum", small, colours::muted, juce::Justification::centredLeft);
-    style(maximum_, "maximum", small, colours::muted, juce::Justification::centredRight);
+    const juce::Font title(juce::FontOptions(BeatrixLookAndFeel::uiFontName, titleFontHeight, juce::Font::plain));
+    const juce::Font value(juce::FontOptions(BeatrixLookAndFeel::monoFontName, titleFontHeight, juce::Font::plain));
+    const juce::Font small(juce::FontOptions(BeatrixLookAndFeel::monoFontName, rangeFontHeight, juce::Font::plain));
+    style(name_, nameId, title, colours::cream, juce::Justification::centredLeft);
+    style(value_, valueId, value, colours::cream, juce::Justification::centredRight);
+    style(minimum_, minimumId, small, colours::muted, juce::Justification::centredLeft);
+    style(maximum_, maximumId, small, colours::muted, juce::Justification::centredRight);
     name_.setText(name, juce::dontSendNotification);
     minimum_.setText(minimumText, juce::dontSendNotification);
     maximum_.setText(maximumText, juce::dontSendNotification);
@@ -102,6 +107,7 @@ void ParameterCard::resized()
 
 void ParameterCard::showValue()
 {
-    value_.setText(format_(slider_.getValue()), juce::dontSendNotification);
+    const juce::String text = format_(slider_.getValue());
+    value_.setText(text, juce::dontSendNotification);
 }
 } // namespace beatrix

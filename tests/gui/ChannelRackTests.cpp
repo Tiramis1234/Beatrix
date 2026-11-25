@@ -1229,3 +1229,11 @@ TEST_CASE("clicking_an_instrument_tag_without_a_handler_does_nothing")
 
     CHECK(fixture.document.project() == beatrix::ProjectDocument{}.project());
 }
+
+TEST_CASE("instrument_tags_have_an_accessible_title")
+{
+    RackFixture fixture;
+
+    CHECK(tagOf(fixture.rack, 0).getTitle() == "Channel 1 instrument");
+    CHECK(tagOf(fixture.rack, 3).getTitle() == "Channel 4 instrument");
+}

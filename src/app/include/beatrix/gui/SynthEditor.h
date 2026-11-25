@@ -9,8 +9,8 @@
 
 #include <array>
 #include <cstdint>
-#include <functional>
 #include <memory>
+#include <vector>
 
 namespace beatrix
 {
@@ -47,6 +47,16 @@ public:
     [[nodiscard]] juce::Rectangle<int> waveformArea() const; // where the waveform is drawn
     [[nodiscard]] juce::Rectangle<int> envelopeArea() const; // where the amp envelope is drawn
 
+    static constexpr int drawnCycles = 3;     // periods in the waveform drawing
+    static constexpr int pointsPerCycle = 64; // points per period, plus one at the end
+    // The waveform drawing: drawnCycles periods from the left to the right edge of the area, its full height peak to
+    // peak, starting at phase 0.
+    [[nodiscard]] static std::vector<juce::Point<float>> waveformPoints(Waveform waveform, juce::Rectangle<float> area);
+    // The amp envelope drawing: the start, the ends of attack, decay and sustain, and the end of release. Sustain gets
+    // 30% of the width; attack, decay and release share the rest by their times, at least 4% each.
+    [[nodiscard]] static std::array<juce::Point<float>, 5> envelopePoints(const SynthParams& synth,
+                                                                          juce::Rectangle<float> area);
+
     void paint(juce::Graphics& g) override;
     void resized() override;
 
@@ -55,15 +65,15 @@ private:
     static constexpr int parameterCount = 7;
 
     void projectChanged(const Project& project) override;
-    void refresh(const Project& project);                       // shows the channel without writing back
-    void edit(const std::function<void(SynthParams&)>& change); // writes the changed params through the document
+    void refresh(const Project& project);    // shows the channel without writing back
+    void setSynth(const SynthParams& synth); // writes through the document
     void paintWaveform(juce::Graphics& g) const;
     void paintEnvelope(juce::Graphics& g) const;
 
     ProjectDocument& document_;
     int channelIndex_;
     Transport& preview_;
-    SynthParams shown_; // what the drawings show
+    SynthParams shown_; // what the controls and the drawings show
     std::array<std::unique_ptr<juce::TextButton>, waveformCount> waveforms_;
     juce::TextButton noteDown_{"-"};
     juce::TextButton noteUp_{"+"};

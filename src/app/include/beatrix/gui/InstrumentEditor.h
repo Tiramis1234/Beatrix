@@ -25,6 +25,7 @@ public:
 
     [[nodiscard]] int channelIndex() const;
     juce::Label& nameLabel();
+    juce::Label& hintLabel(); // how the instrument plays
     juce::Button& samplerButton();
     juce::Button& synthButton();
     SamplerEditor& samplerEditor();

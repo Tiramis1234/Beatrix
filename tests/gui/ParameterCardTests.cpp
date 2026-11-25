@@ -1,3 +1,4 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ParameterCard.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -82,4 +83,59 @@ TEST_CASE("card_lays_out_the_slider_below_the_name")
     CHECK(labelWithId(card, "minimum")->getY() > card.slider().getY());
     CHECK(card.slider().getRight() <= card.getWidth());
     CHECK(image.getWidth() == 220);
+}
+
+TEST_CASE("card_labels_use_the_mockup_fonts_and_colours")
+{
+    beatrix::ParameterCard card = makeCard();
+    auto& name = *labelWithId(card, "name");
+    auto& value = *labelWithId(card, "value");
+    auto& minimum = *labelWithId(card, "minimum");
+    auto& maximum = *labelWithId(card, "maximum");
+
+    CHECK(name.getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::uiFontName);
+    CHECK(value.getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
+    CHECK(minimum.getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
+    CHECK(name.getFont().getHeight() == 15.0F);
+    CHECK(minimum.getFont().getHeight() == 10.0F);
+    CHECK(maximum.getFont().getHeight() == 10.0F);
+    CHECK(name.findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(value.findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(minimum.findColour(juce::Label::textColourId) == beatrix::colours::muted);
+    CHECK(maximum.findColour(juce::Label::textColourId) == beatrix::colours::muted);
+    CHECK(name.getJustificationType() == juce::Justification::centredLeft);
+    CHECK(value.getJustificationType() == juce::Justification::centredRight);
+    CHECK(minimum.getJustificationType() == juce::Justification::centredLeft);
+    CHECK(maximum.getJustificationType() == juce::Justification::centredRight);
+    CHECK(name.getBorderSize() == juce::BorderSize<int>());
+    CHECK(maximum.getBorderSize() == juce::BorderSize<int>());
+    CHECK(card.slider().findColour(juce::Slider::trackColourId) == beatrix::colours::muted);
+    CHECK(card.slider().findColour(juce::Slider::backgroundColourId) == beatrix::colours::graphite);
+    CHECK(card.slider().findColour(juce::Slider::thumbColourId) == beatrix::colours::cream);
+}
+
+TEST_CASE("card_places_every_part_at_its_mockup_position")
+{
+    beatrix::ParameterCard card = makeCard();
+
+    card.setSize(220, 96);
+
+    // 16 px padding at the sides and 8 px at the top and bottom; the name and value share the title row.
+    CHECK(labelWithId(card, "name")->getBounds() == juce::Rectangle<int>(16, 8, 94, 24));
+    CHECK(labelWithId(card, "value")->getBounds() == juce::Rectangle<int>(110, 8, 94, 24));
+    CHECK(card.slider().getBounds() == juce::Rectangle<int>(16, 32, 188, 24));
+    CHECK(labelWithId(card, "minimum")->getBounds() == juce::Rectangle<int>(16, 56, 94, 16));
+    CHECK(labelWithId(card, "maximum")->getBounds() == juce::Rectangle<int>(110, 56, 94, 16));
+}
+
+TEST_CASE("card_paints_a_panel_with_an_outline")
+{
+    beatrix::ParameterCard card = makeCard();
+    card.setSize(220, 96);
+
+    const auto image = card.createComponentSnapshot(card.getLocalBounds());
+
+    CHECK(image.getPixelAt(8, 48) == beatrix::colours::panel);
+    CHECK(image.getPixelAt(110, 0) == beatrix::colours::line);
+    CHECK(image.getPixelAt(0, 48) == beatrix::colours::line);
 }

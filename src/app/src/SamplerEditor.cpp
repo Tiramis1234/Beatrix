@@ -1,4 +1,5 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/ChannelEdit.h>
 #include <beatrix/gui/EditorText.h>
 #include <beatrix/gui/SamplerEditor.h>
 #include <beatrix/model/InstrumentParams.h>
@@ -19,6 +20,8 @@ constexpr int infoWidth = 200;
 constexpr int cardHeight = 96;
 constexpr float pathFontHeight = 13.0F;
 
+const juce::String noSampleText{"No sample loaded"};
+
 juce::String gainText(double decibels)
 {
     return editorText::gain(static_cast<float>(decibels));
@@ -27,17 +30,18 @@ juce::String gainText(double decibels)
 
 SamplerEditor::SamplerEditor(ProjectDocument& document, int channelIndex, Transport& preview, StreamOpener opener)
     : document_(document), channelIndex_(channelIndex), preview_(preview),
-      chooseFile_([this](const auto& chosen) { chooseWithDialog(chosen); }), overview_(std::move(opener)),
+      chooseFile_([this](const auto& chosen) { chooseWithDialog(chosen); }),
+      onChosen_([this](const juce::String& path) { setSamplePath(path); }), overview_(std::move(opener)),
       gain_("Gain", {minGainDb, maxGainDb}, gainText, juce::String::fromUTF8("-\xe2\x88\x9e"), "+6 dB")
 {
-    const juce::FontOptions mono(BeatrixLookAndFeel::monoFontName, pathFontHeight, juce::Font::plain);
+    const juce::Font mono(juce::FontOptions(BeatrixLookAndFeel::monoFontName, pathFontHeight, juce::Font::plain));
     path_.setFont(mono);
     path_.setColour(juce::Label::textColourId, colours::cream);
     info_.setFont(mono);
     info_.setColour(juce::Label::textColourId, colours::muted);
     info_.setJustificationType(juce::Justification::centredRight);
 
-    load_.onClick = [this] { chooseFile_([this](const juce::String& path) { setSamplePath(path); }); };
+    load_.onClick = [this] { chooseFile_(onChosen_); };
     previewButton_.onClick = [this] { preview_.previewChannel(channelIndex_); };
     previewButton_.setColour(juce::TextButton::buttonColourId, colours::cream);
     previewButton_.setColour(juce::TextButton::textColourOffId, colours::graphite);
@@ -114,50 +118,49 @@ void SamplerEditor::projectChanged(const Project& project)
     refresh(project);
 }
 
+// Reads the sample only when its path changed, so other edits do not read the file again.
 void SamplerEditor::refresh(const Project& project)
 {
-    if (channelIndex_ >= project.channelCount())
+    const Channel* channel = channelAt(project, channelIndex_);
+    if (channel == nullptr)
     {
         return;
     }
 
-    const SamplerParams& sampler = project.channel(channelIndex_).sampler();
-    if (sampler.samplePath != shownPath_ || path_.getText().isEmpty())
+    const SamplerParams& sampler = channel->sampler();
+    if (shownPath_ != sampler.samplePath)
     {
         shownPath_ = sampler.samplePath;
-        overview_.setPath(shownPath_);
-        path_.setText(shownPath_.isEmpty() ? "No sample loaded" : shownPath_, juce::dontSendNotification);
-        info_.setText(shownPath_.isEmpty() ? juce::String() : overview_.info(), juce::dontSendNotification);
+        overview_.setPath(sampler.samplePath);
+        const bool none = sampler.samplePath.isEmpty();
+        const juce::String path = none ? noSampleText : sampler.samplePath;
+        const juce::String info = none ? juce::String() : overview_.info();
+        path_.setText(path, juce::dontSendNotification);
+        info_.setText(info, juce::dontSendNotification);
     }
     gain_.setValue(sampler.gainDb);
 }
 
 void SamplerEditor::setSamplePath(const juce::String& path)
 {
-    document_.modify(
-        [this, &path](Project& project)
-        {
-            if (channelIndex_ < project.channelCount())
-            {
-                SamplerParams sampler = project.channel(channelIndex_).sampler();
-                sampler.samplePath = path;
-                project.channel(channelIndex_).setSampler(sampler);
-            }
-        });
+    modifyChannel(document_, channelIndex_,
+                  [&path](Channel& channel)
+                  {
+                      SamplerParams sampler = channel.sampler();
+                      sampler.samplePath = path;
+                      channel.setSampler(sampler);
+                  });
 }
 
 void SamplerEditor::setGain(float decibels)
 {
-    document_.modify(
-        [this, decibels](Project& project)
-        {
-            if (channelIndex_ < project.channelCount())
-            {
-                SamplerParams sampler = project.channel(channelIndex_).sampler();
-                sampler.gainDb = decibels;
-                project.channel(channelIndex_).setSampler(sampler);
-            }
-        });
+    modifyChannel(document_, channelIndex_,
+                  [decibels](Channel& channel)
+                  {
+                      SamplerParams sampler = channel.sampler();
+                      sampler.gainDb = decibels;
+                      channel.setSampler(sampler);
+                  });
 }
 
 // GCOVR_EXCL_START: opens the system file dialog, which the tests replace with setFileChooser()

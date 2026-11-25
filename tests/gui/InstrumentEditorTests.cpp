@@ -1,3 +1,4 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/InstrumentEditor.h>
 #include <beatrix/gui/MainComponent.h>
@@ -7,11 +8,16 @@
 #include <beatrix/model/Project.h>
 #include <beatrix/model/ProjectDocument.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
+#include <cmath>
+#include <cstddef>
 #include <functional>
+#include <new>
 #include <utility>
 #include <vector>
 
@@ -59,7 +65,7 @@ void click(juce::Button& button)
 
 struct SamplerFixture
 {
-    explicit SamplerFixture(int channel = 1) : editor(document, channel, transport, openerFor(files()))
+    explicit SamplerFixture(int channel = 1) : editor(document, channel, transport, countingOpener())
     {
         editor.setSize(900, 500);
     }
@@ -69,10 +75,32 @@ struct SamplerFixture
         return {{"snare.wav", silentWav(18522, 44100.0)}, {"kick.wav", silentWav(48000, 48000.0)}};
     }
 
+    // Serves files() and counts how often the editor opens a file.
+    beatrix::StreamOpener countingOpener()
+    {
+        return [this, open = openerFor(files())](const juce::String& path)
+        {
+            ++opens;
+            return open(path);
+        };
+    }
+
     beatrix::ProjectDocument document{projectWithSample(1, "snare.wav")};
     beatrix::test::FakeTransport transport;
+    int opens = 0;
     beatrix::SamplerEditor editor;
 };
+
+// Destroys a component in place and overwrites its memory, so a listener it left behind crashes the next
+// notification instead of reading what is left of the object.
+template <typename Editor, typename... Args>
+void destroyAndClear(Args&&... args)
+{
+    alignas(Editor) std::array<std::byte, sizeof(Editor)> storage{};
+    auto* editor = new (storage.data()) Editor(std::forward<Args>(args)...);
+    editor->~Editor();
+    storage.fill(std::byte{0});
+}
 } // namespace
 
 TEST_CASE("sampler_editor_shows_the_sample_of_its_channel")
@@ -545,4 +573,341 @@ TEST_CASE("editor_preview_plays_through_the_engine")
 
     // The engine stays stopped; the preview does not start the pattern.
     CHECK_FALSE(main.audioHost().engine().isPlaying());
+}
+
+TEST_CASE("sampler_editor_reads_the_sample_only_when_its_path_changes")
+{
+    SamplerFixture fixture;
+    REQUIRE(fixture.opens == 1);
+
+    fixture.editor.gainCard().slider().setValue(1.0, juce::sendNotificationSync);
+    CHECK(fixture.opens == 1);
+
+    fixture.document.modify([](beatrix::Project& project)
+                            { project.channel(1).setSampler({.samplePath = "kick.wav", .gainDb = 1.0F}); });
+    CHECK(fixture.opens == 2);
+}
+
+TEST_CASE("sampler_editor_uses_the_mockup_fonts_and_colours")
+{
+    SamplerFixture fixture;
+    auto& editor = fixture.editor;
+
+    CHECK(editor.pathLabel().getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
+    CHECK(editor.infoLabel().getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
+    CHECK(editor.pathLabel().getFont().getHeight() == 13.0F);
+    CHECK(editor.infoLabel().getFont().getHeight() == 13.0F);
+    CHECK(editor.pathLabel().findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(editor.infoLabel().findColour(juce::Label::textColourId) == beatrix::colours::muted);
+    CHECK(editor.infoLabel().getJustificationType() == juce::Justification::centredRight);
+    CHECK(editor.previewButton().findColour(juce::TextButton::buttonColourId) == beatrix::colours::cream);
+    CHECK(editor.previewButton().findColour(juce::TextButton::textColourOffId) == beatrix::colours::graphite);
+}
+
+TEST_CASE("sampler_editor_places_every_part_at_its_mockup_position")
+{
+    SamplerFixture fixture;
+    auto& editor = fixture.editor;
+
+    // 900 x 500 with 20 px padding: a 36 px top row, the waveform, and the gain card on the left half at the bottom.
+    CHECK(editor.previewButton().getBounds() == juce::Rectangle<int>(788, 20, 92, 36));
+    CHECK(editor.loadButton().getBounds() == juce::Rectangle<int>(666, 20, 110, 36));
+    CHECK(editor.infoLabel().getBounds() == juce::Rectangle<int>(454, 20, 200, 36));
+    CHECK(editor.pathLabel().getBounds() == juce::Rectangle<int>(20, 20, 434, 36));
+    CHECK(editor.overview().getBounds() == juce::Rectangle<int>(20, 68, 860, 304));
+    CHECK(editor.gainCard().getBounds() == juce::Rectangle<int>(20, 384, 430, 96));
+}
+
+TEST_CASE("sampler_editor_stops_listening_when_destroyed")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+
+    destroyAndClear<beatrix::SamplerEditor>(document, 0, transport, openerFor({}));
+    document.modify([](beatrix::Project& project) { project.setTempo(90.0); });
+
+    CHECK(document.project().tempo() == 90.0);
+}
+
+namespace
+{
+using Catch::Approx;
+
+// 300 x 100 at (10, 20): the centre line is y = 70 and a full swing reaches y = 20 and y = 120.
+const juce::Rectangle<float> plotArea{10.0F, 20.0F, 300.0F, 100.0F};
+
+void checkPoint(juce::Point<float> point, float x, float y)
+{
+    CHECK(point.x == Approx(x).margin(1e-3));
+    CHECK(point.y == Approx(y).margin(1e-3));
+}
+
+bool inked(const juce::Image& image, juce::Rectangle<int> area, juce::Colour background)
+{
+    for (int y = area.getY(); y < area.getBottom(); ++y)
+    {
+        for (int x = area.getX(); x < area.getRight(); ++x)
+        {
+            if (image.getPixelAt(x, y) != background)
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+} // namespace
+
+TEST_CASE("waveform_drawing_spans_three_periods_across_the_area")
+{
+    const auto points = beatrix::SynthEditor::waveformPoints(beatrix::Waveform::saw, plotArea);
+
+    REQUIRE(points.size() == 193);
+    checkPoint(points.at(0), 10.0F, 120.0F); // phase 0 at the bottom
+    checkPoint(points.at(32), 60.0F, 70.0F); // half a period: the centre
+    checkPoint(points.at(63), 108.4375F, 21.5625F);
+    checkPoint(points.at(64), 110.0F, 120.0F); // the next period starts again at the bottom
+    checkPoint(points.at(192), 310.0F, 20.0F); // the last point ends the last period at the top
+}
+
+TEST_CASE("waveform_drawing_follows_each_shape")
+{
+    using beatrix::SynthEditor;
+    using beatrix::Waveform;
+    const auto sine = SynthEditor::waveformPoints(Waveform::sine, plotArea);
+    const auto square = SynthEditor::waveformPoints(Waveform::square, plotArea);
+    const auto triangle = SynthEditor::waveformPoints(Waveform::triangle, plotArea);
+
+    checkPoint(sine.at(0), 10.0F, 70.0F);
+    checkPoint(sine.at(8), 22.5F, 70.0F - (50.0F * std::sqrt(0.5F)));
+    checkPoint(sine.at(16), 35.0F, 20.0F);
+    checkPoint(sine.at(48), 85.0F, 120.0F);
+    checkPoint(square.at(0), 10.0F, 20.0F);
+    checkPoint(square.at(31), 58.4375F, 20.0F);
+    checkPoint(square.at(32), 60.0F, 120.0F);
+    checkPoint(square.at(63), 108.4375F, 120.0F);
+    checkPoint(triangle.at(0), 10.0F, 120.0F);
+    checkPoint(triangle.at(16), 35.0F, 70.0F);
+    checkPoint(triangle.at(32), 60.0F, 20.0F);
+    checkPoint(triangle.at(40), 72.5F, 45.0F);
+    checkPoint(triangle.at(48), 85.0F, 70.0F);
+}
+
+TEST_CASE("envelope_drawing_shares_the_width_by_the_times")
+{
+    // 400 x 100: attack, decay and release share 70% by their times, at least 4% (16 px) each; sustain gets 30%.
+    const juce::Rectangle<float> area{0.0F, 0.0F, 400.0F, 100.0F};
+    const beatrix::SynthParams synth{.attackMs = 5.0F, .decayMs = 180.0F, .sustain = 0.6F, .releaseMs = 120.0F};
+
+    const auto points = beatrix::SynthEditor::envelopePoints(synth, area);
+
+    const float decayEnd = 16.0F + (280.0F * 180.0F / 305.0F);
+    checkPoint(points.at(0), 0.0F, 100.0F);
+    checkPoint(points.at(1), 16.0F, 0.0F);
+    checkPoint(points.at(2), decayEnd, 40.0F);
+    checkPoint(points.at(3), decayEnd + 120.0F, 40.0F);
+    checkPoint(points.at(4), 400.0F, 100.0F);
+}
+
+TEST_CASE("envelope_drawing_keeps_short_segments_visible_and_inside_the_area")
+{
+    const juce::Rectangle<float> area{10.0F, 0.0F, 400.0F, 100.0F};
+
+    // All times zero: every timed segment gets its minimum of 16 px.
+    const auto zero = beatrix::SynthEditor::envelopePoints(
+        {.attackMs = 0.0F, .decayMs = 0.0F, .sustain = 1.0F, .releaseMs = 0.0F}, area);
+    checkPoint(zero.at(1), 26.0F, 0.0F);
+    checkPoint(zero.at(2), 42.0F, 0.0F);
+    checkPoint(zero.at(3), 162.0F, 0.0F);
+
+    // A long decay pushes the end of sustain past the right edge, where it stops.
+    const auto longDecay = beatrix::SynthEditor::envelopePoints(
+        {.attackMs = 0.0F, .decayMs = 5000.0F, .sustain = 0.0F, .releaseMs = 0.0F}, area);
+    checkPoint(longDecay.at(2), 306.0F, 100.0F);
+    checkPoint(longDecay.at(3), 410.0F, 100.0F);
+}
+
+TEST_CASE("synth_editor_places_every_part_at_its_mockup_position")
+{
+    SynthFixture fixture;
+    auto& editor = fixture.editor;
+    using Rect = juce::Rectangle<int>;
+
+    CHECK(editor.waveformButton(beatrix::Waveform::sine).getBounds() == Rect(20, 20, 90, 40));
+    CHECK(editor.waveformButton(beatrix::Waveform::saw).getBounds() == Rect(110, 20, 90, 40));
+    CHECK(editor.waveformButton(beatrix::Waveform::square).getBounds() == Rect(200, 20, 90, 40));
+    CHECK(editor.waveformButton(beatrix::Waveform::triangle).getBounds() == Rect(290, 20, 90, 40));
+    CHECK(editor.previewButton().getBounds() == Rect(808, 20, 92, 40));
+    CHECK(editor.noteUpButton().getBounds() == Rect(764, 20, 32, 40));
+    CHECK(editor.noteLabel().getBounds() == Rect(712, 20, 52, 40));
+    CHECK(editor.noteDownButton().getBounds() == Rect(680, 20, 32, 40));
+    CHECK(editor.waveformArea() == Rect(20, 72, 434, 150));
+    CHECK(editor.envelopeArea() == Rect(466, 72, 434, 150));
+    CHECK(editor.card(Parameter::attack).getBounds() == Rect(20, 234, 211, 96));
+    CHECK(editor.card(Parameter::decay).getBounds() == Rect(243, 234, 211, 96));
+    CHECK(editor.card(Parameter::sustain).getBounds() == Rect(466, 234, 211, 96));
+    CHECK(editor.card(Parameter::release).getBounds() == Rect(689, 234, 211, 96));
+    CHECK(editor.card(Parameter::cutoff).getBounds() == Rect(20, 342, 285, 96));
+    CHECK(editor.card(Parameter::resonance).getBounds() == Rect(317, 342, 285, 96));
+    CHECK(editor.card(Parameter::gain).getBounds() == Rect(614, 342, 285, 96));
+}
+
+TEST_CASE("synth_editor_uses_the_mockup_fonts_and_colours")
+{
+    SynthFixture fixture;
+    auto& editor = fixture.editor;
+
+    CHECK(editor.noteLabel().getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
+    CHECK(editor.noteLabel().getFont().getHeight() == 14.0F);
+    CHECK(editor.noteLabel().findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(editor.noteLabel().getJustificationType() == juce::Justification::centred);
+    CHECK(editor.previewButton().findColour(juce::TextButton::buttonColourId) == beatrix::colours::cream);
+    CHECK(editor.previewButton().findColour(juce::TextButton::textColourOffId) == beatrix::colours::graphite);
+    CHECK(editor.waveformButton(beatrix::Waveform::saw).findColour(juce::TextButton::buttonOnColourId) ==
+          beatrix::colours::accent);
+    CHECK(editor.waveformButton(beatrix::Waveform::triangle).getButtonText() == "Triangle");
+    CHECK(editor.card(Parameter::attack).slider().getMaximum() == 2000.0);
+    CHECK(editor.card(Parameter::release).slider().getMaximum() == 5000.0);
+    CHECK(editor.card(Parameter::attack).slider().getSkewFactor() < 1.0);
+    CHECK(editor.card(Parameter::cutoff).slider().getSkewFactor() < 1.0);
+}
+
+TEST_CASE("synth_editor_draws_the_waveform_and_the_envelope")
+{
+    // The square wave and the envelope (A 5 ms, D 180 ms, S 60 %, R 120 ms) of the fixture at 920 x 600. The waveform
+    // plot is (36, 104, 402, 102), centred on y = 155; the envelope plot is (482, 104, 402, 102), sustain at y = 144.8.
+    SynthFixture fixture;
+    const auto image = fixture.editor.createComponentSnapshot(fixture.editor.getLocalBounds());
+    using beatrix::colours::accent;
+    using beatrix::colours::graphite;
+
+    CHECK(image.getPixelAt(60, 104) == accent);  // the top of the square
+    CHECK(image.getPixelAt(140, 206) == accent); // its bottom
+    CHECK(image.getPixelAt(60, 155) == beatrix::colours::line);
+    CHECK(image.getPixelAt(60, 130) == graphite);
+    CHECK(image.getPixelAt(200, 72) == beatrix::colours::line); // the panel outline
+    CHECK(image.getPixelAt(720, 144) == accent);                // the sustain level
+    CHECK(image.getPixelAt(720, 120) == graphite);              // above the envelope
+    const auto filled = image.getPixelAt(720, 180);             // under it, the filled area
+    CHECK(filled != graphite);
+    CHECK(filled != accent);
+    CHECK(filled.getRed() > graphite.getRed());
+}
+
+TEST_CASE("synth_editor_captions_its_drawings")
+{
+    SynthFixture fixture;
+    const auto image = fixture.editor.createComponentSnapshot(fixture.editor.getLocalBounds());
+
+    CHECK(inked(image, {32, 78, 60, 12}, beatrix::colours::graphite));  // "WAVEFORM"
+    CHECK(inked(image, {478, 78, 80, 12}, beatrix::colours::graphite)); // "AMP ENVELOPE"
+    CHECK_FALSE(inked(image, {300, 78, 100, 12}, beatrix::colours::graphite));
+}
+
+TEST_CASE("synth_editor_stops_listening_when_destroyed")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+
+    destroyAndClear<beatrix::SynthEditor>(document, 0, transport);
+    document.modify([](beatrix::Project& project) { project.setTempo(90.0); });
+
+    CHECK(document.project().tempo() == 90.0);
+}
+
+TEST_CASE("instrument_editor_explains_how_each_instrument_plays")
+{
+    EditorFixture synth;
+    EditorFixture sampler(1);
+
+    CHECK(synth.editor.hintLabel().getText() ==
+          juce::String::fromUTF8("Monophonic \xc2\xb7 gate = one step \xc2\xb7 a retrigger restarts the envelope"));
+    CHECK(sampler.editor.hintLabel().getText() ==
+          juce::String::fromUTF8("One-shot \xc2\xb7 a retrigger cuts the previous voice"));
+}
+
+TEST_CASE("instrument_editor_uses_the_mockup_fonts_and_colours")
+{
+    EditorFixture fixture;
+    auto& editor = fixture.editor;
+
+    CHECK(editor.nameLabel().getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::uiFontName);
+    CHECK(editor.nameLabel().getFont().isBold());
+    CHECK(editor.nameLabel().getFont().getHeight() == 18.0F);
+    CHECK(editor.nameLabel().findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(editor.hintLabel().getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
+    CHECK(editor.hintLabel().getFont().getHeight() == 11.0F);
+    CHECK(editor.hintLabel().findColour(juce::Label::textColourId) == beatrix::colours::muted);
+    CHECK(editor.hintLabel().getJustificationType() == juce::Justification::centredRight);
+    for (auto* button : {&editor.samplerButton(), &editor.synthButton()})
+    {
+        CHECK(button->findColour(juce::TextButton::buttonOnColourId) == beatrix::colours::line);
+        CHECK(button->findColour(juce::TextButton::textColourOffId) == beatrix::colours::muted);
+        CHECK(button->findColour(juce::TextButton::textColourOnId) == beatrix::colours::cream);
+    }
+}
+
+TEST_CASE("instrument_editor_places_every_part_at_its_mockup_position")
+{
+    EditorFixture fixture;
+    auto& editor = fixture.editor;
+    using Rect = juce::Rectangle<int>;
+
+    // A 56 px header with 20 px side padding: the name, the two switch buttons centred vertically, then the hint.
+    CHECK(editor.nameLabel().getBounds() == Rect(20, 0, 160, 56));
+    CHECK(editor.samplerButton().getBounds() == Rect(180, 17, 80, 22));
+    CHECK(editor.synthButton().getBounds() == Rect(260, 17, 80, 22));
+    CHECK(editor.hintLabel().getBounds() == Rect(340, 0, 560, 56));
+    CHECK(editor.samplerEditor().getBounds() == Rect(0, 56, 920, 624));
+    CHECK(editor.synthEditor().getBounds() == Rect(0, 56, 920, 624));
+}
+
+TEST_CASE("instrument_editor_paints_a_panel_with_a_line_below_the_header")
+{
+    EditorFixture fixture;
+
+    const auto image = fixture.editor.createComponentSnapshot(fixture.editor.getLocalBounds());
+
+    CHECK(image.getPixelAt(5, 30) == beatrix::colours::panel);
+    CHECK(image.getPixelAt(5, 100) == beatrix::colours::panel);
+    CHECK(image.getPixelAt(5, 55) == beatrix::colours::line);
+    CHECK(image.getPixelAt(500, 55) == beatrix::colours::line);
+    CHECK(image.getPixelAt(915, 55) == beatrix::colours::line);
+    CHECK(image.getPixelAt(5, 54) == beatrix::colours::panel);
+}
+
+TEST_CASE("instrument_editor_stops_listening_when_destroyed")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+
+    destroyAndClear<beatrix::InstrumentEditor>(document, 0, transport);
+    document.modify([](beatrix::Project& project) { project.setTempo(90.0); });
+
+    CHECK(document.project().tempo() == 90.0);
+}
+
+TEST_CASE("an_editor_window_fits_its_editor")
+{
+    beatrix::MainComponent main;
+
+    clickTag(main, 3);
+
+    auto* content = main.instrumentEditorWindow(3)->getContentComponent();
+    REQUIRE(content != nullptr);
+    CHECK(content->getWidth() == 920);
+    CHECK(content->getHeight() == 680);
+}
+
+TEST_CASE("clicking_the_tag_of_an_open_editor_brings_it_to_the_front")
+{
+    beatrix::MainComponent main;
+    clickTag(main, 4);
+    clickTag(main, 5);
+    auto& desktop = juce::Desktop::getInstance();
+    REQUIRE(desktop.getComponent(desktop.getNumComponents() - 1) == main.instrumentEditorWindow(5));
+
+    clickTag(main, 4);
+
+    CHECK(desktop.getComponent(desktop.getNumComponents() - 1) == main.instrumentEditorWindow(4));
 }

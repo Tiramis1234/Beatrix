@@ -1,4 +1,5 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/ChannelEdit.h>
 #include <beatrix/gui/InstrumentEditor.h>
 #include <beatrix/model/InstrumentParams.h>
 
@@ -23,13 +24,9 @@ std::unique_ptr<juce::InputStream> openFile(const juce::String& path)
     return juce::File(path).createInputStream();
 }
 
-juce::String hintFor(InstrumentType type)
-{
-    return type == InstrumentType::synth
-               ? juce::String::fromUTF8(
-                     "Monophonic \xc2\xb7 gate = one step \xc2\xb7 a retrigger restarts the envelope")
-               : juce::String::fromUTF8("One-shot \xc2\xb7 a retrigger cuts the previous voice");
-}
+const juce::String synthHint =
+    juce::String::fromUTF8("Monophonic \xc2\xb7 gate = one step \xc2\xb7 a retrigger restarts the envelope");
+const juce::String samplerHint = juce::String::fromUTF8("One-shot \xc2\xb7 a retrigger cuts the previous voice");
 } // namespace
 
 InstrumentEditor::InstrumentEditor(ProjectDocument& document, int channelIndex, Transport& preview)
@@ -37,9 +34,11 @@ InstrumentEditor::InstrumentEditor(ProjectDocument& document, int channelIndex, 
       samplerEditor_(document, channelIndex, preview, [](const juce::String& path) { return openFile(path); }),
       synthEditor_(document, channelIndex, preview)
 {
-    name_.setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::bold));
+    const juce::Font nameFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::bold));
+    const juce::Font hintFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, hintFontHeight, juce::Font::plain));
+    name_.setFont(nameFont);
     name_.setColour(juce::Label::textColourId, colours::cream);
-    hint_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, hintFontHeight, juce::Font::plain));
+    hint_.setFont(hintFont);
     hint_.setColour(juce::Label::textColourId, colours::muted);
     hint_.setJustificationType(juce::Justification::centredRight);
     for (auto* button : {&sampler_, &synth_})
@@ -75,6 +74,11 @@ int InstrumentEditor::channelIndex() const
 juce::Label& InstrumentEditor::nameLabel()
 {
     return name_;
+}
+
+juce::Label& InstrumentEditor::hintLabel()
+{
+    return hint_;
 }
 
 juce::Button& InstrumentEditor::samplerButton()
@@ -125,15 +129,15 @@ void InstrumentEditor::projectChanged(const Project& project)
 
 void InstrumentEditor::refresh(const Project& project)
 {
-    if (channelIndex_ >= project.channelCount())
+    const Channel* channel = channelAt(project, channelIndex_);
+    if (channel == nullptr)
     {
         return;
     }
 
-    const Channel& channel = project.channel(channelIndex_);
-    const bool isSynth = channel.instrument() == InstrumentType::synth;
-    name_.setText(channel.name(), juce::dontSendNotification);
-    hint_.setText(hintFor(channel.instrument()), juce::dontSendNotification);
+    const bool isSynth = channel->instrument() == InstrumentType::synth;
+    name_.setText(channel->name(), juce::dontSendNotification);
+    hint_.setText(isSynth ? synthHint : samplerHint, juce::dontSendNotification);
     sampler_.setToggleState(!isSynth, juce::dontSendNotification);
     synth_.setToggleState(isSynth, juce::dontSendNotification);
     samplerEditor_.setVisible(!isSynth);
@@ -142,13 +146,6 @@ void InstrumentEditor::refresh(const Project& project)
 
 void InstrumentEditor::setInstrument(InstrumentType type)
 {
-    document_.modify(
-        [this, type](Project& project)
-        {
-            if (channelIndex_ < project.channelCount())
-            {
-                project.channel(channelIndex_).setInstrument(type);
-            }
-        });
+    modifyChannel(document_, channelIndex_, [type](Channel& channel) { channel.setInstrument(type); });
 }
 } // namespace beatrix

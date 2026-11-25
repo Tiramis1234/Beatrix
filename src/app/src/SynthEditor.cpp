@@ -1,4 +1,5 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/ChannelEdit.h>
 #include <beatrix/gui/EditorText.h>
 #include <beatrix/gui/SynthEditor.h>
 
@@ -21,20 +22,23 @@ constexpr int previewWidth = 92;
 constexpr int plotHeight = 150;
 constexpr int cardHeight = 96;
 constexpr int plotPadding = 16;
+constexpr int captionHeight = 12;
 constexpr int lowestNote = 0;
 constexpr int highestNote = 127;
+constexpr float noteFontHeight = 14.0F;
 constexpr float plotFontHeight = 10.0F;
 constexpr float cornerSize = 6.0F;
 constexpr float lineThickness = 2.0F;
-constexpr int cycles = 3; // periods of the waveform drawn
-constexpr int pointsPerCycle = 64;
 constexpr float sustainShare = 0.3F;  // of the envelope drawing; the rest is split by the A, D and R times
 constexpr float minimumShare = 0.04F; // so a zero-length segment still shows
+constexpr float fillAlpha = 0.15F;
 constexpr double timeMidPoint = 500.0;
 constexpr double cutoffMidPoint = 1000.0;
 
 const std::array<Waveform, 4> waveformOrder{Waveform::sine, Waveform::saw, Waveform::square, Waveform::triangle};
 const std::array<const char*, 4> waveformNames{"Sine", "Saw", "Square", "Triangle"};
+const juce::String waveformCaption{"WAVEFORM"};
+const juce::String envelopeCaption{"AMP ENVELOPE"};
 
 std::size_t indexOf(Waveform waveform)
 {
@@ -56,7 +60,7 @@ float shapeAt(Waveform waveform, float phase)
     case Waveform::square:
         return phase < 0.5F ? 1.0F : -1.0F;
     case Waveform::triangle:
-        return phase < 0.5F ? (4.0F * phase) - 1.0F : 3.0F - (4.0F * phase);
+        return 1.0F - (4.0F * std::abs(phase - 0.5F));
     case Waveform::saw:
         break;
     }
@@ -75,6 +79,35 @@ std::unique_ptr<ParameterCard> timeCard(const char* name, float maximumMs)
     card->slider().setSkewFactorFromMidPoint(timeMidPoint);
     return card;
 }
+
+// Draws the rounded panel behind a drawing and its caption.
+void paintPanel(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& caption)
+{
+    g.setColour(colours::graphite);
+    g.fillRoundedRectangle(area.toFloat(), cornerSize);
+    g.setColour(colours::line);
+    g.drawRoundedRectangle(area.toFloat().reduced(0.5F), cornerSize, 1.0F);
+    g.setColour(colours::muted);
+    g.drawText(caption, area.reduced(gap, gap / 2).removeFromTop(captionHeight), juce::Justification::left, false);
+}
+
+// Where a drawing goes inside its panel, below the caption.
+juce::Rectangle<float> plotIn(juce::Rectangle<int> area)
+{
+    return area.reduced(plotPadding).withTrimmedTop(plotPadding).toFloat();
+}
+
+template <typename Points>
+juce::Path pathThrough(const Points& points)
+{
+    juce::Path path;
+    path.startNewSubPath(points.front());
+    for (std::size_t index = 1; index < points.size(); ++index)
+    {
+        path.lineTo(points.at(index));
+    }
+    return path;
+}
 } // namespace
 
 SynthEditor::SynthEditor(ProjectDocument& document, int channelIndex, Transport& preview)
@@ -84,15 +117,30 @@ SynthEditor::SynthEditor(ProjectDocument& document, int channelIndex, Transport&
     {
         auto& button = waveforms_.at(indexOf(waveform));
         button = std::make_unique<juce::TextButton>(waveformNames.at(indexOf(waveform)));
-        button->setClickingTogglesState(false);
         button->setColour(juce::TextButton::buttonOnColourId, colours::accent);
-        button->onClick = [this, waveform] { edit([waveform](SynthParams& synth) { synth.waveform = waveform; }); };
+        button->onClick = [this, waveform]
+        {
+            SynthParams synth = shown_;
+            synth.waveform = waveform;
+            setSynth(synth);
+        };
         addAndMakeVisible(*button);
     }
 
-    noteDown_.onClick = [this] { edit([](SynthParams& synth) { synth.note = std::max(lowestNote, synth.note - 1); }); };
-    noteUp_.onClick = [this] { edit([](SynthParams& synth) { synth.note = std::min(highestNote, synth.note + 1); }); };
-    note_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, 14.0F, juce::Font::plain));
+    noteDown_.onClick = [this]
+    {
+        SynthParams synth = shown_;
+        synth.note = std::max(lowestNote, synth.note - 1);
+        setSynth(synth);
+    };
+    noteUp_.onClick = [this]
+    {
+        SynthParams synth = shown_;
+        synth.note = std::min(highestNote, synth.note + 1);
+        setSynth(synth);
+    };
+    const juce::Font noteFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, noteFontHeight, juce::Font::plain));
+    note_.setFont(noteFont);
     note_.setColour(juce::Label::textColourId, colours::cream);
     note_.setJustificationType(juce::Justification::centred);
     previewButton_.onClick = [this] { preview_.previewChannel(channelIndex_); };
@@ -116,10 +164,14 @@ SynthEditor::SynthEditor(ProjectDocument& document, int channelIndex, Transport&
         "Gain", juce::Range<double>{minGainDb, maxGainDb}, [](double value)
         { return editorText::gain(static_cast<float>(value)); }, juce::String::fromUTF8("-\xe2\x88\x9e"), "+6 dB");
 
-    const auto set = [this](Parameter parameter, float SynthParams::* field)
+    const auto set = [this](Parameter parameter, float SynthParams::*field)
     {
         card(parameter).onChange = [this, field](double value)
-        { edit([field, value](SynthParams& synth) { synth.*field = static_cast<float>(value); }); };
+        {
+            SynthParams synth = shown_;
+            synth.*field = static_cast<float>(value);
+            setSynth(synth);
+        };
     };
     set(Parameter::attack, &SynthParams::attackMs);
     set(Parameter::decay, &SynthParams::decayMs);
@@ -187,22 +239,66 @@ juce::Rectangle<int> SynthEditor::envelopeArea() const
     return envelopeArea_;
 }
 
+std::vector<juce::Point<float>> SynthEditor::waveformPoints(Waveform waveform, juce::Rectangle<float> area)
+{
+    constexpr int pointCount = drawnCycles * pointsPerCycle;
+    std::vector<juce::Point<float>> points;
+    points.reserve(static_cast<std::size_t>(pointCount) + 1);
+    for (int point = 0; point <= pointCount; ++point)
+    {
+        // The last point ends the last period, at phase 1 instead of the next period's 0.
+        const int inCycle = point % pointsPerCycle;
+        const int phaseStep = (point == pointCount) ? pointsPerCycle : inCycle;
+        const float phase = static_cast<float>(phaseStep) / static_cast<float>(pointsPerCycle);
+        const float x = area.getX() + (area.getWidth() * static_cast<float>(point) / static_cast<float>(pointCount));
+        const float y = area.getCentreY() - (shapeAt(waveform, phase) * area.getHeight() / 2.0F);
+        points.emplace_back(x, y);
+    }
+    return points;
+}
+
+std::array<juce::Point<float>, 5> SynthEditor::envelopePoints(const SynthParams& synth, juce::Rectangle<float> area)
+{
+    const float total = std::max(1.0F, synth.attackMs + synth.decayMs + synth.releaseMs);
+    const float timedShare = 1.0F - sustainShare;
+    const auto widthOf = [&](float milliseconds)
+    { return area.getWidth() * std::max(minimumShare, timedShare * milliseconds / total); };
+
+    const float attackEnd = area.getX() + widthOf(synth.attackMs);
+    const float decayEnd = attackEnd + widthOf(synth.decayMs);
+    const float sustainEnd = std::min(area.getRight(), decayEnd + (area.getWidth() * sustainShare));
+    const float sustainY = area.getBottom() - (synth.sustain * area.getHeight());
+    return {area.getBottomLeft(),
+            {attackEnd, area.getY()},
+            {decayEnd, sustainY},
+            {sustainEnd, sustainY},
+            area.getBottomRight()};
+}
+
 void SynthEditor::paint(juce::Graphics& g)
 {
-    for (const auto area : {waveformArea_, envelopeArea_})
-    {
-        g.setColour(colours::graphite);
-        g.fillRoundedRectangle(area.toFloat(), cornerSize);
-        g.setColour(colours::line);
-        g.drawRoundedRectangle(area.toFloat().reduced(0.5F), cornerSize, 1.0F);
-    }
-    g.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, plotFontHeight, juce::Font::plain));
-    g.setColour(colours::muted);
-    g.drawText("WAVEFORM", waveformArea_.reduced(gap, gap / 2).removeFromTop(gap), juce::Justification::left, false);
-    g.drawText("AMP ENVELOPE", envelopeArea_.reduced(gap, gap / 2).removeFromTop(gap), juce::Justification::left,
-               false);
-    paintWaveform(g);
-    paintEnvelope(g);
+    const juce::Font captionFont(
+        juce::FontOptions(BeatrixLookAndFeel::monoFontName, plotFontHeight, juce::Font::plain));
+    const juce::PathStrokeType stroke(lineThickness);
+    g.setFont(captionFont);
+    paintPanel(g, waveformArea_, waveformCaption);
+    paintPanel(g, envelopeArea_, envelopeCaption);
+
+    const auto wavePlot = plotIn(waveformArea_);
+    const auto wavePoints = waveformPoints(shown_.waveform, wavePlot);
+    const juce::Path wave = pathThrough(wavePoints);
+    g.setColour(colours::line);
+    g.drawHorizontalLine(juce::roundToInt(wavePlot.getCentreY()), wavePlot.getX(), wavePlot.getRight());
+    g.setColour(colours::accent);
+    g.strokePath(wave, stroke);
+
+    const auto envelopePlot = plotIn(envelopeArea_);
+    const auto corners = envelopePoints(shown_, envelopePlot);
+    const juce::Path envelope = pathThrough(corners);
+    g.setColour(colours::accent.withAlpha(fillAlpha));
+    g.fillPath(envelope);
+    g.setColour(colours::accent);
+    g.strokePath(envelope, stroke);
 }
 
 void SynthEditor::resized()
@@ -250,17 +346,19 @@ void SynthEditor::projectChanged(const Project& project)
 
 void SynthEditor::refresh(const Project& project)
 {
-    if (channelIndex_ >= project.channelCount())
+    const Channel* channel = channelAt(project, channelIndex_);
+    if (channel == nullptr)
     {
         return;
     }
 
-    shown_ = project.channel(channelIndex_).synth();
+    shown_ = channel->synth();
     for (const auto waveform : waveformOrder)
     {
         waveforms_.at(indexOf(waveform))->setToggleState(waveform == shown_.waveform, juce::dontSendNotification);
     }
-    note_.setText(editorText::noteName(shown_.note), juce::dontSendNotification);
+    const juce::String noteText = editorText::noteName(shown_.note);
+    note_.setText(noteText, juce::dontSendNotification);
     card(Parameter::attack).setValue(shown_.attackMs);
     card(Parameter::decay).setValue(shown_.decayMs);
     card(Parameter::sustain).setValue(shown_.sustain);
@@ -271,69 +369,8 @@ void SynthEditor::refresh(const Project& project)
     repaint();
 }
 
-void SynthEditor::edit(const std::function<void(SynthParams&)>& change)
+void SynthEditor::setSynth(const SynthParams& synth)
 {
-    document_.modify(
-        [this, &change](Project& project)
-        {
-            if (channelIndex_ < project.channelCount())
-            {
-                SynthParams synth = project.channel(channelIndex_).synth();
-                change(synth);
-                project.channel(channelIndex_).setSynth(synth);
-            }
-        });
-}
-
-void SynthEditor::paintWaveform(juce::Graphics& g) const
-{
-    const auto plot = waveformArea_.reduced(plotPadding).withTrimmedTop(plotPadding).toFloat();
-    g.setColour(colours::line);
-    g.drawHorizontalLine(juce::roundToInt(plot.getCentreY()), plot.getX(), plot.getRight());
-
-    juce::Path path;
-    const int points = cycles * pointsPerCycle;
-    for (int point = 0; point <= points; ++point)
-    {
-        const float position = static_cast<float>(point) / static_cast<float>(pointsPerCycle);
-        const float phase = point == points ? 1.0F : position - std::floor(position);
-        const float x = plot.getX() + (plot.getWidth() * static_cast<float>(point) / static_cast<float>(points));
-        const float y = plot.getCentreY() - (shapeAt(shown_.waveform, phase) * plot.getHeight() / 2.0F);
-        if (point == 0)
-        {
-            path.startNewSubPath(x, y);
-        }
-        else
-        {
-            path.lineTo(x, y);
-        }
-    }
-    g.setColour(colours::accent);
-    g.strokePath(path, juce::PathStrokeType(lineThickness));
-}
-
-void SynthEditor::paintEnvelope(juce::Graphics& g) const
-{
-    const auto plot = envelopeArea_.reduced(plotPadding).withTrimmedTop(plotPadding).toFloat();
-    const float total = std::max(1.0F, shown_.attackMs + shown_.decayMs + shown_.releaseMs);
-    const float timed = 1.0F - sustainShare;
-    const auto widthOf = [&](float milliseconds)
-    { return plot.getWidth() * std::max(minimumShare, timed * milliseconds / total); };
-
-    const float attackEnd = plot.getX() + widthOf(shown_.attackMs);
-    const float decayEnd = attackEnd + widthOf(shown_.decayMs);
-    const float sustainEnd = std::min(plot.getRight(), decayEnd + (plot.getWidth() * sustainShare));
-    const float sustainY = plot.getBottom() - (shown_.sustain * plot.getHeight());
-
-    juce::Path path;
-    path.startNewSubPath(plot.getX(), plot.getBottom());
-    path.lineTo(attackEnd, plot.getY());
-    path.lineTo(decayEnd, sustainY);
-    path.lineTo(sustainEnd, sustainY);
-    path.lineTo(plot.getRight(), plot.getBottom());
-    g.setColour(colours::accent.withAlpha(0.15F));
-    g.fillPath(path);
-    g.setColour(colours::accent);
-    g.strokePath(path, juce::PathStrokeType(lineThickness));
+    modifyChannel(document_, channelIndex_, [&synth](Channel& channel) { channel.setSynth(synth); });
 }
 } // namespace beatrix
