@@ -72,8 +72,9 @@ If the logins match, the role is **Owner**; otherwise it is **Contributor** unle
 8. Run the full suite with coverage and mutation testing; close any gaps.
 9. Update docs when setup, run commands, or behavior changed.
 10. Add an ADR when the change introduces new functionality or an architectural decision (see [Architecture Decision Records](#architecture-decision-records-adr)).
-11. Pull the latest `main` into your branch and fix any conflicts or failures (see [Pull Requests](#pull-requests)).
-12. Run `scripts/review.sh` from the issue branch. It pushes (the [pre-push hook](#local-setup) checks conventions and tests), opens a pull request from the PR template with `Closes #<n>`, and moves the card to **In Review**. Then fill in the PR description. Use `--dry-run` to preview.
+11. Add a work log entry for the issue (see [Work Log](#work-log)).
+12. Pull the latest `main` into your branch and fix any conflicts or failures (see [Pull Requests](#pull-requests)).
+13. Run `scripts/review.sh` from the issue branch. It pushes (the [pre-push hook](#local-setup) checks conventions and tests), opens a pull request from the PR template with `Closes #<n>`, and moves the card to **In Review**. Then fill in the PR description. Use `--dry-run` to preview.
 
 ## Local Setup
 
@@ -387,6 +388,16 @@ ADRs live in `docs/adr/` and record why the project is built the way it is.
 - Commit the ADR in the same PR as the change it describes and add it to the index in [docs/adr/README.md](docs/adr/README.md).
 - ADRs are immutable once accepted. To change a decision, write a new ADR and mark the old one `Superseded by ADR-NNNN`.
 
+## Work Log
+
+The work log in `docs/worklog/` records what each person did, when, and on which task ([ADR-0039](docs/adr/0039-per-person-work-log.md)).
+
+- Every issue gets one entry, committed in the same PR as the work.
+- Copy [docs/worklog/template.md](docs/worklog/template.md) to `docs/worklog/<github-login>/YYYY-MM-DD-<issue>-short-title.md`, where the login is the issue's assignee and the date is the day the PR is opened.
+- Fill in the task name (the issue title), date, issue, PR, what was done and one interesting code fragment from the change (docs-only work may show a short excerpt instead).
+- Add a row (date, issue, task, link) to your table in [docs/worklog/README.md](docs/worklog/README.md), newest first.
+- AI agents draft the entry for their co-author, who checks it before the PR is opened.
+
 ## Definition of Done
 
 A change is complete when:
@@ -396,6 +407,7 @@ A change is complete when:
 - For production code ([exemptions](#test-driven-development)): written test-first; unit tests cover all new logic, e2e tests cover user-facing flows, bug fixes include a regression test; coverage on new and changed code is 100% and mutation testing meets the threshold (or gaps are justified).
 - Documentation is updated when needed.
 - An ADR is added when the change introduces new functionality or an architectural decision.
+- A work log entry for the issue is added and indexed in `docs/worklog/README.md`.
 - The branch is up to date with `main`, with no conflicts.
 - Commits follow the commit conventions, the pre-push hook and CI pass.
 - A PR is open, linked to the issue, with the template filled in, and the card is in **In Review**.
