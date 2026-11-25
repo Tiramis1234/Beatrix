@@ -1206,3 +1206,34 @@ TEST_CASE("highlight_survives_a_channel_count_change")
     checkColumnIsHighlighted(rack, 9, channelCount - 1);
     checkColumnIsNotHighlighted(rack, 8, channelCount - 1);
 }
+
+TEST_CASE("clicking_an_instrument_tag_reports_its_channel")
+{
+    RackFixture fixture;
+    std::vector<int> clicked;
+    fixture.rack.setInstrumentTagHandler([&clicked](int channel) { clicked.push_back(channel); });
+
+    tagOf(fixture.rack, 3).onClick();
+    // Rebuilt rows report their channel too.
+    fixture.document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(0)); });
+    tagOf(fixture.rack, 0).onClick();
+
+    CHECK(clicked == std::vector<int>{3, 0});
+}
+
+TEST_CASE("clicking_an_instrument_tag_without_a_handler_does_nothing")
+{
+    RackFixture fixture;
+
+    tagOf(fixture.rack, 1).onClick();
+
+    CHECK(fixture.document.project() == beatrix::ProjectDocument{}.project());
+}
+
+TEST_CASE("instrument_tags_have_an_accessible_title")
+{
+    RackFixture fixture;
+
+    CHECK(tagOf(fixture.rack, 0).getTitle() == "Channel 1 instrument");
+    CHECK(tagOf(fixture.rack, 3).getTitle() == "Channel 4 instrument");
+}

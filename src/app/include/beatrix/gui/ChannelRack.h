@@ -7,6 +7,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -25,11 +26,16 @@ public:
     ChannelRack& operator=(ChannelRack&&) = delete;
 
     juce::Component& stepCell(int channel, int step); // for GUI tests
-    juce::Component& instrumentTag(int channel);      // clicked in #43
+    juce::Component& instrumentTag(int channel);      // a click calls the instrument tag handler
     juce::Label& channelName(int channel);            // made editable in #44
     [[nodiscard]] int highlightedStep() const;        // the playing column, or -1
 
     void resized() override;
+
+    using InstrumentTagHandler = std::function<void(int channel)>;
+
+    // Called with the channel whose SMP / SYN tag was clicked; an empty handler ignores the clicks.
+    void setInstrumentTagHandler(InstrumentTagHandler handler);
 
 private:
     struct Row
@@ -50,6 +56,7 @@ private:
 
     ProjectDocument& document_;
     Transport& transport_;
+    InstrumentTagHandler onInstrumentTag_;
     std::vector<Row> rows_;
     std::array<juce::Label, stepsPerPattern> stepNumbers_;
     int highlightedStep_ = -1;

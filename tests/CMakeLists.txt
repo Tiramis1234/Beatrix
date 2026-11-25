@@ -5,6 +5,7 @@ add_executable(beatrix_tests
     unit/DefaultProjectTests.cpp
     unit/EngineBridgeTests.cpp
     unit/EngineMixTests.cpp
+    unit/EnginePreviewTests.cpp
     unit/EngineRenderTests.cpp
     unit/InstrumentFactoryTests.cpp
     unit/InstrumentParamsTests.cpp
@@ -35,11 +36,16 @@ catch_discover_tests(beatrix_tests)
 add_executable(beatrix_gui_tests
     gui/AudioHostTests.cpp
     gui/AudioSettingsTests.cpp
+    gui/ChannelEditTests.cpp
     gui/ChannelRackTests.cpp
+    gui/EditorTextTests.cpp
     gui/GuiTestMain.cpp
+    gui/InstrumentEditorTests.cpp
     gui/MainComponentLayoutTests.cpp
+    gui/ParameterCardTests.cpp
     gui/MixerViewTests.cpp
     gui/RenameChannelTests.cpp
+    gui/SampleOverviewTests.cpp
     gui/SampleManagerTests.cpp
     gui/TransportBarTests.cpp)
 

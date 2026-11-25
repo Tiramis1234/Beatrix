@@ -16,13 +16,20 @@ add_library(gui STATIC
     src/AudioHost.cpp
     src/AudioSettings.cpp
     src/BeatrixLookAndFeel.cpp
+    src/ChannelEdit.cpp
     src/ChannelRack.cpp
+    src/EditorText.cpp
     src/EngineTransport.cpp
+    src/InstrumentEditor.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp
+    src/ParameterCard.cpp
     src/SampleManager.cpp
+    src/SamplerEditor.cpp
+    src/SampleOverview.cpp
     src/StepCell.cpp
+    src/SynthEditor.cpp
     src/TransportBar.cpp)
 add_library(beatrix::gui ALIAS gui)
 set_target_properties(gui PROPERTIES OUTPUT_NAME beatrix_gui)

@@ -104,6 +104,11 @@ ChannelRack::~ChannelRack()
     document_.removeListener(this);
 }
 
+void ChannelRack::setInstrumentTagHandler(InstrumentTagHandler handler)
+{
+    onInstrumentTag_ = std::move(handler);
+}
+
 int ChannelRack::highlightedStep() const
 {
     return highlightedStep_;
@@ -278,6 +283,14 @@ void ChannelRack::rebuildRows(const Project& project)
         row.name->onTextChange = [this, channel] { renameChannel(channel); };
 
         row.tag = std::make_unique<InstrumentTag>();
+        row.tag->setTitle("Channel " + juce::String(channel + 1) + " instrument");
+        row.tag->onClick = [this, channel]
+        {
+            if (onInstrumentTag_)
+            {
+                onInstrumentTag_(channel);
+            }
+        };
 
         for (int step = 0; step < stepsPerPattern; ++step)
         {

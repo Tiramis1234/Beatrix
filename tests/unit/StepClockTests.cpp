@@ -203,3 +203,11 @@ TEST_CASE("unprepared_clock_runs_at_44_1_khz_and_the_default_tempo")
     beatrix::StepClock clock;
     CHECK(samplesOf(render(clock, 12000, 12000)) == std::vector<std::int64_t>{0, 5513, 11025});
 }
+
+TEST_CASE("samples_per_step_rounds_up_to_the_sample_where_the_next_step_starts")
+{
+    CHECK(beatrix::StepClock::samplesPerStep(48000.0, 120.0) == 6000);
+    CHECK(beatrix::StepClock::samplesPerStep(48000.0, 60.0) == 12000);
+    // 5512.5 samples: the next step starts on sample 5513.
+    CHECK(beatrix::StepClock::samplesPerStep(44100.0, 120.0) == 5513);
+}

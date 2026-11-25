@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 
 namespace beatrix
@@ -38,13 +39,19 @@ public:
     void setInstrument(int channelIndex, std::unique_ptr<Instrument> instrument);
     // Starts at step 1; does nothing while playing.
     void play();
-    // The next play() starts at step 1 again. The notes that are still open get noteOff at the next render(), which
-    // only clears the buffer while stopped. Stopping a stopped engine has no visible effect.
+    // The next play() starts at step 1 again. The notes that are still open, previews included, get noteOff at the
+    // next render(), which then renders only channels previewed after the stop. Stopping a stopped engine has no
+    // visible effect.
     void stop();
     [[nodiscard]] bool isPlaying() const;
     // The step (0 to 15) that started last, 0 right after play(), or -1 when stopped. After a quick stop() and play()
     // it may show the previous step until the next block starts.
     [[nodiscard]] int playheadStep() const;
+    // Plays the channel once, outside the pattern, from the start of the next block. While stopped only the previewed
+    // channels are rendered: the note lasts one step at the project's tempo and its tail plays on until stop() or
+    // play(). While playing the next step ends the note, like a step of the pattern. Previewing again restarts the
+    // note; a channel without an instrument or beyond the project stays silent, and an invalid index is ignored.
+    void previewChannel(int channelIndex);
     // Clears the first numSamples samples of the buffer, then writes the mix to its channels 0 and 1: every instrument
     // renders into its own buffer, the volume of its channel is applied, the channels are summed and the master volume
     // is applied last. numSamples must not exceed the block size given to prepare() or the buffer's size. A block may
@@ -71,6 +78,9 @@ private:
     void updateInstruments();
     void startStep(int step);
     void releaseGates();
+    void startPreviews(std::uint32_t requests);
+    void renderPreviews(juce::AudioBuffer<float>& buffer, int numSamples, std::uint32_t requests);
+    void renderPreview(int channel, int numSamples);
 
     // Message thread
     double sampleRate = 44100.0; // the same defaults as StepClock, until prepare() is called
@@ -81,14 +91,17 @@ private:
     // Audio thread, apart from the atomics
     const State* current = nullptr; // the snapshot of the block being rendered
     std::atomic<bool> playing{false};
-    std::atomic<bool> restartRequested{false}; // set by stop(), handled at the start of the next render()
-    std::atomic<int> playhead{-1};             // the step that started last; only meaningful while playing
+    std::atomic<bool> restartRequested{false};     // set by stop(), handled at the start of the next render()
+    std::atomic<int> playhead{-1};                 // the step that started last; only meaningful while playing
+    std::atomic<std::uint32_t> previewRequests{0}; // one bit per channel, set by previewChannel()
     StepClock clock;
     std::array<juce::AudioBuffer<float>, Project::maxChannels> channelBuffers; // stereo, one block each
     std::array<MixerTrackProcessor, Project::maxChannels> channelProcessors;
     MixerTrackProcessor masterProcessor{false};
-    std::array<const Instrument*, Project::maxChannels> gateOwner{}; // the instrument gateOpen refers to
-    std::array<bool, Project::maxChannels> gateOpen{};               // noteOn sent and noteOff not yet
+    std::array<const Instrument*, Project::maxChannels> gateOwner{};  // the instrument gateOpen refers to
+    std::array<bool, Project::maxChannels> gateOpen{};                // noteOn sent and noteOff not yet
+    std::array<bool, Project::maxChannels> previewing{};              // rendered while stopped, until the next stop()
+    std::array<std::int64_t, Project::maxChannels> previewGateLeft{}; // samples until a preview's noteOff while stopped
     std::array<StepEvent, stepsPerPattern> events{};
 };
 } // namespace beatrix
