@@ -45,3 +45,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0035](0035-constant-power-pan.md)                      | Constant-power pan                   | Accepted |
 | [0036](0036-renaming-channels-in-the-rack.md)           | Renaming channels in the rack        | Accepted |
 | [0038](0038-synth-oscillator.md)                        | Synth oscillator                     | Accepted |
+| [0039](0039-per-person-work-log.md)                    | Per-person work log                  | Accepted |
