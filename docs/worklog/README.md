@@ -10,6 +10,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-11-25 | [#131](https://github.com/Tiramis1234/Beatrix/issues/131) | docs: add a per-person work log | [entry](Tiramis1234/2026-11-25-131-work-log.md) |
 
 ### [@PanMikolaj](https://github.com/PanMikolaj)
 
