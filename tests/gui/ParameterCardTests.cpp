@@ -43,7 +43,7 @@ TEST_CASE("card_reports_a_value_the_user_sets")
 {
     beatrix::ParameterCard card = makeCard();
     std::vector<double> changes;
-    card.onChange = [&changes](double value) { changes.push_back(value); };
+    card.setChangeHandler([&changes](double value) { changes.push_back(value); });
 
     card.slider().setValue(1000.0, juce::sendNotificationSync);
 
@@ -55,7 +55,7 @@ TEST_CASE("card_shows_a_value_from_the_model_without_reporting_it")
 {
     beatrix::ParameterCard card = makeCard();
     int changes = 0;
-    card.onChange = [&changes](double /*value*/) { ++changes; };
+    card.setChangeHandler([&changes](double /*value*/) { ++changes; });
 
     card.setValue(1000.0);
 

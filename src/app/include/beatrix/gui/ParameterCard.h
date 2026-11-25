@@ -21,7 +21,9 @@ public:
 
     void setValue(double value); // shows a value from the model; onChange is not called
 
-    std::function<void(double value)> onChange; // the user moved the slider
+    using ChangeHandler = std::function<void(double value)>;
+
+    void setChangeHandler(ChangeHandler handler); // called when the user moves the slider
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -30,6 +32,7 @@ private:
     void showValue();
 
     Formatter format_;
+    ChangeHandler onChange_;
     juce::Label name_;
     juce::Label value_;
     juce::Label minimum_;

@@ -45,7 +45,7 @@ SamplerEditor::SamplerEditor(ProjectDocument& document, int channelIndex, Transp
     previewButton_.onClick = [this] { preview_.previewChannel(channelIndex_); };
     previewButton_.setColour(juce::TextButton::buttonColourId, colours::cream);
     previewButton_.setColour(juce::TextButton::textColourOffId, colours::graphite);
-    gain_.onChange = [this](double decibels) { setGain(static_cast<float>(decibels)); };
+    gain_.setChangeHandler([this](double decibels) { setGain(static_cast<float>(decibels)); });
 
     for (auto* child : {static_cast<juce::Component*>(&path_), static_cast<juce::Component*>(&info_),
                         static_cast<juce::Component*>(&load_), static_cast<juce::Component*>(&previewButton_),

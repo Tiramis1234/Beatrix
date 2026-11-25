@@ -166,12 +166,13 @@ SynthEditor::SynthEditor(ProjectDocument& document, int channelIndex, Transport&
 
     const auto set = [this](Parameter parameter, float SynthParams::*field)
     {
-        card(parameter).onChange = [this, field](double value)
-        {
-            SynthParams synth = shown_;
-            synth.*field = static_cast<float>(value);
-            setSynth(synth);
-        };
+        card(parameter).setChangeHandler(
+            [this, field](double value)
+            {
+                SynthParams synth = shown_;
+                synth.*field = static_cast<float>(value);
+                setSynth(synth);
+            });
     };
     set(Parameter::attack, &SynthParams::attackMs);
     set(Parameter::decay, &SynthParams::decayMs);

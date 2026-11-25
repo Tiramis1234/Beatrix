@@ -58,7 +58,7 @@ MainComponent::MainComponent()
       transportBar_(document_, engineTransport_), channelRack_(document_, engineTransport_), mixerView_(document_)
 {
     sampleManager_.setLoadErrorHandler(logLoadError);
-    channelRack_.onInstrumentTagClicked = [this](int channel) { openInstrumentEditor(channel); };
+    channelRack_.setInstrumentTagHandler([this](int channel) { openInstrumentEditor(channel); });
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 
     addAndMakeVisible(transportBar_);

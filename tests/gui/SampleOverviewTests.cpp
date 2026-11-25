@@ -28,7 +28,8 @@ juce::AudioBuffer<float> rampOfBuckets(int framesPerBucket)
     juce::AudioBuffer<float> audio(2, SampleOverview::peakCount * framesPerBucket);
     for (int i = 0; i < audio.getNumSamples(); ++i)
     {
-        const auto level = static_cast<float>((i / framesPerBucket) + 1) / static_cast<float>(peakCount);
+        const int bucket = i / framesPerBucket;
+        const auto level = static_cast<float>(bucket + 1) / static_cast<float>(peakCount);
         audio.setSample(0, i, (i % framesPerBucket) == 0 ? level : 0.0F);
         audio.setSample(1, i, -level / 2.0F);
     }

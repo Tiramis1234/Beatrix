@@ -52,7 +52,7 @@ juce::String percent(float fraction)
 
 juce::String decimal(float value)
 {
-    return juce::String(value, 2);
+    return {value, 2};
 }
 
 juce::String noteName(int midiNote)

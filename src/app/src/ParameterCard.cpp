@@ -53,9 +53,9 @@ ParameterCard::ParameterCard(const juce::String& name, juce::Range<double> range
     slider_.onValueChange = [this]
     {
         showValue();
-        if (onChange)
+        if (onChange_)
         {
-            onChange(slider_.getValue());
+            onChange_(slider_.getValue());
         }
     };
     showValue();
@@ -76,6 +76,11 @@ juce::Slider& ParameterCard::slider()
 juce::String ParameterCard::valueText() const
 {
     return value_.getText();
+}
+
+void ParameterCard::setChangeHandler(ChangeHandler handler)
+{
+    onChange_ = std::move(handler);
 }
 
 void ParameterCard::setValue(double value)

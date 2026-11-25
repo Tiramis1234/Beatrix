@@ -839,6 +839,13 @@ TEST_CASE("instrument_editor_uses_the_mockup_fonts_and_colours")
     CHECK(editor.hintLabel().getFont().getHeight() == 11.0F);
     CHECK(editor.hintLabel().findColour(juce::Label::textColourId) == beatrix::colours::muted);
     CHECK(editor.hintLabel().getJustificationType() == juce::Justification::centredRight);
+}
+
+TEST_CASE("instrument_editor_switch_buttons_use_the_mockup_colours")
+{
+    EditorFixture fixture;
+    auto& editor = fixture.editor;
+
     for (auto* button : {&editor.samplerButton(), &editor.synthButton()})
     {
         CHECK(button->findColour(juce::TextButton::buttonOnColourId) == beatrix::colours::line);
