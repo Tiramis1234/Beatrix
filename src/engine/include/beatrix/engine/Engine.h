@@ -100,7 +100,7 @@ private:
     MixerTrackProcessor masterProcessor{false};
     std::array<const Instrument*, Project::maxChannels> gateOwner{};  // the instrument gateOpen refers to
     std::array<bool, Project::maxChannels> gateOpen{};                // noteOn sent and noteOff not yet
-    std::array<bool, Project::maxChannels> previewing{};              // rendered while stopped, until stop() or play()
+    std::array<bool, Project::maxChannels> previewing{};              // rendered while stopped, until the next stop()
     std::array<std::int64_t, Project::maxChannels> previewGateLeft{}; // samples until a preview's noteOff while stopped
     std::array<StepEvent, stepsPerPattern> events{};
 };

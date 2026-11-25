@@ -121,8 +121,6 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
         return;
     }
 
-    // From now on the pattern decides when the notes end.
-    previewing.fill(false);
     clock.setTempo(current->project.tempo());
     updateInstruments();
     clearChannelBuffers(numSamples);

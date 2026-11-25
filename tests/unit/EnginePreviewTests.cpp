@@ -339,3 +339,35 @@ TEST_CASE("preview_while_playing_of_a_channel_without_an_instrument_does_nothing
     CHECK(other.notes.empty());
     CHECK(engine.isPlaying());
 }
+
+TEST_CASE("preview_plays_only_the_requested_channel")
+{
+    beatrix::Engine engine;
+    engine.prepare(sampleRate, blockSize);
+    FakeInstrument& first = addFake(engine, 0);
+    FakeInstrument& previewed = addFake(engine, 3);
+    FakeInstrument& last = addFake(engine, 7);
+
+    engine.previewChannel(3);
+    renderBlocks(engine, 1);
+
+    CHECK(first.calls.empty());
+    CHECK(last.calls.empty());
+    CHECK(previewed.notes == std::vector<Note>{on(0)});
+}
+
+TEST_CASE("preview_while_playing_plays_only_the_requested_channel")
+{
+    beatrix::Engine engine;
+    engine.prepare(sampleRate, blockSize);
+    FakeInstrument& first = addFake(engine, 0);
+    FakeInstrument& previewed = addFake(engine, 5);
+    engine.play();
+    renderBlocks(engine, 1);
+
+    engine.previewChannel(5);
+    renderBlocks(engine, 1);
+
+    CHECK(first.notes.empty());
+    CHECK(previewed.notes == std::vector<Note>{on(512)});
+}
