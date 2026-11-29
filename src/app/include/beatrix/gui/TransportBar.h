@@ -1,5 +1,8 @@
 #pragma once
 
+#include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/LevelMeter.h>
+#include <beatrix/gui/LevelMonitor.h>
 #include <beatrix/gui/Transport.h>
 #include <beatrix/model/ProjectDocument.h>
 
@@ -9,10 +12,21 @@
 
 namespace beatrix
 {
-class TransportBar final : public juce::Component, private juce::Timer
+class TransportBar final : public juce::Component, private juce::Timer, private LevelMonitor::Listener
 {
 public:
     TransportBar(ProjectDocument& document, Transport& transport);
+    ~TransportBar() override;
+
+    TransportBar(const TransportBar&) = delete;
+    TransportBar& operator=(const TransportBar&) = delete;
+    TransportBar(TransportBar&&) = delete;
+    TransportBar& operator=(TransportBar&&) = delete;
+
+    // Shows the master peak in the master meter, and a click on its clip lamp resets the clip there. The monitor must
+    // outlive the bar. Without one the meter stays empty.
+    void setLevelMonitor(LevelMonitor& monitor);
+    LevelMeter& masterMeter();
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -34,6 +48,7 @@ private:
     };
 
     void timerCallback() override;
+    void levelsChanged(const Levels& levels) override;
     void refresh();
     void nudgeTempo(double delta);
     void applyTypedTempo();
@@ -50,6 +65,9 @@ private:
     juce::Label tempo_;
     juce::Label bpmCaption_;
     juce::TextButton tempoUp_{"+"};
+    LevelMeter masterMeter_{LevelMeter::Orientation::horizontal, colours::accent};
+    juce::Label masterCaption_;
+    LevelMonitor* levelMonitor_ = nullptr;
     juce::TextButton audioSettings_{"Audio settings"};
     std::function<void()> audioSettingsHandler_;
 

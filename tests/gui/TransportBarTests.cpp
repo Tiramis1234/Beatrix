@@ -1,9 +1,17 @@
+#include <beatrix/engine/Engine.h>
+#include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/LevelMeter.h>
+#include <beatrix/gui/LevelMonitor.h>
 #include <beatrix/gui/TransportBar.h>
+#include <beatrix/model/Project.h>
 #include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
+
+#include "../unit/support/FakeInstrument.h"
 #include "support/FakeTransport.h"
 
 namespace
@@ -225,4 +233,135 @@ TEST_CASE("audio_settings_button_without_a_handler_does_nothing")
     click(child<juce::Button>(bar, "audioSettings"));
 
     CHECK_FALSE(transport.isPlaying());
+}
+
+namespace
+{
+using beatrix::test::FakeInstrument;
+
+// A bar over a playing engine with fake instruments, and a monitor that reads the engine's peaks.
+struct MeterBarFixture
+{
+    MeterBarFixture()
+    {
+        engine.prepare(48000.0, 512);
+        engine.setInstrument(0, std::make_unique<FakeInstrument>(0.5F));
+        engine.setProject(document.project());
+        engine.play();
+        bar.setSize(1024, 72);
+        bar.setLevelMonitor(monitor);
+    }
+
+    void renderAndPoll()
+    {
+        juce::AudioBuffer<float> buffer(2, 512);
+        engine.render(buffer, 512);
+        monitor.poll();
+    }
+
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::Engine engine;
+    beatrix::LevelMonitor monitor{engine};
+    beatrix::TransportBar bar{document, transport};
+};
+
+juce::Component& clipLampOf(beatrix::TransportBar& bar)
+{
+    auto* lamp = bar.masterMeter().findChildWithID("clip");
+    REQUIRE(lamp != nullptr);
+    return *lamp;
+}
+} // namespace
+
+TEST_CASE("master_meter_sits_between_the_tempo_and_the_audio_settings")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    bar.setSize(1024, 72);
+    auto& meter = bar.masterMeter();
+    auto& caption = child<juce::Label>(bar, "masterCaption");
+
+    CHECK(meter.isVisible());
+    CHECK(bar.getLocalBounds().contains(meter.getBounds()));
+    CHECK(meter.getX() > child<juce::Button>(bar, "tempoUp").getRight());
+    CHECK(caption.getX() >= meter.getRight());
+    CHECK(child<juce::Button>(bar, "audioSettings").getX() >= caption.getRight());
+    CHECK(caption.getText() == "MASTER");
+    CHECK(meter.getWidth() > meter.getHeight()); // horizontal bars
+    CHECK(clipLampOf(bar).isVisible());
+}
+
+TEST_CASE("master_meter_is_pink")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    bar.setSize(1024, 72);
+    auto& meter = bar.masterMeter();
+    meter.setPeak({.left = 1.0F, .right = 1.0F});
+
+    const auto image = meter.createComponentSnapshot(meter.getLocalBounds(), false, 1.0F);
+    const auto bounds = meter.barBounds(0);
+
+    CHECK(image.getPixelAt(bounds.getX() + 1, bounds.getCentreY()) == beatrix::colours::accent);
+}
+
+TEST_CASE("master_meter_shows_the_master_peak")
+{
+    MeterBarFixture fixture;
+
+    fixture.renderAndPoll();
+
+    CHECK(fixture.bar.masterMeter().level(0) > 0.0F);
+    CHECK(fixture.bar.masterMeter().level(1) > 0.0F);
+}
+
+TEST_CASE("the_clip_lamp_lights_when_the_master_clips_and_a_click_resets_it")
+{
+    MeterBarFixture fixture;
+    fixture.document.modify([](beatrix::Project& project) { project.setMaster({6.0F, 0.0F, false, false}); });
+    fixture.engine.setProject(fixture.document.project());
+    fixture.engine.setInstrument(1, std::make_unique<FakeInstrument>(0.75F));
+    fixture.renderAndPoll();
+    REQUIRE(fixture.bar.masterMeter().clipped());
+
+    auto* lamp = dynamic_cast<juce::Button*>(&clipLampOf(fixture.bar));
+    REQUIRE(lamp != nullptr);
+    lamp->onClick();
+
+    CHECK_FALSE(fixture.bar.masterMeter().clipped());
+    CHECK_FALSE(fixture.engine.masterClipped());
+}
+
+TEST_CASE("clicking_the_clip_lamp_without_a_monitor_only_clears_the_lamp")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    bar.masterMeter().setClipped(true);
+
+    auto* lamp = dynamic_cast<juce::Button*>(&clipLampOf(bar));
+    REQUIRE(lamp != nullptr);
+    lamp->onClick();
+
+    CHECK_FALSE(bar.masterMeter().clipped());
+}
+
+TEST_CASE("a_transport_bar_that_is_gone_stops_listening")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::Engine engine;
+    beatrix::LevelMonitor monitor(engine);
+    {
+        beatrix::TransportBar bar(document, transport);
+        bar.setLevelMonitor(monitor);
+        monitor.poll();
+    }
+
+    monitor.poll(); // would call the destroyed bar if it were still registered
+
+    SUCCEED();
 }

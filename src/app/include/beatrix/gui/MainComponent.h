@@ -5,6 +5,7 @@
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/EngineTransport.h>
 #include <beatrix/gui/InstrumentEditor.h>
+#include <beatrix/gui/LevelMonitor.h>
 #include <beatrix/gui/MixerView.h>
 #include <beatrix/gui/SampleManager.h>
 #include <beatrix/gui/TransportBar.h>
@@ -30,6 +31,7 @@ public:
     [[nodiscard]] ProjectDocument& document();
     [[nodiscard]] AudioHost& audioHost();
     [[nodiscard]] SampleManager& sampleManager();
+    [[nodiscard]] LevelMonitor& levelMonitor();
     TransportBar& transportBar();
     ChannelRack& channelRack();
     MixerView& mixerView();
@@ -49,6 +51,7 @@ private:
     SampleLoader sampleLoader_;
     SampleManager sampleManager_;
     EngineTransport engineTransport_;
+    LevelMonitor levelMonitor_; // reads the engine's peaks for the meters; before the views that listen to it
     TransportBar transportBar_;
     ChannelRack channelRack_;
     MixerView mixerView_;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <beatrix/gui/LevelMeter.h>
 #include <beatrix/model/MixerTrack.h>
 #include <beatrix/model/ProjectDocument.h>
 
@@ -9,7 +10,8 @@
 
 namespace beatrix
 {
-// One mixer channel: name, pan, mute, solo and a volume fader. The master strip has only the name and the fader.
+// One mixer channel: name, pan, mute, solo, a stereo level meter and a volume fader. The master strip has only the
+// name, the pink level meter with the clip lamp, and the fader.
 class MixerStrip final : public juce::Component
 {
 public:
@@ -21,6 +23,7 @@ public:
     juce::Slider& panControl();
     juce::Button& muteButton(); // hidden on the master
     juce::Button& soloButton(); // hidden on the master
+    LevelMeter& levelMeter();   // the owner feeds it the peaks of the track
 
     void refresh(const Project& project); // shows the strip's track; does not touch the model
 
@@ -38,6 +41,7 @@ private:
     juce::Slider pan_;
     juce::TextButton mute_{"M"};
     juce::TextButton solo_{"S"};
+    LevelMeter meter_;
     juce::Slider fader_;
 
     JUCE_LEAK_DETECTOR(MixerStrip)

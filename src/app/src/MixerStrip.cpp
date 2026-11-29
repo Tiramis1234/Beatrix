@@ -14,6 +14,7 @@ constexpr int panHeight = 20;
 constexpr int buttonHeight = 24;
 constexpr int buttonWidth = 28;
 constexpr int valueBoxHeight = 22;
+constexpr int meterWidth = 22;
 constexpr float nameFontHeight = 13.0F;
 
 juce::String decibelText(double decibels)
@@ -26,7 +27,9 @@ juce::String decibelText(double decibels)
 }
 } // namespace
 
-MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex) : document_(document), channelIndex_(channelIndex)
+MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex)
+    : document_(document), channelIndex_(channelIndex),
+      meter_(LevelMeter::Orientation::vertical, channelIndex == masterIndex ? colours::accent : colours::cream)
 {
     name_.setComponentID("name");
     name_.setJustificationType(juce::Justification::centred);
@@ -51,6 +54,10 @@ MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex) : document_(
     solo_.setColour(juce::TextButton::buttonOnColourId, colours::cream); // cream when on
     solo_.onClick = [this] { edit([on = solo_.getToggleState()](MixerTrack& track) { track.solo = on; }); };
     addChildComponent(solo_);
+
+    meter_.setComponentID("meter");
+    meter_.showClipIndicator(isMaster()); // only the master can clip: it has no limiter
+    addAndMakeVisible(meter_);
 
     fader_.setSliderStyle(juce::Slider::LinearVertical);
     fader_.setTextBoxStyle(juce::Slider::TextBoxBelow, true, 80, valueBoxHeight);
@@ -85,6 +92,11 @@ juce::Button& MixerStrip::muteButton()
 juce::Button& MixerStrip::soloButton()
 {
     return solo_;
+}
+
+LevelMeter& MixerStrip::levelMeter()
+{
+    return meter_;
 }
 
 void MixerStrip::refresh(const Project& project)
@@ -122,6 +134,11 @@ void MixerStrip::resized()
     solo_.setBounds(buttons);
     area.removeFromTop(gap);
 
+    // The bars end where the fader's value box begins.
+    auto meter = area.removeFromLeft(meterWidth);
+    meter.removeFromBottom(valueBoxHeight);
+    meter_.setBounds(meter);
+    area.removeFromLeft(gap);
     fader_.setBounds(area);
 }
 
