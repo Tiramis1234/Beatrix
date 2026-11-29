@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <cstdint>
 #include <functional>
 
 namespace beatrix
@@ -15,7 +16,7 @@ namespace beatrix
 class LevelMeter final : public juce::Component
 {
 public:
-    enum class Orientation
+    enum class Orientation : std::uint8_t
     {
         vertical,
         horizontal
