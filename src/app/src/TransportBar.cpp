@@ -20,6 +20,9 @@ constexpr int tempoButtonWidth = 34;
 constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
 constexpr int audioSettingsWidth = 130;
+constexpr int masterMeterWidth = 116;
+constexpr int masterMeterHeight = 24;
+constexpr int masterCaptionWidth = 60;
 constexpr double tempoStep = 0.1; // BPM
 constexpr int refreshRateHz = 30;
 
@@ -107,6 +110,24 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     tempoUp_.onClick = [this] { nudgeTempo(tempoStep); };
     addAndMakeVisible(tempoUp_);
 
+    masterMeter_.setComponentID("masterMeter");
+    masterMeter_.showClipIndicator(true);
+    masterMeter_.setClipResetHandler(
+        [this]
+        {
+            if (levelMonitor_ != nullptr)
+            {
+                levelMonitor_->resetMasterClip();
+            }
+        });
+    addAndMakeVisible(masterMeter_);
+
+    masterCaption_.setComponentID("masterCaption");
+    masterCaption_.setText("MASTER", juce::dontSendNotification);
+    masterCaption_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, captionHeight, juce::Font::plain));
+    masterCaption_.setColour(juce::Label::textColourId, colours::muted);
+    addAndMakeVisible(masterCaption_);
+
     audioSettings_.setComponentID("audioSettings");
     audioSettings_.onClick = [this]
     {
@@ -120,6 +141,25 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     refresh();
     // The playhead moves on the audio thread; polling at about 30 Hz keeps the counter in step (architecture.md).
     startTimerHz(refreshRateHz);
+}
+
+TransportBar::~TransportBar()
+{
+    if (levelMonitor_ != nullptr)
+    {
+        levelMonitor_->removeListener(this);
+    }
+}
+
+void TransportBar::setLevelMonitor(LevelMonitor& monitor)
+{
+    levelMonitor_ = &monitor;
+    monitor.addListener(this);
+}
+
+LevelMeter& TransportBar::masterMeter()
+{
+    return masterMeter_;
 }
 
 void TransportBar::setAudioSettingsHandler(std::function<void()> handler)
@@ -142,6 +182,10 @@ void TransportBar::resized()
 {
     auto area = getLocalBounds().reduced(padding, (getHeight() - buttonSize) / 2);
     audioSettings_.setBounds(area.removeFromRight(audioSettingsWidth));
+    area.removeFromRight(gap * 2);
+    masterCaption_.setBounds(area.removeFromRight(masterCaptionWidth));
+    masterMeter_.setBounds(
+        area.removeFromRight(masterMeterWidth).withSizeKeepingCentre(masterMeterWidth, masterMeterHeight));
     stop_.setBounds(area.removeFromLeft(buttonSize));
     area.removeFromLeft(gap);
     play_.setBounds(area.removeFromLeft(buttonSize));
@@ -164,6 +208,12 @@ void TransportBar::resized()
 void TransportBar::timerCallback()
 {
     refresh();
+}
+
+void TransportBar::levelsChanged(const Levels& levels)
+{
+    masterMeter_.setPeak(levels.master);
+    masterMeter_.setClipped(levels.masterClipped);
 }
 
 void TransportBar::refresh()

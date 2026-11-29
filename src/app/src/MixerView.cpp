@@ -1,5 +1,7 @@
 #include <beatrix/gui/MixerView.h>
 
+#include <cstddef>
+
 namespace beatrix
 {
 namespace
@@ -17,6 +19,10 @@ MixerView::MixerView(ProjectDocument& document) : document_(document)
 MixerView::~MixerView()
 {
     document_.removeListener(this);
+    if (levelMonitor_ != nullptr)
+    {
+        levelMonitor_->removeListener(this);
+    }
 }
 
 int MixerView::stripCount() const
@@ -27,6 +33,12 @@ int MixerView::stripCount() const
 MixerStrip& MixerView::strip(int index)
 {
     return *strips_.at(static_cast<std::size_t>(index));
+}
+
+void MixerView::setLevelMonitor(LevelMonitor& monitor)
+{
+    levelMonitor_ = &monitor;
+    monitor.addListener(this);
 }
 
 void MixerView::resized()
@@ -56,6 +68,19 @@ void MixerView::projectChanged(const Project& project)
     }
 }
 
+void MixerView::levelsChanged(const Levels& levels)
+{
+    // The channel strips come first and the master last, so strip n shows the peak of channel n.
+    const int channels = stripCount() - 1;
+    for (int channel = 0; channel < channels; ++channel)
+    {
+        strip(channel).levelMeter().setPeak(levels.tracks.at(static_cast<std::size_t>(channel)));
+    }
+    auto& master = strip(channels).levelMeter();
+    master.setPeak(levels.master);
+    master.setClipped(levels.masterClipped);
+}
+
 void MixerView::rebuildStrips(const Project& project)
 {
     strips_.clear();
@@ -64,6 +89,14 @@ void MixerView::rebuildStrips(const Project& project)
         strips_.push_back(std::make_unique<MixerStrip>(document_, index));
     }
     strips_.push_back(std::make_unique<MixerStrip>(document_, MixerStrip::masterIndex));
+    strips_.back()->levelMeter().setClipResetHandler(
+        [this]
+        {
+            if (levelMonitor_ != nullptr)
+            {
+                levelMonitor_->resetMasterClip();
+            }
+        });
 
     for (const auto& strip : strips_)
     {

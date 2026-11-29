@@ -3,6 +3,7 @@ add_library(engine STATIC
     src/EngineBridge.cpp
     src/InstrumentFactory.cpp
     src/MixerTrackProcessor.cpp
+    src/PeakMeter.cpp
     src/SampleLoader.cpp
     src/SamplerInstrument.cpp
     src/StepClock.cpp

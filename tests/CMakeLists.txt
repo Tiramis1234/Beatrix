@@ -5,6 +5,7 @@ add_executable(beatrix_tests
     unit/DefaultProjectTests.cpp
     unit/EngineBridgeTests.cpp
     unit/EngineMixTests.cpp
+    unit/EnginePeakTests.cpp
     unit/EnginePreviewTests.cpp
     unit/EngineRenderTests.cpp
     unit/InstrumentFactoryTests.cpp
@@ -13,6 +14,7 @@ add_executable(beatrix_tests
     unit/MixerTrackProcessorTests.cpp
     unit/MixerTrackTests.cpp
     unit/PatternTests.cpp
+    unit/PeakMeterTests.cpp
     unit/ProductInfoTests.cpp
     unit/ProjectDocumentTests.cpp
     unit/ProjectTests.cpp
@@ -41,6 +43,8 @@ add_executable(beatrix_gui_tests
     gui/EditorTextTests.cpp
     gui/GuiTestMain.cpp
     gui/InstrumentEditorTests.cpp
+    gui/LevelMeterTests.cpp
+    gui/LevelMonitorTests.cpp
     gui/MainComponentLayoutTests.cpp
     gui/ParameterCardTests.cpp
     gui/MixerViewTests.cpp

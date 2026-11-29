@@ -1,4 +1,7 @@
+#include <beatrix/engine/Engine.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/LevelMeter.h>
+#include <beatrix/gui/LevelMonitor.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/MixerStrip.h>
 #include <beatrix/gui/MixerView.h>
@@ -11,7 +14,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdlib>
+#include <memory>
+#include <utility>
 #include <vector>
+
+#include "../unit/support/FakeInstrument.h"
 
 namespace
 {
@@ -661,4 +668,201 @@ TEST_CASE("main_window_mixer_shows_the_project_strips")
 
     mixer.strip(0).volumeFader().setValue(-6.0, juce::sendNotificationSync);
     CHECK(main.document().project().channel(0).mixer().volumeDb == -6.0F);
+}
+
+namespace
+{
+using beatrix::test::FakeInstrument;
+
+// A playing engine with fake instruments on channels 0 and 1, a monitor that reads its peaks, and a mixer view that
+// listens to the monitor.
+struct LevelFixture
+{
+    LevelFixture()
+    {
+        engine.prepare(48000.0, 512);
+        engine.setInstrument(0, std::make_unique<FakeInstrument>(0.5F));
+        engine.setInstrument(1, std::make_unique<FakeInstrument>(0.25F));
+        engine.setProject(document.project());
+        engine.play();
+        view.setSize(1024, 380);
+        view.setLevelMonitor(monitor);
+    }
+
+    // Renders one block and lets the monitor tell the view.
+    void renderAndPoll()
+    {
+        juce::AudioBuffer<float> buffer(2, 512);
+        engine.render(buffer, 512);
+        monitor.poll();
+    }
+
+    beatrix::ProjectDocument document;
+    beatrix::Engine engine;
+    beatrix::LevelMonitor monitor{engine};
+    beatrix::MixerView view{document};
+};
+
+juce::Component& clipLampOf(beatrix::MixerStrip& strip)
+{
+    auto* lamp = strip.levelMeter().findChildWithID("clip");
+    REQUIRE(lamp != nullptr);
+    return *lamp;
+}
+
+void setMasterVolume(LevelFixture& fixture, float volumeDb)
+{
+    beatrix::MixerTrack master;
+    master.volumeDb = volumeDb;
+    fixture.document.modify([master](beatrix::Project& project) { project.setMaster(master); });
+    fixture.engine.setProject(fixture.document.project());
+}
+} // namespace
+
+namespace
+{
+// True when the strip's meter is visible inside the strip, below the buttons and left of the fader, and tall enough
+// to read.
+bool meterSitsBeforeTheFader(beatrix::MixerStrip& strip)
+{
+    auto& meter = strip.levelMeter();
+    return meter.isVisible() && strip.getLocalBounds().contains(meter.getBounds()) &&
+           meter.getY() >= strip.muteButton().getBottom() && meter.getRight() <= strip.volumeFader().getX() &&
+           meter.getBottom() <= strip.volumeFader().getBottom() && meter.getHeight() > 100 && meter.getWidth() > 10;
+}
+} // namespace
+
+TEST_CASE("strip_has_a_level_meter_between_the_buttons_and_the_value_box")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+
+    CHECK(meterSitsBeforeTheFader(fixture.view.strip(0)));
+    CHECK(meterSitsBeforeTheFader(fixture.view.strip(8))); // the master
+}
+
+TEST_CASE("only_the_master_strip_has_a_clip_lamp")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+
+    CHECK(clipLampOf(fixture.view.strip(8)).isVisible());
+    CHECK_FALSE(clipLampOf(fixture.view.strip(0)).isVisible());
+}
+
+TEST_CASE("the_master_meter_is_pink_and_the_channel_meters_are_cream")
+{
+    MixerFixture fixture;
+    fixture.view.setSize(1024, 380);
+
+    for (const auto& [index, colour] : {std::pair{0, beatrix::colours::cream}, std::pair{8, beatrix::colours::accent}})
+    {
+        auto& meter = fixture.view.strip(index).levelMeter();
+        meter.setPeak({.left = 1.0F, .right = 1.0F});
+
+        const auto image = meter.createComponentSnapshot(meter.getLocalBounds(), false, 1.0F);
+        const auto bar = meter.barBounds(0).getCentre();
+        CHECK(image.getPixelAt(bar.x, bar.y) == colour);
+    }
+}
+
+TEST_CASE("meters_follow_the_peaks_of_their_own_channels")
+{
+    LevelFixture fixture;
+
+    fixture.renderAndPoll();
+
+    auto& view = fixture.view;
+    CHECK(view.strip(0).levelMeter().level(0) > view.strip(1).levelMeter().level(0));
+    CHECK(view.strip(1).levelMeter().level(1) > 0.0F);
+    CHECK(view.strip(2).levelMeter().level(0) == 0.0F);                               // no instrument
+    CHECK(view.strip(8).levelMeter().level(0) > view.strip(0).levelMeter().level(0)); // the master sums the channels
+}
+
+TEST_CASE("meters_keep_their_channels_when_a_channel_is_removed")
+{
+    LevelFixture fixture;
+    fixture.document.modify([](beatrix::Project& project) { project.removeChannel(7); });
+    REQUIRE(fixture.view.stripCount() == 8);
+
+    fixture.renderAndPoll();
+
+    CHECK(fixture.view.strip(0).levelMeter().level(0) > 0.0F);
+    CHECK(fixture.view.strip(1).levelMeter().level(0) > 0.0F);
+    CHECK(fixture.view.strip(7).levelMeter().level(0) > fixture.view.strip(0).levelMeter().level(0)); // the master
+}
+
+TEST_CASE("the_master_clip_lamp_lights_when_the_master_clips_and_a_click_resets_it")
+{
+    LevelFixture fixture;
+    setMasterVolume(fixture, 6.0F);
+    fixture.renderAndPoll();
+    auto& master = fixture.view.strip(8).levelMeter();
+    REQUIRE(master.clipped());
+    REQUIRE(fixture.engine.masterClipped());
+
+    auto* lamp = dynamic_cast<juce::Button*>(&clipLampOf(fixture.view.strip(8)));
+    REQUIRE(lamp != nullptr);
+    lamp->onClick();
+
+    CHECK_FALSE(master.clipped());
+    CHECK_FALSE(fixture.engine.masterClipped());
+}
+
+TEST_CASE("channel_meters_never_show_the_clip_lamp")
+{
+    LevelFixture fixture;
+    setMasterVolume(fixture, 6.0F);
+
+    fixture.renderAndPoll();
+
+    CHECK_FALSE(fixture.view.strip(0).levelMeter().clipped());
+    CHECK_FALSE(fixture.view.strip(1).levelMeter().clipped());
+}
+
+TEST_CASE("clicking_the_master_clip_lamp_without_a_monitor_only_clears_the_lamp")
+{
+    MixerFixture fixture;
+    auto& master = fixture.view.strip(8).levelMeter();
+    master.setClipped(true);
+
+    auto* lamp = dynamic_cast<juce::Button*>(&clipLampOf(fixture.view.strip(8)));
+    REQUIRE(lamp != nullptr);
+    lamp->onClick();
+
+    CHECK_FALSE(master.clipped());
+}
+
+TEST_CASE("a_mixer_view_that_is_gone_stops_listening")
+{
+    beatrix::ProjectDocument document;
+    beatrix::Engine engine;
+    beatrix::LevelMonitor monitor(engine);
+    {
+        beatrix::MixerView view(document);
+        view.setLevelMonitor(monitor);
+        monitor.poll();
+    }
+
+    monitor.poll(); // would call the destroyed view if it were still registered
+
+    SUCCEED();
+}
+
+TEST_CASE("main_window_meters_show_the_engine_levels")
+{
+    beatrix::MainComponent main;
+    main.setSize(beatrix::MainComponent::minimumWidth, beatrix::MainComponent::minimumHeight);
+    auto& engine = main.audioHost().engine();
+    engine.setInstrument(0, std::make_unique<FakeInstrument>(0.5F));
+    main.document().modify([](beatrix::Project& project) { project.channel(0).pattern().setStep(0, true); });
+    engine.play();
+
+    juce::AudioBuffer<float> buffer(2, 512);
+    engine.render(buffer, 512);
+    main.levelMonitor().poll();
+
+    CHECK(main.mixerView().strip(0).levelMeter().level(0) > 0.0F);
+    CHECK(main.mixerView().strip(8).levelMeter().level(0) > 0.0F);
+    CHECK(main.transportBar().masterMeter().level(0) > 0.0F);
 }

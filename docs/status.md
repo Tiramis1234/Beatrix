@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-11-29
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -31,7 +31,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Channel rack: playing step highlight            | Done     | #35             | The playing column in `accentPlaying` / `linePlaying`, [ADR-0032](adr/0032-playhead-highlight-in-the-channel-rack.md) |
 | GUI         | Play, stop and tempo controls                   | Done     | #31             | `TransportBar` over `EngineTransport`, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
 | GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), mute and solo (#39) and pan (#38), see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
-| GUI         | Mixer peak meters, clip indicator               | Planned  | #40             |                                                             |
+| GUI         | Mixer peak meters, clip indicator               | Done     | #40             | `PeakMeter`, `LevelMeter`, `LevelMonitor`; every strip and the transport bar show a stereo meter, the master has a clip lamp, see [ADR-0040](adr/0040-peak-meters-and-clip-indicator.md) |
 | GUI         | Instrument editor, channel preview              | Done     | #43             | `InstrumentEditor`, `SamplerEditor`, `SynthEditor`, `Engine::previewChannel`, see [app](modules/app.md) and [ADR-0037](adr/0037-instrument-editor-and-channel-preview.md) |
 | GUI         | Rename channels                                 | Done     | #44             | Double-click the name in `ChannelRack`, see [ADR-0036](adr/0036-renaming-channels-in-the-rack.md) |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |
@@ -52,7 +52,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag, but has no title or pattern label; the mixer has no "Mixer" title and no meters (#40); the transport bar has play, stop, tempo and Audio settings but no file name, meter or Export WAV (#45, #40, #47).
+- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag, but has no title or pattern label; the mixer has no "Mixer" title; the transport bar has play, stop, tempo, the master meter and Audio settings but no file name or Export WAV (#45, #47).
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
 - The synth view of the instrument editor edits the envelope, cutoff and resonance, but the synth does not apply them yet; it plays its waveform, note and gain.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.

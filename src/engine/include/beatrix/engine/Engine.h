@@ -2,6 +2,7 @@
 
 #include <beatrix/engine/Instrument.h>
 #include <beatrix/engine/MixerTrackProcessor.h>
+#include <beatrix/engine/PeakMeter.h>
 #include <beatrix/engine/RealtimeSnapshot.h>
 #include <beatrix/engine/StepClock.h>
 #include <beatrix/model/Pattern.h>
@@ -58,6 +59,16 @@ public:
     // start at most 16 steps; the clock drops the ones beyond that.
     void render(juce::AudioBuffer<float>& buffer, int numSamples);
 
+    // The level meters, for the message thread: the stereo peaks of each channel after its volume and pan, and of the
+    // master after the master volume, measured in render(). Each call returns the peak since the previous call and
+    // starts the next one from silence, so a track must have one reader. A channel without an instrument, or an
+    // invalid index, has no peak. There is no limiter, so the master can go above 1.0 (0 dBFS); that latches
+    // masterClipped() until resetMasterClip().
+    [[nodiscard]] StereoPeak trackPeak(int channelIndex) const;
+    [[nodiscard]] StereoPeak masterPeak() const;
+    [[nodiscard]] bool masterClipped() const;
+    void resetMasterClip();
+
 private:
     using Instruments = std::array<std::shared_ptr<Instrument>, Project::maxChannels>;
 
@@ -98,6 +109,8 @@ private:
     std::array<juce::AudioBuffer<float>, Project::maxChannels> channelBuffers; // stereo, one block each
     std::array<MixerTrackProcessor, Project::maxChannels> channelProcessors;
     MixerTrackProcessor masterProcessor{false};
+    std::array<PeakMeter, Project::maxChannels> trackMeters; // written by the audio thread, read by the GUI
+    PeakMeter masterMeter;
     std::array<const Instrument*, Project::maxChannels> gateOwner{};  // the instrument gateOpen refers to
     std::array<bool, Project::maxChannels> gateOpen{};                // noteOn sent and noteOff not yet
     std::array<bool, Project::maxChannels> previewing{};              // rendered while stopped, until the next stop()
