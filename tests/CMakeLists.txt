@@ -5,6 +5,7 @@ add_executable(beatrix_tests
     unit/DefaultProjectTests.cpp
     unit/EngineBridgeTests.cpp
     unit/EngineMixTests.cpp
+    unit/EnginePeakTests.cpp
     unit/EnginePreviewTests.cpp
     unit/EngineRenderTests.cpp
     unit/InstrumentFactoryTests.cpp

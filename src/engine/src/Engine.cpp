@@ -94,6 +94,32 @@ void Engine::previewChannel(int channelIndex)
     previewRequests.fetch_or(std::uint32_t{1} << static_cast<unsigned>(channelIndex));
 }
 
+StereoPeak Engine::trackPeak(int channelIndex) const
+{
+    if (channelIndex < 0 || channelIndex >= Project::maxChannels)
+    {
+        jassertfalse; // GCOVR_EXCL_BR_LINE: the branch that breaks into a debugger is never taken in tests
+        return {};
+    }
+
+    return trackMeters.at(static_cast<std::size_t>(channelIndex)).take();
+}
+
+StereoPeak Engine::masterPeak() const
+{
+    return masterMeter.take();
+}
+
+bool Engine::masterClipped() const
+{
+    return masterMeter.clipped();
+}
+
+void Engine::resetMasterClip()
+{
+    masterMeter.resetClip();
+}
+
 void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
 {
     // GCOVR_EXCL_BR_START: the failing branches only log and break into a debugger, which no test does
@@ -373,10 +399,12 @@ void Engine::mixChannels(juce::AudioBuffer<float>& buffer, int numSamples)
                 track.volumeDb = minGainDb;
             }
             channelProcessors.at(index).process(channelBuffer, 0, numSamples, track);
+            trackMeters.at(index).measure(channelBuffer, 0, numSamples);
             buffer.addFrom(0, 0, channelBuffer, 0, 0, numSamples);
             buffer.addFrom(1, 0, channelBuffer, 1, 0, numSamples);
         }
     }
     masterProcessor.process(buffer, 0, numSamples, project.master());
+    masterMeter.measure(buffer, 0, numSamples);
 }
 } // namespace beatrix
