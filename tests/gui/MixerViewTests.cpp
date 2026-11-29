@@ -720,24 +720,26 @@ void setMasterVolume(LevelFixture& fixture, float volumeDb)
 }
 } // namespace
 
+namespace
+{
+// True when the strip's meter is visible inside the strip, below the buttons and left of the fader, and tall enough
+// to read.
+bool meterSitsBeforeTheFader(beatrix::MixerStrip& strip)
+{
+    auto& meter = strip.levelMeter();
+    return meter.isVisible() && strip.getLocalBounds().contains(meter.getBounds()) &&
+           meter.getY() >= strip.muteButton().getBottom() && meter.getRight() <= strip.volumeFader().getX() &&
+           meter.getBottom() <= strip.volumeFader().getBottom() && meter.getHeight() > 100 && meter.getWidth() > 10;
+}
+} // namespace
+
 TEST_CASE("strip_has_a_level_meter_between_the_buttons_and_the_value_box")
 {
     MixerFixture fixture;
     fixture.view.setSize(1024, 380);
 
-    for (const int index : {0, 8})
-    {
-        auto& strip = fixture.view.strip(index);
-        auto& meter = strip.levelMeter();
-
-        CHECK(meter.isVisible());
-        CHECK(strip.getLocalBounds().contains(meter.getBounds()));
-        CHECK(meter.getY() >= strip.muteButton().getBottom());
-        CHECK(meter.getRight() <= strip.volumeFader().getX()); // left of the fader
-        CHECK(meter.getBottom() <= strip.volumeFader().getBottom());
-        CHECK(meter.getHeight() > 100);
-        CHECK(meter.getWidth() > 10);
-    }
+    CHECK(meterSitsBeforeTheFader(fixture.view.strip(0)));
+    CHECK(meterSitsBeforeTheFader(fixture.view.strip(8))); // the master
 }
 
 TEST_CASE("only_the_master_strip_has_a_clip_lamp")

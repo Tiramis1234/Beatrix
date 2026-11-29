@@ -3,16 +3,21 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <array>
+#include <cstddef>
+
 namespace
 {
+using Samples = std::array<float, 4>;
+
 // A stereo buffer of four samples: the left channel holds {l0, l1, l2, l3} and the right channel {r0, r1, r2, r3}.
-juce::AudioBuffer<float> stereo(const float (&left)[4], const float (&right)[4])
+juce::AudioBuffer<float> stereo(const Samples& left, const Samples& right)
 {
     juce::AudioBuffer<float> buffer(2, 4);
-    for (int i = 0; i < 4; ++i)
+    for (std::size_t i = 0; i < left.size(); ++i)
     {
-        buffer.setSample(0, i, left[i]);
-        buffer.setSample(1, i, right[i]);
+        buffer.setSample(0, static_cast<int>(i), left.at(i));
+        buffer.setSample(1, static_cast<int>(i), right.at(i));
     }
     return buffer;
 }
