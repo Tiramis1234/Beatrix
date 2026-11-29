@@ -712,10 +712,9 @@ juce::Component& clipLampOf(beatrix::MixerStrip& strip)
 
 void setMasterVolume(LevelFixture& fixture, float volumeDb)
 {
-    fixture.document.modify(
-        [volumeDb](beatrix::Project& project) {
-            project.setMaster({volumeDb, 0.0F, false, false});
-        });
+    beatrix::MixerTrack master;
+    master.volumeDb = volumeDb;
+    fixture.document.modify([master](beatrix::Project& project) { project.setMaster(master); });
     fixture.engine.setProject(fixture.document.project());
 }
 } // namespace
