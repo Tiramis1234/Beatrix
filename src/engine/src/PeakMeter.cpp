@@ -16,9 +16,12 @@ namespace
 void raise(std::atomic<float>& stored, float value)
 {
     float current = stored.load();
+    // GCOVR_EXCL_BR_START: the retry runs only when the reader resets the peak between the load and the exchange,
+    // which a test cannot time
     while (value > current && !stored.compare_exchange_weak(current, value))
     {
     }
+    // GCOVR_EXCL_BR_STOP
 }
 } // namespace
 

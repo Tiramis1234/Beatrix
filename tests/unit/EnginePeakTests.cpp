@@ -171,3 +171,13 @@ TEST_CASE("previewed_channel_has_a_peak_while_stopped")
     CHECK(engine.trackPeak(2).left == Catch::Approx(0.5F * centreGain).margin(1e-5));
     CHECK(engine.masterPeak().left == Catch::Approx(0.5F * centreGain).margin(1e-5));
 }
+
+TEST_CASE("track_peak_of_an_invalid_channel_is_silent")
+{
+    PeakFixture fixture(0.5F, 0.25F);
+    renderBlock(fixture.engine);
+
+    CHECK(fixture.engine.trackPeak(-1).left == 0.0F);
+    CHECK(fixture.engine.trackPeak(beatrix::Project::maxChannels).left == 0.0F);
+    CHECK(fixture.engine.trackPeak(0).left > 0.1F); // a valid channel is not affected
+}
