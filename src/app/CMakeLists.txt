@@ -21,6 +21,7 @@ add_library(gui STATIC
     src/EditorText.cpp
     src/EngineTransport.cpp
     src/InstrumentEditor.cpp
+    src/LevelMeter.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp
