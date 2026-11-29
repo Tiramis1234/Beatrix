@@ -87,7 +87,7 @@ TEST_CASE("clip_latches_above_zero_dbfs_until_reset")
     beatrix::PeakMeter meter;
 
     meter.measure(loud, 0, 4);
-    meter.measure(quiet, 0, 4); // a later quiet block does not clear the clip
+    meter.measure(quiet, 0, 4);      // a later quiet block does not clear the clip
     static_cast<void>(meter.take()); // reading the peak does not clear it either
 
     CHECK(meter.clipped());

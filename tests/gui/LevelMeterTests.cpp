@@ -172,7 +172,7 @@ TEST_CASE("clip_indicator_does_not_cover_the_bars")
     for (const auto orientation : {LevelMeter::Orientation::vertical, LevelMeter::Orientation::horizontal})
     {
         MeterFixture fixture(orientation, true);
-    auto& meter = fixture.meter;
+        auto& meter = fixture.meter;
         const auto lamp = clipLampOf(meter).getBounds();
 
         CHECK_FALSE(lamp.intersects(meter.barBounds(0)));

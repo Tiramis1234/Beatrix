@@ -21,8 +21,8 @@ public:
         horizontal
     };
 
-    static constexpr float floorDb = -60.0F;                // the bottom of the scale
-    static constexpr float decayPerPoll = 1.0F / -floorDb;  // the bars fall 1 dB per poll, about 30 dB/s at 30 Hz
+    static constexpr float floorDb = -60.0F;               // the bottom of the scale
+    static constexpr float decayPerPoll = 1.0F / -floorDb; // the bars fall 1 dB per poll, about 30 dB/s at 30 Hz
 
     LevelMeter(Orientation orientation, juce::Colour barColour);
 
