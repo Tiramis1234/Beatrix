@@ -13,6 +13,7 @@ add_executable(beatrix_tests
     unit/MixerTrackProcessorTests.cpp
     unit/MixerTrackTests.cpp
     unit/PatternTests.cpp
+    unit/PeakMeterTests.cpp
     unit/ProductInfoTests.cpp
     unit/ProjectDocumentTests.cpp
     unit/ProjectTests.cpp
