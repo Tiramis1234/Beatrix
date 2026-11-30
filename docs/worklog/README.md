@@ -26,6 +26,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-11-30 | [#117](https://github.com/Tiramis1234/Beatrix/issues/117) | feat(app): add and remove channels in the channel rack | [entry](spyoox/2026-11-30-117-add-and-remove-channels.md) |
 | 2026-11-29 | [#40](https://github.com/Tiramis1234/Beatrix/issues/40) | feat(mixer): add peak meters and clip indicator | [entry](spyoox/2026-11-29-40-peak-meters-and-clip-indicator.md) |
 | 2026-11-29 | [#136](https://github.com/Tiramis1234/Beatrix/issues/136) | docs: fill in the work log for the previous sprint | [entry](spyoox/2026-11-29-136-work-log-for-the-previous-sprint.md) |
 | 2026-11-03 | [#60](https://github.com/Tiramis1234/Beatrix/issues/60) | feat(app): play the engine through the audio device | [entry](spyoox/2026-11-03-60-audio-host.md) |

@@ -13,7 +13,8 @@
 
 namespace beatrix
 {
-// The step grid: one row per channel and one cell per step of the 16-step pattern.
+// The step grid: one row per channel and one cell per step of the 16-step pattern, and a button under the last row that
+// adds a channel. A right click on a channel name opens a menu that removes that channel.
 class ChannelRack final : public juce::Component, private ProjectDocument::Listener, private juce::Timer
 {
 public:
@@ -29,6 +30,15 @@ public:
     juce::Component& instrumentTag(int channel);      // a click calls the instrument tag handler
     juce::Label& channelName(int channel);            // made editable in #44
     [[nodiscard]] int highlightedStep() const;        // the playing column, or -1
+
+    // Adds a sampler channel through Project::addChannel; disabled while the project has the most channels.
+    juce::Button& addChannelButton();
+    // Removes the channel through Project::removeChannel, so the channels after it move up. Ignores an invalid index
+    // and the last channel left.
+    void removeChannel(int channelIndex);
+    // The menu of a right click on the channel's name: Remove channel, disabled for the last channel left. Its item
+    // does nothing once the rack is gone. For GUI tests, which cannot see the menu window.
+    juce::PopupMenu channelMenu(int channel);
 
     void resized() override;
 
@@ -53,12 +63,15 @@ private:
     void refreshRow(const Project& project, int channel); // shows the channel without writing back
     void toggleStep(int channel, int step);               // writes the click through the document
     void renameChannel(int channel);                      // writes the typed name through the document
+    void showChannelMenu(int channel);                    // opens channelMenu(channel) at the channel's name
+    void refreshAddButton(const Project& project);        // enabled while a channel can still be added
 
     ProjectDocument& document_;
     Transport& transport_;
     InstrumentTagHandler onInstrumentTag_;
     std::vector<Row> rows_;
     std::array<juce::Label, stepsPerPattern> stepNumbers_;
+    juce::TextButton addChannel_{"+ Add channel"};
     int highlightedStep_ = -1;
 
     JUCE_LEAK_DETECTOR(ChannelRack)

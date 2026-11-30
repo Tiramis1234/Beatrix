@@ -32,8 +32,10 @@ constexpr int gap = 4;
 constexpr int groupGap = 10;
 constexpr int headerHeight = 44;
 constexpr int firstCellY = 52;
-constexpr int rowHeight = 32;
-constexpr int cellHeight = 16;
+constexpr int footerHeight = 28;   // under the rows, for the Add channel button
+constexpr int rowHeight = 29;      // (307 - 44 - 28) / 8
+constexpr int rackCellHeight = 13; // a row without the 8 px margin above and below its cell
+constexpr int cellHeight = 16;     // the size the tests give a cell of their own
 
 // One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers.
 constexpr int componentsPerRow = 3 + stepCount;
@@ -287,7 +289,7 @@ void checkCellBounds(beatrix::ChannelRack& rack, int channel, int step)
     CHECK(cell.getX() == expectedCellX(step));
     CHECK(cell.getWidth() == cellWidth);
     CHECK(cell.getY() == firstCellY + (channel * rowHeight));
-    CHECK(cell.getHeight() == cellHeight);
+    CHECK(cell.getHeight() == rackCellHeight);
 }
 
 void checkRowSpacing(beatrix::ChannelRack& rack, int channel)
@@ -479,7 +481,7 @@ void checkChangedLabelsShowTheModel(beatrix::ChannelRack& rack)
 void checkRowsWereRebuilt(beatrix::ChannelRack& rack, const beatrix::ProjectDocument& document)
 {
     REQUIRE(document.project().channelCount() == channelCount - 1);
-    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount);
+    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount + 1); // and the button
     CHECK(rack.channelName(6).getText() == "Channel 7");
     CHECK(dynamic_cast<beatrix::StepCell&>(cellAt(rack, 5, 9)).isStepOn()); // the state survives the rebuild
 }
@@ -513,7 +515,7 @@ TEST_CASE("rack_shows_one_row_per_channel_and_16_steps")
     {
         CHECK_FALSE(cellAt(rack, channel, 0).getBounds().intersects(cellAt(rack, channel - 1, 0).getBounds()));
     }
-    CHECK(headerHeight + (channelCount * rowHeight) <= rack.getHeight());
+    CHECK(headerHeight + (channelCount * rowHeight) + footerHeight <= rack.getHeight());
 }
 
 TEST_CASE("row_shows_number_name_and_instrument_tag")
@@ -1005,9 +1007,9 @@ TEST_CASE("model_change_repaints_the_grid")
     checkRowsWereRebuilt(rack, document);
     checkAllCellsInside(rack, channelCount - 1);
 
-    // With 7 rows the row height grows to 37 px, so the second row starts at 44 + 37 + 8.
-    CHECK(cellAt(rack, 1, 0).getY() == 89);
-    CHECK(cellAt(rack, 1, 0).getHeight() == 21);
+    // With 7 rows the row height grows to 33 px, so the second row starts at 44 + 33 + 8.
+    CHECK(cellAt(rack, 1, 0).getY() == 85);
+    CHECK(cellAt(rack, 1, 0).getHeight() == 17);
 
     document.removeListener(&counter);
 }
@@ -1201,7 +1203,7 @@ TEST_CASE("highlight_survives_a_channel_count_change")
 
     // The rows are rebuilt without an extra component for the highlight.
     REQUIRE(document.project().channelCount() == channelCount - 1);
-    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount);
+    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount + 1); // and the button
     CHECK(rack.highlightedStep() == 9);
     checkColumnIsHighlighted(rack, 9, channelCount - 1);
     checkColumnIsNotHighlighted(rack, 8, channelCount - 1);
