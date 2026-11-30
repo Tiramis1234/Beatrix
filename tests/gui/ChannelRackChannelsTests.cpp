@@ -268,6 +268,32 @@ TEST_CASE("add_button_sits_under_the_last_row_at_any_channel_count")
     CHECK(buttonSitsUnderTheLastRow(maxChannels));
 }
 
+// The bounds of every step cell of the rack, row by row.
+std::vector<juce::Rectangle<int>> cellBoundsOf(beatrix::ChannelRack& rack, int rows)
+{
+    std::vector<juce::Rectangle<int>> bounds;
+    bounds.reserve(static_cast<std::size_t>(rows) * static_cast<std::size_t>(beatrix::stepsPerPattern));
+    for (int channel = 0; channel < rows; ++channel)
+    {
+        for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+        {
+            bounds.push_back(rack.stepCell(channel, step).getBounds());
+        }
+    }
+    return bounds;
+}
+
+TEST_CASE("a_rack_with_room_for_only_the_header_and_the_footer_leaves_the_layout_unchanged")
+{
+    ChannelsFixture fixture;
+    const auto cellsBefore = cellBoundsOf(fixture.rack, maxChannels);
+    const auto buttonBefore = fixture.rack.addChannelButton().getBounds();
+
+    fixture.rack.setSize(beatrix::MainComponent::minimumWidth, 44 + 28); // the header and the footer, no row
+
+    CHECK(cellBoundsOf(fixture.rack, maxChannels) == cellsBefore);
+    CHECK(fixture.rack.addChannelButton().getBounds() == buttonBefore);
+}
 TEST_CASE("remove_deletes_that_channel")
 {
     ChannelsFixture fixture;
