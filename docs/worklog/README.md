@@ -43,6 +43,16 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-11-30 | [#135](https://github.com/Tiramis1234/Beatrix/issues/135) | docs: fill in the work log for the previous sprint | [entry](reaktywny494-rgb/2026-11-30-135-work-log-for-the-previous-sprint.md) |
+| 2026-11-21 | [#44](https://github.com/Tiramis1234/Beatrix/issues/44) | feat(app): rename channels | [entry](reaktywny494-rgb/2026-11-21-44-rename-channels.md) |
+| 2026-11-20 | [#38](https://github.com/Tiramis1234/Beatrix/issues/38) | feat(engine): apply constant-power pan | [entry](reaktywny494-rgb/2026-11-20-38-constant-power-pan.md) |
+| 2026-11-20 | [#39](https://github.com/Tiramis1234/Beatrix/issues/39) | feat(engine): apply mute and solo | [entry](reaktywny494-rgb/2026-11-20-39-mute-and-solo.md) |
+| 2026-11-16 | [#35](https://github.com/Tiramis1234/Beatrix/issues/35) | feat(app): highlight the playing step | [entry](reaktywny494-rgb/2026-11-16-35-highlight-playing-step.md) |
+| 2026-11-09 | [#104](https://github.com/Tiramis1234/Beatrix/issues/104) | fix(app): close the channel rack review gaps from #103 | [entry](reaktywny494-rgb/2026-11-09-104-channel-rack-review-fixes.md) |
+| 2026-11-04 | [#29](https://github.com/Tiramis1234/Beatrix/issues/29) | feat(app): add the channel rack step grid | [entry](reaktywny494-rgb/2026-11-04-29-channel-rack-step-grid.md) |
+| 2026-10-28 | [#70](https://github.com/Tiramis1234/Beatrix/issues/70) | fix(app): embedded fonts for defaults, typeface lifetime, smaller minimum size | [entry](reaktywny494-rgb/2026-10-28-70-look-and-feel-follow-up.md) |
+| 2026-10-28 | [#28](https://github.com/Tiramis1234/Beatrix/issues/28) | feat(app): lay out the main window | [entry](reaktywny494-rgb/2026-10-28-28-main-window-layout.md) |
+| 2026-10-06 | [#11](https://github.com/Tiramis1234/Beatrix/issues/11) | docs: add reaktywny494-rgb to contributors | [entry](reaktywny494-rgb/2026-10-06-11-add-reaktywny494-rgb-to-contributors.md) |
 
 ### [@spyoox](https://github.com/spyoox)
 
