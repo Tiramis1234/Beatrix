@@ -1,6 +1,8 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ChannelRack.h>
 
+#include <functional>
+#include <memory>
 #include <utility>
 
 namespace beatrix
@@ -10,6 +12,9 @@ namespace
 constexpr int sidePadding = 20;
 constexpr int labelColumnWidth = 250;
 constexpr int headerHeight = 44;
+constexpr int footerHeight = 28; // under the rows, for the Add channel button
+constexpr int addButtonWidth = 130;
+constexpr int addButtonHeight = 22;
 constexpr int cellGap = 4;
 constexpr int groupGap = 10; // before steps 5, 9 and 13, so the groups of four stand apart
 constexpr int cellMarginY = 8;
@@ -75,6 +80,31 @@ public:
 private:
     JUCE_LEAK_DETECTOR(InstrumentTag)
 };
+
+// The name of a channel: edited with a double click, and a right click asks the rack for its menu.
+class NameLabel final : public juce::Label
+{
+public:
+    void setContextMenuHandler(std::function<void()> handler)
+    {
+        onContextMenu_ = std::move(handler);
+    }
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        if (event.mods.isPopupMenu() && onContextMenu_)
+        {
+            onContextMenu_();
+            return;
+        }
+        juce::Component::mouseDown(event);
+    }
+
+private:
+    std::function<void()> onContextMenu_;
+
+    JUCE_LEAK_DETECTOR(NameLabel)
+};
 } // namespace
 
 ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
@@ -93,7 +123,11 @@ ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
         number.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(number);
     }
+    addChannel_.setComponentID("addChannel");
+    addChannel_.onClick = [this] { document_.modify([](Project& project) { project.addChannel(); }); };
+    addAndMakeVisible(addChannel_);
     rebuildRows(document_.project());
+    refreshAddButton(document_.project());
     document_.addListener(this);
     // The playhead moves on the audio thread; polling at about 30 Hz keeps the highlight in step (architecture.md).
     startTimerHz(refreshRateHz);
@@ -133,13 +167,38 @@ juce::Label& ChannelRack::channelName(int channel)
     return *rows_.at(static_cast<std::size_t>(channel)).name;
 }
 
+juce::Button& ChannelRack::addChannelButton()
+{
+    return addChannel_;
+}
+
+void ChannelRack::removeChannel(int channelIndex)
+{
+    document_.modify([channelIndex](Project& project) { project.removeChannel(channelIndex); });
+}
+
+juce::PopupMenu ChannelRack::channelMenu(int channel)
+{
+    juce::PopupMenu menu;
+    const bool canRemove = rows_.size() > 1;
+    menu.addItem("Remove channel", canRemove, false,
+                 [rack = SafePointer<ChannelRack>(this), channel]
+                 {
+                     if (rack != nullptr)
+                     {
+                         rack->removeChannel(channel);
+                     }
+                 });
+    return menu;
+}
+
 void ChannelRack::resized()
 {
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
 
     // At construction the rack has no size yet; the layout follows with the first resize.
-    if (getHeight() <= headerHeight)
+    if (getHeight() <= headerHeight + footerHeight)
     {
         return;
     }
@@ -147,7 +206,7 @@ void ChannelRack::resized()
     const auto rows = static_cast<int>(rows_.size());
     jassert(rows > 0); // a Project always has a channel, but the division below relies on it
     const auto available = stepsArea.getWidth() - gapsWidth();
-    const auto rowHeight = (getHeight() - headerHeight) / rows;
+    const auto rowHeight = (getHeight() - headerHeight - footerHeight) / rows;
 
     // Share the width available to the cells across the 16 columns, so the last cell ends at the padding.
     std::array<int, stepsPerPattern> lefts{};
@@ -188,6 +247,11 @@ void ChannelRack::resized()
                                            rowHeight - (cellMarginY * 2));
         }
     }
+
+    // The button sits under the last row, at the left of the label column, in the space the rows leave.
+    const auto rowsBottom = headerHeight + (rows * rowHeight);
+    auto footer = labelColumn.withY(rowsBottom).withHeight(getHeight() - rowsBottom);
+    addChannel_.setBounds(footer.removeFromLeft(addButtonWidth).withSizeKeepingCentre(addButtonWidth, addButtonHeight));
 }
 
 void ChannelRack::timerCallback()
@@ -216,6 +280,7 @@ void ChannelRack::refreshPlayhead()
 
 void ChannelRack::projectChanged(const Project& project)
 {
+    refreshAddButton(project);
     if (project.channelCount() != static_cast<int>(rows_.size()))
     {
         rebuildRows(project);
@@ -261,6 +326,17 @@ void ChannelRack::renameChannel(int channel)
     refreshRow(document_.project(), channel);
 }
 
+void ChannelRack::showChannelMenu(int channel)
+{
+    channelMenu(channel).showMenuAsync(
+        juce::PopupMenu::Options().withTargetComponent(rows_.at(static_cast<std::size_t>(channel)).name.get()));
+}
+
+void ChannelRack::refreshAddButton(const Project& project)
+{
+    addChannel_.setEnabled(project.channelCount() < Project::maxChannels);
+}
+
 void ChannelRack::rebuildRows(const Project& project)
 {
     rows_.clear();
@@ -275,7 +351,9 @@ void ChannelRack::rebuildRows(const Project& project)
         row.number->setColour(juce::Label::textColourId, colours::muted);
         row.number->setJustificationType(juce::Justification::centredLeft);
 
-        row.name = std::make_unique<juce::Label>();
+        auto name = std::make_unique<NameLabel>();
+        name->setContextMenuHandler([this, channel] { showChannelMenu(channel); });
+        row.name = std::move(name);
         row.name->setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, nameFontHeight, juce::Font::plain));
         row.name->setColour(juce::Label::textColourId, colours::cream);
         row.name->setJustificationType(juce::Justification::centredLeft);
