@@ -176,6 +176,7 @@ TEST_CASE("strips_keep_the_view_padding")
     CHECK(rightMargin - 14 < static_cast<int>(strips.size()));
     CHECK(rightMargin - 14 >= 0);
 }
+
 TEST_CASE("mixer_shows_its_title")
 {
     MixerFixture fixture;
