@@ -1,9 +1,8 @@
-#include <beatrix/engine/WavExporter.h>
-
 #include <beatrix/engine/Engine.h>
 #include <beatrix/engine/InstrumentFactory.h>
 #include <beatrix/engine/SamplerInstrument.h>
 #include <beatrix/engine/StepClock.h>
+#include <beatrix/engine/WavExporter.h>
 #include <beatrix/model/InstrumentParams.h>
 #include <beatrix/model/Pattern.h>
 
@@ -85,7 +84,7 @@ std::int64_t loopEnd(double sampleRate, double tempo, int loops)
         const int count = clock.advance(blockSize, events);
         for (int i = 0; i < count; ++i)
         {
-            if (stepsSeen == stepsToEnd)
+            if (stepsSeen >= stepsToEnd) // no loops (or fewer) end on the first step
             {
                 return blockStart + events.at(static_cast<std::size_t>(i)).sampleOffset;
             }
@@ -103,12 +102,17 @@ WavExporter::WavExporter(Project project, std::vector<std::shared_ptr<const juce
 
 bool WavExporter::run(juce::OutputStream& out, const std::function<bool(float progress)>& onProgress)
 {
-    (void)onProgress;
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<BorrowedStream>(out);
     const auto writer = juce::WavAudioFormat().createWriterFor(stream, juce::AudioFormatWriterOptions{}
                                                                            .withSampleRate(settings.sampleRate)
                                                                            .withNumChannels(channels)
                                                                            .withBitsPerSample(bitsPerSample));
+    // GCOVR_EXCL_START: the WAV format accepts every rate and bit depth the exporter asks for
+    if (writer == nullptr)
+    {
+        return false;
+    }
+    // GCOVR_EXCL_STOP
 
     Engine engine;
     engine.prepare(settings.sampleRate, blockSize);
@@ -131,16 +135,26 @@ bool WavExporter::run(juce::OutputStream& out, const std::function<bool(float pr
 
     juce::AudioBuffer<float> buffer(channels, blockSize);
     const std::int64_t end = loopEnd(settings.sampleRate, project.tempo(), settings.loops);
+    const std::int64_t tailEnd = end + static_cast<std::int64_t>(settings.sampleRate * maxTailSeconds);
+    // Writes the rendered block and reports how far the export got; false on a write error or a cancel.
+    const auto keep = [&](std::int64_t position, int samplesInBlock)
+    {
+        return writer->writeFromAudioSampleBuffer(buffer, 0, samplesInBlock) &&
+               onProgress(static_cast<float>(position + samplesInBlock) / static_cast<float>(tailEnd));
+    };
+
     for (std::int64_t position = 0; position < end; position += blockSize)
     {
         const auto samplesInBlock = static_cast<int>(std::min<std::int64_t>(blockSize, end - position));
         engine.render(buffer, samplesInBlock);
-        writer->writeFromAudioSampleBuffer(buffer, 0, samplesInBlock);
+        if (!keep(position, samplesInBlock))
+        {
+            return false;
+        }
     }
 
     // The tail: the next loop starts silent, and blocks are kept until one is below -90 dB or 5 s have passed.
     engine.setProject(withoutSteps(project));
-    const std::int64_t tailEnd = end + static_cast<std::int64_t>(settings.sampleRate * maxTailSeconds);
     for (std::int64_t position = end; position < tailEnd; position += blockSize)
     {
         const auto samplesInBlock = static_cast<int>(std::min<std::int64_t>(blockSize, tailEnd - position));
@@ -149,8 +163,11 @@ bool WavExporter::run(juce::OutputStream& out, const std::function<bool(float pr
         {
             break;
         }
-        writer->writeFromAudioSampleBuffer(buffer, 0, samplesInBlock);
+        if (!keep(position, samplesInBlock))
+        {
+            return false;
+        }
     }
-    return true;
+    return onProgress(1.0F);
 }
 } // namespace beatrix
