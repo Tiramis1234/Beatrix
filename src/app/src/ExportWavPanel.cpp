@@ -57,12 +57,13 @@ ExportWavPanel::ExportWavPanel(ProjectDocument& document, const SampleLoader& lo
     export_.setColour(juce::TextButton::textColourOffId, colours::graphite);
     export_.onClick = [this]
     {
+        // The chooser may answer after the dialog has been closed.
         chooseFile_(
-            [this](const juce::File& target)
+            [safeThis = juce::Component::SafePointer<ExportWavPanel>(this)](const juce::File& target)
             {
-                if (target != juce::File())
+                if (safeThis != nullptr && target != juce::File())
                 {
-                    startExport(target);
+                    safeThis->startExport(target);
                 }
             });
     };

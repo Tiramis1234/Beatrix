@@ -415,3 +415,21 @@ TEST_CASE("export_panel_reports_a_file_it_could_not_write")
     REQUIRE(waitForTimer([&panel] { return statusText(panel).isNotEmpty(); }));
     CHECK(statusText(panel) == "Could not write beat.wav.");
 }
+
+TEST_CASE("file_chosen_after_the_panel_closed_is_ignored")
+{
+    // A real file chooser is asynchronous: the dialog can be closed while it is still open.
+    const TargetDirectory files;
+    beatrix::ProjectDocument document(kickProject());
+    const auto loader = kickLoader();
+    std::function<void(const juce::File&)> pending;
+    auto panel = std::make_unique<beatrix::ExportWavPanel>(
+        document, loader, [&pending](const std::function<void(const juce::File&)>& chosen) { pending = chosen; });
+    click(child<juce::Button>(*panel, "export"));
+    REQUIRE(pending != nullptr);
+
+    panel.reset();
+    pending(files.target);
+
+    CHECK_FALSE(files.target.exists());
+}
