@@ -50,6 +50,7 @@ private:
     void run() override;
     std::vector<std::shared_ptr<const juce::AudioBuffer<float>>> loadSamples();
     bool exportToTemporaryFile();
+    bool writeWav(const juce::File& file);
 
     Project project_;
     WavExportSettings settings_;
@@ -59,7 +60,7 @@ private:
     std::atomic<float> progress_{0.0F};
     std::atomic<bool> cancelled_{false};
     mutable std::mutex mutex_; // guards silentChannels_, which the thread writes
-    juce::StringArray silentChannels_;
+    std::vector<juce::String> silentChannels_;
 
     JUCE_LEAK_DETECTOR(WavExportJob)
 };

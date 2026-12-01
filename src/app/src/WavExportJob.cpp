@@ -43,15 +43,14 @@ float WavExportJob::progress() const
 juce::StringArray WavExportJob::silentChannels() const
 {
     const std::scoped_lock lock(mutex_);
-    return silentChannels_;
+    return {silentChannels_.data(), static_cast<int>(silentChannels_.size())};
 }
 
 void WavExportJob::run()
 {
     if (exportToTemporaryFile())
     {
-        progress_ = 1.0F;
-        status_ = Status::succeeded;
+        status_ = Status::succeeded; // the exporter's last progress was 1
     }
     else
     {
@@ -62,8 +61,7 @@ void WavExportJob::run()
 // Loads the samples at the export rate. A sampler channel whose file does not load stays silent and is reported.
 std::vector<std::shared_ptr<const juce::AudioBuffer<float>>> WavExportJob::loadSamples()
 {
-    std::vector<std::shared_ptr<const juce::AudioBuffer<float>>> samples(
-        static_cast<std::size_t>(project_.channelCount()));
+    std::vector<std::shared_ptr<const juce::AudioBuffer<float>>> samples(Project::maxChannels);
     for (int channel = 0; channel < project_.channelCount(); ++channel)
     {
         const auto& source = project_.channel(channel);
@@ -76,7 +74,7 @@ std::vector<std::shared_ptr<const juce::AudioBuffer<float>>> WavExportJob::loadS
         if (loaded.audio == nullptr)
         {
             const std::scoped_lock lock(mutex_);
-            silentChannels_.add(source.name());
+            silentChannels_.push_back(source.name());
         }
         samples.at(static_cast<std::size_t>(channel)) = std::move(loaded.audio);
     }
@@ -87,20 +85,26 @@ std::vector<std::shared_ptr<const juce::AudioBuffer<float>>> WavExportJob::loadS
 // leaves an existing file as it was.
 bool WavExportJob::exportToTemporaryFile()
 {
-    WavExporter exporter(project_, loadSamples(), settings_);
     const juce::TemporaryFile temporary(target_);
-    bool written = false;
-    if (auto out = temporary.getFile().createOutputStream(); out != nullptr)
+    return writeWav(temporary.getFile()) && temporary.overwriteTargetFileWithTemporary();
+}
+
+// Renders the export into the file and closes it, so it can be moved.
+bool WavExportJob::writeWav(const juce::File& file)
+{
+    const auto out = file.createOutputStream();
+    if (out == nullptr)
     {
-        written = exporter.run(*out,
-                               [this](float progress)
-                               {
-                                   progress_ = progress;
-                                   return !cancelled_ && !threadShouldExit();
-                               });
-        out->flush();
-        written = written && out->getStatus().wasOk();
+        return false;
     }
-    return written && temporary.overwriteTargetFileWithTemporary();
+    WavExporter exporter(project_, loadSamples(), settings_);
+    const bool rendered = exporter.run(*out,
+                                       [this](float progress)
+                                       {
+                                           progress_ = progress;
+                                           return !cancelled_ && !threadShouldExit();
+                                       });
+    out->flush();
+    return rendered && out->getStatus().wasOk();
 }
 } // namespace beatrix
