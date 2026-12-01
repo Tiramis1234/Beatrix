@@ -22,8 +22,9 @@ public:
     MixerView(MixerView&&) = delete;
     MixerView& operator=(MixerView&&) = delete;
 
-    [[nodiscard]] int stripCount() const; // channels + master
-    MixerStrip& strip(int index);         // channel strips first, master last
+    [[nodiscard]] int stripCount() const;           // channels + master
+    MixerStrip& strip(int index);                   // channel strips first, master last
+    [[nodiscard]] const juce::Label& title() const; // component ID "mixerTitle"
 
     // Shows the monitor's peaks in the strip meters, and a click on the master's clip lamp resets the clip there. The
     // monitor must outlive the view. Without one the meters stay empty.
@@ -38,6 +39,7 @@ private:
 
     ProjectDocument& document_;
     LevelMonitor* levelMonitor_ = nullptr;
+    juce::Label title_;
     std::vector<std::unique_ptr<MixerStrip>> strips_;
 
     JUCE_LEAK_DETECTOR(MixerView)

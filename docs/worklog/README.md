@@ -39,11 +39,23 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-02 | [#134](https://github.com/Tiramis1234/Beatrix/issues/134) | docs: fill in the work log for the previous sprint | [entry](PanMikolaj/2026-12-02-134-work-log-for-the-previous-sprint.md) |
+| 2026-11-24 | [#41](https://github.com/Tiramis1234/Beatrix/issues/41) | feat(engine): add synth oscillator | [entry](PanMikolaj/2026-11-24-41-synth-oscillator.md) |
+| 2026-11-24 | [#121](https://github.com/Tiramis1234/Beatrix/issues/121) | chore(engine): link juce_dsp and juce_audio_formats | [entry](PanMikolaj/2026-11-24-121-link-juce-dsp-and-audio-formats.md) |
+| 2026-11-10 | [#34](https://github.com/Tiramis1234/Beatrix/issues/34) | feat(assets): ship a cc0 drum kit | [entry](PanMikolaj/2026-11-10-34-cc0-drum-kit.md) |
+| 2026-11-10 | [#32](https://github.com/Tiramis1234/Beatrix/issues/32) | feat(engine): load an audio file into a sampler channel | [entry](PanMikolaj/2026-11-10-32-sample-loader.md) |
+| 2026-11-02 | [#97](https://github.com/Tiramis1234/Beatrix/issues/97) | fix(app): keep the tempo editor open while the transport bar refreshes | [entry](PanMikolaj/2026-11-02-97-keep-tempo-editor-open.md) |
+| 2026-11-02 | [#56](https://github.com/Tiramis1234/Beatrix/issues/56) | feat(model): add mixer track state | [entry](PanMikolaj/2026-11-02-56-mixer-track-state.md) |
+| 2026-11-02 | [#55](https://github.com/Tiramis1234/Beatrix/issues/55) | feat(model): add channel names, instruments and parameters | [entry](PanMikolaj/2026-11-02-55-channel-names-instruments-and-parameters.md) |
+| 2026-11-02 | [#54](https://github.com/Tiramis1234/Beatrix/issues/54) | feat(model): notify listeners when the project changes | [entry](PanMikolaj/2026-11-02-54-project-change-listeners.md) |
+| 2026-10-28 | [#53](https://github.com/Tiramis1234/Beatrix/issues/53) | feat(model): add project tempo and step patterns | [entry](PanMikolaj/2026-10-28-53-project-tempo-and-step-patterns.md) |
+| 2026-10-02 | [#4](https://github.com/Tiramis1234/Beatrix/issues/4) | docs: add panmikolaj to contributors | [entry](PanMikolaj/2026-10-02-4-add-panmikolaj-to-contributors.md) |
 
 ### [@reaktywny494-rgb](https://github.com/reaktywny494-rgb)
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-01 | [#110](https://github.com/Tiramis1234/Beatrix/issues/110) | feat(app): add the mixer title | [entry](reaktywny494-rgb/2026-12-01-110-mixer-title.md) |
 | 2026-11-30 | [#135](https://github.com/Tiramis1234/Beatrix/issues/135) | docs: fill in the work log for the previous sprint | [entry](reaktywny494-rgb/2026-11-30-135-work-log-for-the-previous-sprint.md) |
 | 2026-11-21 | [#44](https://github.com/Tiramis1234/Beatrix/issues/44) | feat(app): rename channels | [entry](reaktywny494-rgb/2026-11-21-44-rename-channels.md) |
 | 2026-11-20 | [#38](https://github.com/Tiramis1234/Beatrix/issues/38) | feat(engine): apply constant-power pan | [entry](reaktywny494-rgb/2026-11-20-38-constant-power-pan.md) |
@@ -73,3 +85,10 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-01 | [#47](https://github.com/Tiramis1234/Beatrix/issues/47) | feat(engine): export to wav | [entry](HeGz12/2026-12-01-47-export-to-wav.md) |
+| 2026-12-01 | [#137](https://github.com/Tiramis1234/Beatrix/issues/137) | docs: fill in the work log for the previous sprint | [entry](HeGz12/2026-12-01-137-work-log-for-the-previous-sprint.md) |
+| 2026-11-24 | [#43](https://github.com/Tiramis1234/Beatrix/issues/43) | feat(app): add the channel instrument editor | [entry](HeGz12/2026-11-24-43-channel-instrument-editor.md) |
+| 2026-11-02 | [#59](https://github.com/Tiramis1234/Beatrix/issues/59) | feat(engine): hand project snapshots to the audio thread without locks | [entry](HeGz12/2026-11-02-59-realtime-snapshot-handoff.md) |
+| 2026-11-02 | [#31](https://github.com/Tiramis1234/Beatrix/issues/31) | feat(app): add play, stop and tempo controls | [entry](HeGz12/2026-11-02-31-play-stop-and-tempo-controls.md) |
+| 2026-11-02 | [#30](https://github.com/Tiramis1234/Beatrix/issues/30) | feat(engine): add a sample-accurate step clock | [entry](HeGz12/2026-11-02-30-sample-accurate-step-clock.md) |
+| 2026-10-11 | [#14](https://github.com/Tiramis1234/Beatrix/issues/14) | docs: add HeGz12 to contributors | [entry](HeGz12/2026-10-11-14-add-hegz12-to-contributors.md) |

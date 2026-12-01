@@ -1,11 +1,15 @@
 #include <beatrix/engine/WindowTitle.h>
 #include <beatrix/gui/AudioSettings.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/ExportWavPanel.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/model/DefaultProject.h>
 #include <beatrix/model/ProductInfo.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <memory>
 
 namespace beatrix
 {
@@ -24,6 +28,34 @@ juce::PropertiesFile::Options userSettingsOptions()
     options.filenameSuffix = "settings";
     options.osxLibrarySubFolder = "Application Support";
     return options;
+}
+
+// Asks for the WAV file to write with the system's save dialog; a name without .wav gets it.
+void chooseWavFile(const std::function<void(const juce::File&)>& chosen)
+{
+    auto chooser = std::make_shared<juce::FileChooser>(
+        "Export WAV", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Beatrix.wav"),
+        "*.wav");
+    chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
+                             juce::FileBrowserComponent::warnAboutOverwriting,
+                         [chooser, chosen](const juce::FileChooser& closed)
+                         {
+                             const auto file = closed.getResult();
+                             chosen(file == juce::File() ? file : file.withFileExtension("wav"));
+                         });
+}
+
+// Opens the Export WAV dialog. MainWindow deletes it with the window, which cancels a running export.
+void showExportDialog(ProjectDocument& document, const SampleLoader& loader)
+{
+    juce::DialogWindow::LaunchOptions options;
+    options.content.setOwned(new ExportWavPanel(document, loader, chooseWavFile));
+    options.dialogTitle = "Export WAV";
+    options.dialogBackgroundColour =
+        juce::LookAndFeel::getDefaultLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
+    options.useNativeTitleBar = false;
+    options.resizable = false;
+    options.launchAsync();
 }
 } // namespace
 
@@ -46,6 +78,8 @@ public:
         audioSettings_.restore(deviceManager);
         mainComponent->transportBar().setAudioSettingsHandler(
             [this, &deviceManager] { showAudioSettingsDialog(deviceManager, audioSettings_); });
+        mainComponent->transportBar().setExportHandler([this, mainComponent]
+                                                       { showExportDialog(mainComponent->document(), exportLoader_); });
         // After the device has started, so the kit is loaded at its sample rate. The build copies the kit next to
         // the binary.
         const auto kitDirectory =
@@ -61,7 +95,8 @@ public:
 
     ~MainWindow() override
     {
-        // An open audio settings dialog uses the device manager and the store, which go with this window.
+        // An open audio settings or export dialog uses the device manager, the store, the document or the loader,
+        // which go with this window.
         for (int index = juce::TopLevelWindow::getNumTopLevelWindows() - 1; index >= 0; --index)
         {
             delete dynamic_cast<juce::DialogWindow*>(juce::TopLevelWindow::getTopLevelWindow(index));
@@ -76,6 +111,8 @@ public:
 private:
     juce::PropertiesFile userSettings_{userSettingsOptions()};
     AudioSettingsStore audioSettings_{userSettings_};
+    // Loads the samples of an export at its rate, on the export's thread.
+    SampleLoader exportLoader_{[](const juce::String& path) { return juce::File(path).createInputStream(); }};
 
     JUCE_LEAK_DETECTOR(MainWindow)
 };

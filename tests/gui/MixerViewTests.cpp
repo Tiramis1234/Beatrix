@@ -170,12 +170,48 @@ TEST_CASE("strips_keep_the_view_padding")
     const auto strips = stripsOf(view);
     const auto rightMargin = view.getWidth() - strips.back()->getRight();
     CHECK(strips.front()->getX() == 14);
-    CHECK(strips.front()->getY() == 14);
+    CHECK(strips.front()->getY() == view.title().getBottom()); // the title row sits above the strips
     CHECK(view.getHeight() - strips.front()->getBottom() == 14);
     // Only the rounding remainder of the width (less than one pixel per strip) is left over on the right.
     CHECK(rightMargin - 14 < static_cast<int>(strips.size()));
     CHECK(rightMargin - 14 >= 0);
 }
+
+TEST_CASE("mixer_shows_its_title")
+{
+    MixerFixture fixture;
+    auto& view = fixture.view;
+    view.setSize(1024, 380);
+
+    const auto& title = view.title();
+    CHECK(title.getText() == "Mixer");
+    CHECK(title.getComponentID() == "mixerTitle");
+    CHECK(view.findChildWithID("mixerTitle") == &title);
+    CHECK(title.isVisible());
+    CHECK(title.getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::uiFontName);
+    CHECK(title.getFont().isBold());
+    CHECK(title.getFont().getHeight() == 14.0F);
+    CHECK(title.findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(title.getJustificationType() == juce::Justification::centredLeft);
+    CHECK(title.getBorderSize() == juce::BorderSize<int>{});
+    CHECK(title.getBounds() == juce::Rectangle<int>(14, 0, 1024 - 28, 36)); // top left, in the mockup's 36 px row
+}
+
+TEST_CASE("strips_sit_below_the_title")
+{
+    MixerFixture fixture;
+    auto& view = fixture.view;
+    view.setSize(1024, 380);
+
+    const auto& title = view.title();
+    for (auto* strip : stripsOf(view))
+    {
+        CHECK_FALSE(strip->getBounds().intersects(title.getBounds()));
+        CHECK(strip->getY() == title.getBottom());
+        CHECK(view.getHeight() - strip->getBottom() == 14); // the strips still fill the remaining height
+    }
+}
+
 TEST_CASE("master_strip_has_only_a_volume_fader")
 {
     MixerFixture fixture;
@@ -491,7 +527,8 @@ TEST_CASE("removing_a_channel_removes_its_strip")
     REQUIRE(view.stripCount() == 8);
     CHECK(nameOf(view.strip(6)) == "Channel 7");
     CHECK(nameOf(view.strip(7)) == "Master");
-    CHECK(view.getNumChildComponents() == 8);
+    CHECK(view.getNumChildComponents() == 9); // the strips and the title
+    CHECK(view.isParentOf(&view.title()));
     CHECK(view.strip(0).getWidth() > 105); // the remaining strips share the width
     CHECK(view.strip(7).getRight() <= view.getWidth());
 }
@@ -508,7 +545,7 @@ TEST_CASE("adding_a_channel_adds_a_strip_before_the_master")
     REQUIRE(view.stripCount() == 9);
     CHECK(nameOf(view.strip(7)) == "Channel 8");
     CHECK(nameOf(view.strip(8)) == "Master");
-    CHECK(view.getNumChildComponents() == 9);
+    CHECK(view.getNumChildComponents() == 10); // the strips and the title
     CHECK(view.strip(7).isVisible());
 }
 

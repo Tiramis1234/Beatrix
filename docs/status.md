@@ -24,7 +24,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
 | Engine      | Mute, solo                                      | Done     | #39             | `isAudible`, faded over 20 ms, see [engine](modules/engine.md) and [ADR-0034](adr/0034-mute-and-solo-in-the-engine.md) |
 | Engine      | Pan                                             | Done     | #38             | Constant-power, smoothed over 20 ms; not on the master, see [ADR-0035](adr/0035-constant-power-pan.md) |
-| Engine      | WAV export                                      | Planned  | #47             |                                                             |
+| Engine      | WAV export                                      | Done     | #47             | `WavExporter`, Export WAV dialog, see [engine](modules/engine.md), [app](modules/app.md) and [ADR-0043](adr/0043-offline-wav-export.md) |
 | GUI         | Main window layout, minimum size                | Done     | #28, #70        | Transport bar, channel rack and mixer fill the window, see [app](modules/app.md) |
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
 | GUI         | Channel rack step grid                          | Done     | #29             | `ChannelRack`, `StepCell`, see [app](modules/app.md) and [ADR-0029](adr/0029-channel-rack-step-grid.md) |
@@ -53,7 +53,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag, but has no title or pattern label; the mixer has no "Mixer" title; the transport bar has play, stop, tempo, the master meter and Audio settings but no file name or Export WAV (#45, #47).
+- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag, but has no title or pattern label; the transport bar has play, stop, tempo, the master meter, Audio settings and Export WAV but no file name (#45).
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
 - The synth view of the instrument editor edits the envelope, cutoff and resonance, but the synth does not apply them yet; it plays its waveform, note and gain.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.

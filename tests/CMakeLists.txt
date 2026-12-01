@@ -23,6 +23,7 @@ add_executable(beatrix_tests
     unit/SamplerInstrumentTests.cpp
     unit/StepClockTests.cpp
     unit/SynthInstrumentTests.cpp
+    unit/WavExporterTests.cpp
     unit/WindowTitleTests.cpp)
 
 target_link_libraries(beatrix_tests PRIVATE beatrix::engine beatrix::model Catch2::Catch2WithMain)
@@ -42,6 +43,7 @@ add_executable(beatrix_gui_tests
     gui/ChannelRackChannelsTests.cpp
     gui/ChannelRackTests.cpp
     gui/EditorTextTests.cpp
+    gui/ExportWavTests.cpp
     gui/GuiTestMain.cpp
     gui/InstrumentEditorTests.cpp
     gui/LevelMeterTests.cpp
