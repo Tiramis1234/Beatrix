@@ -10,7 +10,29 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-01 | [#133](https://github.com/Tiramis1234/Beatrix/issues/133) | docs: fill in the work log for the previous sprint | [entry](Tiramis1234/2026-12-01-133-work-log-for-the-previous-sprint.md) |
 | 2026-11-25 | [#131](https://github.com/Tiramis1234/Beatrix/issues/131) | docs: add a per-person work log | [entry](Tiramis1234/2026-11-25-131-work-log.md) |
+| 2026-11-17 | [#36](https://github.com/Tiramis1234/Beatrix/issues/36) | feat(app): add the audio settings dialog | [entry](Tiramis1234/2026-11-17-36-audio-settings-dialog.md) |
+| 2026-11-02 | [#100](https://github.com/Tiramis1234/Beatrix/issues/100) | docs: redesign the readme | [entry](Tiramis1234/2026-11-02-100-readme-redesign.md) |
+| 2026-11-02 | [#89](https://github.com/Tiramis1234/Beatrix/issues/89) | test(app): add mutation testing for the gui | [entry](Tiramis1234/2026-11-02-89-gui-mutation.md) |
+| 2026-11-02 | [#85](https://github.com/Tiramis1234/Beatrix/issues/85) | chore(ci): mutate files added by a pull request | [entry](Tiramis1234/2026-11-02-85-mutate-added-files.md) |
+| 2026-11-02 | [#82](https://github.com/Tiramis1234/Beatrix/issues/82) | chore(ci): install Mull from GitHub Releases | [entry](Tiramis1234/2026-11-02-82-mull-github-releases.md) |
+| 2026-11-02 | [#78](https://github.com/Tiramis1234/Beatrix/issues/78) | docs(agents): add windows commands to programmer and quality gate | [entry](Tiramis1234/2026-11-02-78-agent-windows-commands.md) |
+| 2026-10-30 | [#75](https://github.com/Tiramis1234/Beatrix/issues/75) | docs: document the current state of the project | [entry](Tiramis1234/2026-10-30-75-current-project-docs.md) |
+| 2026-10-30 | [#74](https://github.com/Tiramis1234/Beatrix/issues/74) | chore(agents): define the technical writer role and doc templates | [entry](Tiramis1234/2026-10-30-74-technical-writer-role.md) |
+| 2026-10-30 | [#72](https://github.com/Tiramis1234/Beatrix/issues/72) | chore(agents): add agent orchestration roles | [entry](Tiramis1234/2026-10-30-72-agent-orchestration-roles.md) |
+| 2026-10-27 | [#52](https://github.com/Tiramis1234/Beatrix/issues/52) | chore(github): add contract and dependency sections to issue templates | [entry](Tiramis1234/2026-10-27-52-issue-template-sections.md) |
+| 2026-10-27 | [#51](https://github.com/Tiramis1234/Beatrix/issues/51) | chore(app): extract a gui library and gui test runner | [entry](Tiramis1234/2026-10-27-51-gui-library-and-test-runner.md) |
+| 2026-10-27 | [#26](https://github.com/Tiramis1234/Beatrix/issues/26) | chore(ci): build and test on linux and windows | [entry](Tiramis1234/2026-10-27-26-ci-linux-windows.md) |
+| 2026-10-27 | [#25](https://github.com/Tiramis1234/Beatrix/issues/25) | chore: set up cmake, juce and catch2 skeleton | [entry](Tiramis1234/2026-10-27-25-cmake-juce-catch2-skeleton.md) |
+| 2026-10-27 | [#24](https://github.com/Tiramis1234/Beatrix/issues/24) | docs: publish the ui mockup | [entry](Tiramis1234/2026-10-27-24-ui-mockup.md) |
+| 2026-10-11 | [#20](https://github.com/Tiramis1234/Beatrix/issues/20) | chore: remove the license | [entry](Tiramis1234/2026-10-11-20-remove-the-license.md) |
+| 2026-10-11 | [#17](https://github.com/Tiramis1234/Beatrix/issues/17) | docs: add architecture and name the project beatrix | [entry](Tiramis1234/2026-10-11-17-architecture.md) |
+| 2026-10-11 | [#15](https://github.com/Tiramis1234/Beatrix/issues/15) | chore: add priority, size and estimate to tasks | [entry](Tiramis1234/2026-10-11-15-priority-size-estimate.md) |
+| 2026-10-02 | [#9](https://github.com/Tiramis1234/Beatrix/issues/9) | chore: open a pr automatically when a card moves to in review | [entry](Tiramis1234/2026-10-02-9-open-pr-from-review-script.md) |
+| 2026-10-02 | [#7](https://github.com/Tiramis1234/Beatrix/issues/7) | chore: enforce workflow rules server-side | [entry](Tiramis1234/2026-10-02-7-enforce-workflow-rules.md) |
+| 2026-10-02 | [#3](https://github.com/Tiramis1234/Beatrix/issues/3) | docs: add contributors list with tiramis1234 | [entry](Tiramis1234/2026-10-02-3-add-contributors-list.md) |
+| 2026-10-02 | [#1](https://github.com/Tiramis1234/Beatrix/issues/1) | docs: expand and tighten AGENTS.md | [entry](Tiramis1234/2026-10-02-1-expand-agents-md.md) |
 
 ### [@PanMikolaj](https://github.com/PanMikolaj)
 
