@@ -73,3 +73,9 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-01 | [#137](https://github.com/Tiramis1234/Beatrix/issues/137) | docs: fill in the work log for the previous sprint | [entry](HeGz12/2026-12-01-137-work-log-for-the-previous-sprint.md) |
+| 2026-11-24 | [#43](https://github.com/Tiramis1234/Beatrix/issues/43) | feat(app): add the channel instrument editor | [entry](HeGz12/2026-11-24-43-channel-instrument-editor.md) |
+| 2026-11-02 | [#59](https://github.com/Tiramis1234/Beatrix/issues/59) | feat(engine): hand project snapshots to the audio thread without locks | [entry](HeGz12/2026-11-02-59-realtime-snapshot-handoff.md) |
+| 2026-11-02 | [#31](https://github.com/Tiramis1234/Beatrix/issues/31) | feat(app): add play, stop and tempo controls | [entry](HeGz12/2026-11-02-31-play-stop-and-tempo-controls.md) |
+| 2026-11-02 | [#30](https://github.com/Tiramis1234/Beatrix/issues/30) | feat(engine): add a sample-accurate step clock | [entry](HeGz12/2026-11-02-30-sample-accurate-step-clock.md) |
+| 2026-10-11 | [#14](https://github.com/Tiramis1234/Beatrix/issues/14) | docs: add HeGz12 to contributors | [entry](HeGz12/2026-10-11-14-add-hegz12-to-contributors.md) |
