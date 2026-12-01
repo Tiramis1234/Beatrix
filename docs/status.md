@@ -53,7 +53,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag, but has no title or pattern label; the mixer has no "Mixer" title; the transport bar has play, stop, tempo, the master meter and Audio settings but no file name or Export WAV (#45, #47).
+- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag, but has no title or pattern label; the transport bar has play, stop, tempo, the master meter and Audio settings but no file name or Export WAV (#45, #47).
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
 - The synth view of the instrument editor edits the envelope, cutoff and resonance, but the synth does not apply them yet; it plays its waveform, note and gain.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.
