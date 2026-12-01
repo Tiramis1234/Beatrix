@@ -22,6 +22,9 @@ namespace
 constexpr int blockSize = 512;
 constexpr int channels = 2;
 constexpr int bitsPerSample = 24;
+constexpr double maxTailSeconds = 5.0;
+// The tail ends at the first block whose peak is below this.
+const float silenceThreshold = juce::Decibels::decibelsToGain(-90.0F);
 
 // Writes to a stream the exporter does not own; JUCE's WAV writer deletes the stream it is given.
 class BorrowedStream final : public juce::OutputStream
@@ -54,6 +57,19 @@ public:
 private:
     juce::OutputStream& target;
 };
+
+// The project without any active step, so the notes that are playing finish but none starts.
+Project withoutSteps(Project project)
+{
+    for (int channel = 0; channel < project.channelCount(); ++channel)
+    {
+        for (int step = 0; step < stepsPerPattern; ++step)
+        {
+            project.channel(channel).pattern().setStep(step, false);
+        }
+    }
+    return project;
+}
 
 // The sample where step loops × 16 starts, as the engine's StepClock places it.
 std::int64_t loopEnd(double sampleRate, double tempo, int loops)
@@ -119,6 +135,20 @@ bool WavExporter::run(juce::OutputStream& out, const std::function<bool(float pr
     {
         const auto samplesInBlock = static_cast<int>(std::min<std::int64_t>(blockSize, end - position));
         engine.render(buffer, samplesInBlock);
+        writer->writeFromAudioSampleBuffer(buffer, 0, samplesInBlock);
+    }
+
+    // The tail: the next loop starts silent, and blocks are kept until one is below -90 dB or 5 s have passed.
+    engine.setProject(withoutSteps(project));
+    const std::int64_t tailEnd = end + static_cast<std::int64_t>(settings.sampleRate * maxTailSeconds);
+    for (std::int64_t position = end; position < tailEnd; position += blockSize)
+    {
+        const auto samplesInBlock = static_cast<int>(std::min<std::int64_t>(blockSize, tailEnd - position));
+        engine.render(buffer, samplesInBlock);
+        if (buffer.getMagnitude(0, samplesInBlock) < silenceThreshold)
+        {
+            break;
+        }
         writer->writeFromAudioSampleBuffer(buffer, 0, samplesInBlock);
     }
     return true;

@@ -139,3 +139,51 @@ TEST_CASE("length_is_loops_plus_tail")
         CHECK(onsets(exported.audio, 0.1F) == 2); // step 1 of each loop, and not of a third one
     }
 }
+
+TEST_CASE("tail_stops_below_minus_90_db")
+{
+    // One loop at 300 BPM; the sample starts at sample 0 and plays on past the loop's end.
+    SECTION("blocks_that_still_sound_are_kept")
+    {
+        const auto exported = exportProject(firstStepProject(fastTempo), {constantSample(fastLoop + 3000, 0.5F)},
+                                            {.sampleRate = 44100.0, .loops = 1});
+
+        // The tail is rendered in blocks of 512: the sixth one still sounds, the seventh is silent.
+        CHECK(exported.length == fastLoop + (6 * 512));
+    }
+
+    SECTION("a_block_below_minus_90_db_ends_the_tail")
+    {
+        auto sample = std::make_shared<juce::AudioBuffer<float>>(1, fastLoop + 20000);
+        sample->clear();
+        for (int i = 0; i < sample->getNumSamples(); ++i)
+        {
+            // About −94 dB from 1000 samples past the loop on.
+            sample->setSample(0, i, i < fastLoop + 1000 ? 0.5F : 2.0e-5F);
+        }
+        const auto exported = exportProject(firstStepProject(fastTempo), {sample}, {.sampleRate = 44100.0, .loops = 1});
+
+        CHECK(exported.length == fastLoop + (2 * 512));
+    }
+
+    SECTION("a_quiet_tail_above_minus_90_db_is_kept")
+    {
+        auto sample = std::make_shared<juce::AudioBuffer<float>>(1, fastLoop + 4000);
+        sample->clear();
+        for (int i = 0; i < sample->getNumSamples(); ++i)
+        {
+            sample->setSample(0, i, i < fastLoop + 1000 ? 0.5F : 1.0e-4F); // −80 dB
+        }
+        const auto exported = exportProject(firstStepProject(fastTempo), {sample}, {.sampleRate = 44100.0, .loops = 1});
+
+        CHECK(exported.length == fastLoop + (8 * 512));
+    }
+}
+
+TEST_CASE("tail_is_capped_at_5_seconds")
+{
+    const auto exported = exportProject(firstStepProject(fastTempo), {constantSample(fastLoop + (6 * 44100), 0.5F)},
+                                        {.sampleRate = 44100.0, .loops = 1});
+
+    CHECK(exported.length == fastLoop + (5 * 44100));
+}
