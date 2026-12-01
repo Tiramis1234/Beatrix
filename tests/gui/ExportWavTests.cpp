@@ -336,10 +336,23 @@ TEST_CASE("export_panel_puts_the_buttons_bottom_right")
 
     CHECK(bounds("export").getRight() == panel.getWidth() - 16);
     CHECK(bounds("export").getBottom() == panel.getHeight() - 16);
-    CHECK(bounds("cancel").getRight() < bounds("export").getX());
     CHECK(bounds("sampleRate").getX() == bounds("loops").getX());
     CHECK(bounds("sampleRate").getX() > 16); // after the caption
     CHECK(bounds("sampleRate").getRight() == panel.getWidth() - 16);
+}
+
+TEST_CASE("export_panel_puts_cancel_left_of_export")
+{
+    beatrix::ProjectDocument document;
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+    const auto cancel = child<juce::Component>(panel, "cancel").getBounds();
+    const auto exportButton = child<juce::Component>(panel, "export").getBounds();
+
+    CHECK(cancel.getRight() < exportButton.getX());
+    CHECK(cancel.getY() == exportButton.getY());
+    CHECK(cancel.getWidth() == exportButton.getWidth());
+    CHECK(cancel.getHeight() == exportButton.getHeight());
 }
 
 TEST_CASE("export_panel_offers_48_khz_and_1_to_16_loops")
