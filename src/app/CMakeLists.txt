@@ -20,6 +20,7 @@ add_library(gui STATIC
     src/ChannelRack.cpp
     src/EditorText.cpp
     src/EngineTransport.cpp
+    src/ExportWavPanel.cpp
     src/InstrumentEditor.cpp
     src/LevelMeter.cpp
     src/LevelMonitor.cpp
@@ -32,7 +33,8 @@ add_library(gui STATIC
     src/SampleOverview.cpp
     src/StepCell.cpp
     src/SynthEditor.cpp
-    src/TransportBar.cpp)
+    src/TransportBar.cpp
+    src/WavExportJob.cpp)
 add_library(beatrix::gui ALIAS gui)
 set_target_properties(gui PROPERTIES OUTPUT_NAME beatrix_gui)
 

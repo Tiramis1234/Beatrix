@@ -8,6 +8,7 @@ add_library(engine STATIC
     src/SamplerInstrument.cpp
     src/StepClock.cpp
     src/SynthInstrument.cpp
+    src/WavExporter.cpp
     src/WindowTitle.cpp)
 add_library(beatrix::engine ALIAS engine)
 
