@@ -38,6 +38,17 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-02 | [#134](https://github.com/Tiramis1234/Beatrix/issues/134) | docs: fill in the work log for the previous sprint | [entry](PanMikolaj/2026-12-02-134-work-log-for-the-previous-sprint.md) |
+| 2026-11-24 | [#41](https://github.com/Tiramis1234/Beatrix/issues/41) | feat(engine): add synth oscillator | [entry](PanMikolaj/2026-11-24-41-synth-oscillator.md) |
+| 2026-11-24 | [#121](https://github.com/Tiramis1234/Beatrix/issues/121) | chore(engine): link juce_dsp and juce_audio_formats | [entry](PanMikolaj/2026-11-24-121-link-juce-dsp-and-audio-formats.md) |
+| 2026-11-10 | [#34](https://github.com/Tiramis1234/Beatrix/issues/34) | feat(assets): ship a cc0 drum kit | [entry](PanMikolaj/2026-11-10-34-cc0-drum-kit.md) |
+| 2026-11-10 | [#32](https://github.com/Tiramis1234/Beatrix/issues/32) | feat(engine): load an audio file into a sampler channel | [entry](PanMikolaj/2026-11-10-32-sample-loader.md) |
+| 2026-11-02 | [#97](https://github.com/Tiramis1234/Beatrix/issues/97) | fix(app): keep the tempo editor open while the transport bar refreshes | [entry](PanMikolaj/2026-11-02-97-keep-tempo-editor-open.md) |
+| 2026-11-02 | [#56](https://github.com/Tiramis1234/Beatrix/issues/56) | feat(model): add mixer track state | [entry](PanMikolaj/2026-11-02-56-mixer-track-state.md) |
+| 2026-11-02 | [#55](https://github.com/Tiramis1234/Beatrix/issues/55) | feat(model): add channel names, instruments and parameters | [entry](PanMikolaj/2026-11-02-55-channel-names-instruments-and-parameters.md) |
+| 2026-11-02 | [#54](https://github.com/Tiramis1234/Beatrix/issues/54) | feat(model): notify listeners when the project changes | [entry](PanMikolaj/2026-11-02-54-project-change-listeners.md) |
+| 2026-10-28 | [#53](https://github.com/Tiramis1234/Beatrix/issues/53) | feat(model): add project tempo and step patterns | [entry](PanMikolaj/2026-10-28-53-project-tempo-and-step-patterns.md) |
+| 2026-10-02 | [#4](https://github.com/Tiramis1234/Beatrix/issues/4) | docs: add panmikolaj to contributors | [entry](PanMikolaj/2026-10-02-4-add-panmikolaj-to-contributors.md) |
 
 ### [@reaktywny494-rgb](https://github.com/reaktywny494-rgb)
 
