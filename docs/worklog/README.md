@@ -73,6 +73,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-01 | [#47](https://github.com/Tiramis1234/Beatrix/issues/47) | feat(engine): export to wav | [entry](HeGz12/2026-12-01-47-export-to-wav.md) |
 | 2026-12-01 | [#137](https://github.com/Tiramis1234/Beatrix/issues/137) | docs: fill in the work log for the previous sprint | [entry](HeGz12/2026-12-01-137-work-log-for-the-previous-sprint.md) |
 | 2026-11-24 | [#43](https://github.com/Tiramis1234/Beatrix/issues/43) | feat(app): add the channel instrument editor | [entry](HeGz12/2026-11-24-43-channel-instrument-editor.md) |
 | 2026-11-02 | [#59](https://github.com/Tiramis1234/Beatrix/issues/59) | feat(engine): hand project snapshots to the audio thread without locks | [entry](HeGz12/2026-11-02-59-realtime-snapshot-handoff.md) |
