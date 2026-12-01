@@ -16,7 +16,7 @@ WavExportJob::WavExportJob(Project project, WavExportSettings settings, const Sa
 
 WavExportJob::~WavExportJob()
 {
-    cancel();
+    // The export checks threadShouldExit() after every block, so this stops it and waits.
     stopThread(-1);
 }
 
