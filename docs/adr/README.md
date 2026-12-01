@@ -49,3 +49,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0039](0039-per-person-work-log.md)                    | Per-person work log                  | Accepted |
 | [0040](0040-peak-meters-and-clip-indicator.md)            | Peak meters and the clip indicator   | Accepted |
 | [0041](0041-add-and-remove-channels-in-the-rack.md)       | Adding and removing channels in the rack | Accepted |
+| [0042](0042-reload-samples-on-sample-rate-change.md)      | Reloading samples when the device sample rate changes | Accepted |
