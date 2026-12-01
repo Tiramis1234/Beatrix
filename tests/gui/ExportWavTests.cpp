@@ -14,6 +14,7 @@
 
 #include <functional>
 #include <memory>
+#include <thread>
 
 #include "support/FakeTransport.h"
 #include "support/InMemoryFiles.h"
@@ -35,6 +36,28 @@ void click(juce::Button& button)
 }
 
 using Status = beatrix::WavExportJob::Status;
+
+// A loader whose loads wait until the event is signalled, so a test can act while the export has not started.
+beatrix::SampleLoader waitingLoader(juce::WaitableEvent& release)
+{
+    return beatrix::SampleLoader(
+        [&release](const juce::String& /*path*/) -> std::unique_ptr<juce::InputStream>
+        {
+            release.wait(10000);
+            return nullptr;
+        });
+}
+
+// Signals the event after the calling thread has had time to start waiting for something that depends on it.
+std::thread releaseLater(juce::WaitableEvent& release)
+{
+    return std::thread(
+        [&release]
+        {
+            juce::Thread::sleep(50);
+            release.signal();
+        });
+}
 
 // Waits for the job's thread to finish. Gives up after ten seconds.
 Status waitFor(const beatrix::WavExportJob& job)
@@ -249,6 +272,16 @@ juce::String statusText(beatrix::ExportWavPanel& panel)
     return child<juce::Label>(panel, "status").getText();
 }
 
+// A visible muted caption at the left margin, on the same line as and to the left of its control.
+bool isCaptionOf(beatrix::ExportWavPanel& panel, const juce::String& captionId, const juce::String& controlId)
+{
+    auto& caption = child<juce::Label>(panel, captionId);
+    const auto control = child<juce::Component>(panel, controlId).getBounds();
+    return caption.isVisible() && caption.findColour(juce::Label::textColourId) == beatrix::colours::muted &&
+           caption.getX() == 16 && caption.getBounds().getCentreY() == control.getCentreY() &&
+           caption.getRight() <= control.getX();
+}
+
 // Before and after an export: the settings and Export work, Cancel does not.
 bool isIdle(beatrix::ExportWavPanel& panel)
 {
@@ -432,4 +465,89 @@ TEST_CASE("file_chosen_after_the_panel_closed_is_ignored")
     pending(files.target);
 
     CHECK_FALSE(files.target.exists());
+}
+
+TEST_CASE("destroying_a_running_job_cancels_it")
+{
+    const TargetDirectory files;
+    juce::WaitableEvent release{true};
+    const auto loader = waitingLoader(release);
+    auto job =
+        std::make_unique<beatrix::WavExportJob>(kickProject(), beatrix::WavExportSettings{}, loader, files.target);
+    job->start();
+    auto releaser = releaseLater(release);
+
+    job.reset(); // waits for the thread, which sees the cancel before it renders anything
+    releaser.join();
+
+    CHECK_FALSE(files.target.exists());
+    CHECK(files.fileCount() == 0);
+}
+
+TEST_CASE("closing_the_panel_cancels_a_running_export")
+{
+    const TargetDirectory files;
+    juce::WaitableEvent release{true};
+    const auto loader = waitingLoader(release);
+    beatrix::ProjectDocument document(kickProject());
+    auto panel = std::make_unique<beatrix::ExportWavPanel>(document, loader, choose(files.target));
+    click(child<juce::Button>(*panel, "export"));
+    auto releaser = releaseLater(release);
+
+    panel.reset();
+    releaser.join();
+
+    CHECK_FALSE(files.target.exists());
+    CHECK(files.fileCount() == 0);
+}
+
+TEST_CASE("export_panel_labels_its_settings")
+{
+    beatrix::ProjectDocument document;
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+
+    CHECK(child<juce::Label>(panel, "sampleRateCaption").getText() == "Sample rate");
+    CHECK(child<juce::Label>(panel, "loopsCaption").getText() == "Loops");
+    CHECK(isCaptionOf(panel, "sampleRateCaption", "sampleRate"));
+    CHECK(isCaptionOf(panel, "loopsCaption", "loops"));
+}
+
+TEST_CASE("export_panel_shows_a_progress_bar_and_a_cream_export_button")
+{
+    beatrix::ProjectDocument document;
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+    const auto& bar = child<juce::Component>(panel, "progress");
+    const auto& exportButton = child<juce::Button>(panel, "export");
+
+    CHECK(bar.isVisible());
+    CHECK(bar.getX() == 16);
+    CHECK(bar.getRight() == panel.getWidth() - 16);
+    CHECK(bar.getY() > child<juce::Component>(panel, "loops").getBottom());
+    CHECK(bar.getBottom() <= child<juce::Component>(panel, "status").getY());
+    CHECK(bar.getHeight() > 0);
+    CHECK(exportButton.findColour(juce::TextButton::buttonColourId) == beatrix::colours::cream);
+    CHECK(exportButton.findColour(juce::TextButton::textColourOffId) == beatrix::colours::graphite);
+}
+
+TEST_CASE("a_new_export_clears_the_last_result")
+{
+    const TargetDirectory files;
+    beatrix::ProjectDocument document(kickProject());
+    const auto loader = kickLoader();
+    juce::File next = files.directory.getChildFile("missing").getChildFile("beat.wav");
+    beatrix::ExportWavPanel panel(document, loader,
+                                  [&next](const std::function<void(const juce::File&)>& chosen) { chosen(next); });
+    child<juce::Slider>(panel, "loops").setValue(1.0);
+    click(child<juce::Button>(panel, "export"));
+    REQUIRE(waitForTimer([&panel] { return statusText(panel).isNotEmpty(); }));
+
+    next = files.target;
+    click(child<juce::Button>(panel, "export"));
+
+    CHECK(statusText(panel).isEmpty());
+    CHECK(panel.progress() == 0.0);
+    REQUIRE(waitForTimer([&panel] { return statusText(panel).isNotEmpty(); }));
+    CHECK(statusText(panel).startsWith("Exported"));
 }

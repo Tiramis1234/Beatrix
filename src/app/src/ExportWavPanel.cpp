@@ -29,6 +29,7 @@ void setUpCaption(juce::Label& caption, const juce::String& text)
 ExportWavPanel::ExportWavPanel(ProjectDocument& document, const SampleLoader& loader, FileChooser chooseFile)
     : document_(document), loader_(loader), chooseFile_(std::move(chooseFile))
 {
+    rateCaption_.setComponentID("sampleRateCaption");
     setUpCaption(rateCaption_, "Sample rate");
     addAndMakeVisible(rateCaption_);
     rate_.setComponentID("sampleRate");
@@ -37,6 +38,7 @@ ExportWavPanel::ExportWavPanel(ProjectDocument& document, const SampleLoader& lo
     rate_.setSelectedItemIndex(0, juce::dontSendNotification);
     addAndMakeVisible(rate_);
 
+    loopsCaption_.setComponentID("loopsCaption");
     setUpCaption(loopsCaption_, "Loops");
     addAndMakeVisible(loopsCaption_);
     loops_.setComponentID("loops");
@@ -44,6 +46,7 @@ ExportWavPanel::ExportWavPanel(ProjectDocument& document, const SampleLoader& lo
     loops_.setValue(WavExportSettings{}.loops, juce::dontSendNotification);
     addAndMakeVisible(loops_);
 
+    progressBar_.setComponentID("progress");
     addAndMakeVisible(progressBar_);
     status_.setComponentID("status");
     addAndMakeVisible(status_);
@@ -119,8 +122,9 @@ void ExportWavPanel::startExport(const juce::File& target)
 // The job runs on its own thread; polling keeps every component on the message thread.
 void ExportWavPanel::timerCallback()
 {
-    progress_ = job_->progress();
+    // The status first: a finished job has already set its final progress.
     const auto status = job_->status();
+    progress_ = job_->progress();
     if (status != WavExportJob::Status::running)
     {
         stopTimer();
