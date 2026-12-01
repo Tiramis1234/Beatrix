@@ -40,3 +40,8 @@ return onProgress(1.0F);
 ## Notes
 
 JUCE's WAV writer deletes the stream it is given, but `WavExporter::run` only borrows the caller's stream. A small forwarding stream that passes on `write`, `setPosition` and `getPosition` solves that, because the header is rewritten when the file is closed. The Cancel test makes the sample loader wait for an event until Cancel has been pressed, so the export cannot finish first.
+
+The first GUI mutation run scored 71%. Two causes stood out:
+
+- **A Mull limitation.** Mutants that remove a call taking a temporary `juce::String` or `std::function`, such as `setComponentID("export")`, survived although the tests fail without that call. The same pattern shows in earlier runs on `main`. Passing named strings and a stored callback instead made them testable.
+- **Redundant code.** A redundant `progress_ = 1.0F` hid a mutant of the line that really sets the progress, and an unused `written = false` could not be observed. Both were removed.
