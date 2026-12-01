@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <utility>
 
 namespace beatrix
 {
@@ -49,6 +50,16 @@ void AudioHost::setSample(int channelIndex, const std::shared_ptr<const juce::Au
     }
 }
 
+void AudioHost::setSampleRateChangeHandler(SampleRateChangeHandler handler)
+{
+    sampleRateChangeHandler_ = std::move(handler);
+}
+
+void AudioHost::dispatchPendingMessages()
+{
+    handleUpdateNowIfNeeded();
+}
+
 void AudioHost::audioDeviceIOCallbackWithContext(const float* const* /*inputChannelData*/, int /*numInputChannels*/,
                                                  float* const* outputChannelData, int numOutputChannels, int numSamples,
                                                  const juce::AudioIODeviceCallbackContext& /*context*/)
@@ -76,7 +87,11 @@ void AudioHost::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
     const auto sampleRate = device->getCurrentSampleRate();
     const auto blockSize = device->getCurrentBufferSizeSamples();
-    sampleRate_.store(sampleRate);
+    const double previousRate = sampleRate_.exchange(sampleRate);
+    if (sampleRate != previousRate)
+    {
+        triggerAsyncUpdate(); // aboutToStart may run off the message thread
+    }
     engine_.prepare(sampleRate, blockSize);
     output_.setSize(2, blockSize);
 }
@@ -88,6 +103,14 @@ void AudioHost::audioDeviceStopped()
 void AudioHost::projectChanged(const Project& project)
 {
     syncInstruments(project);
+}
+
+void AudioHost::handleAsyncUpdate()
+{
+    if (sampleRateChangeHandler_ != nullptr)
+    {
+        sampleRateChangeHandler_(sampleRate());
+    }
 }
 
 void AudioHost::syncInstruments(const Project& project)
