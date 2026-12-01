@@ -39,11 +39,16 @@ public:
     // Waits for every requested load and applies the results now instead of on the next message loop turn.
     void finishPendingLoads();
 
+    // Loads every non-empty sample path again at AudioHost::sampleRate(), after the device rate changed. The old
+    // samples keep playing until the new ones arrive; a failed reload is silent and reported like a failed load.
+    void reloadAll();
+
 private:
     struct Loaded
     {
         int channel;
         juce::String path;
+        double sampleRate;
         SampleLoadResult result;
     };
 

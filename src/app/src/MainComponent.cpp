@@ -61,6 +61,7 @@ MainComponent::MainComponent()
     transportBar_.setLevelMonitor(levelMonitor_);
     mixerView_.setLevelMonitor(levelMonitor_);
     sampleManager_.setLoadErrorHandler(logLoadError);
+    audioHost_.setSampleRateChangeHandler([this](double /*newSampleRate*/) { sampleManager_.reloadAll(); });
     channelRack_.setInstrumentTagHandler([this](int channel) { openInstrumentEditor(channel); });
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
 

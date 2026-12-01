@@ -44,6 +44,19 @@ void SampleManager::finishPendingLoads()
     handleAsyncUpdate();
 }
 
+void SampleManager::reloadAll()
+{
+    // The old samples stay with the host until the new ones are applied, so playback has no gap.
+    for (int channel = 0; channel < Project::maxChannels; ++channel)
+    {
+        const auto& path = paths_.at(static_cast<std::size_t>(channel));
+        if (path.isNotEmpty())
+        {
+            startLoad(channel, path);
+        }
+    }
+}
+
 void SampleManager::projectChanged(const Project& project)
 {
     // Channels the project does not have get an empty path, so their samples are cleared.
@@ -85,7 +98,8 @@ void SampleManager::startLoad(int channel, const juce::String& path)
     pool_.addJob(
         [this, channel, path, sampleRate]
         {
-            Loaded loaded{.channel = channel, .path = path, .result = loader_.load(path, sampleRate)};
+            Loaded loaded{
+                .channel = channel, .path = path, .sampleRate = sampleRate, .result = loader_.load(path, sampleRate)};
             {
                 const std::scoped_lock lock(mutex_);
                 loaded_.push_back(std::move(loaded));
@@ -106,9 +120,9 @@ void SampleManager::handleAsyncUpdate()
 
     for (auto& item : finished)
     {
-        if (item.path != paths_.at(static_cast<std::size_t>(item.channel)))
+        if (item.path != paths_.at(static_cast<std::size_t>(item.channel)) || item.sampleRate != host_.sampleRate())
         {
-            continue; // the path changed while the file was loading
+            continue; // the path or the device rate changed while the file was loading
         }
 
         host_.setSample(item.channel, item.result.audio);

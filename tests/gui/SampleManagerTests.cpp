@@ -114,6 +114,20 @@ struct ManagerFixture
         return output.getMagnitude(0, 0, blockSize);
     }
 
+    // The peak of the left output in the third block after play(): silent for a sample loaded at 44.1 kHz, which
+    // ends with the second block, and audible for one resampled to a higher rate, which is longer.
+    float thirdBlockPeak()
+    {
+        host.engine().stop();
+        host.engine().play();
+        juce::AudioBuffer<float> output(2, blockSize);
+        for (int block = 0; block < 3; ++block)
+        {
+            host.audioDeviceIOCallbackWithContext(nullptr, 0, output.getArrayOfWritePointers(), 2, blockSize, {});
+        }
+        return output.getMagnitude(0, 0, blockSize);
+    }
+
     InMemoryFiles files;
     beatrix::SampleLoader loader{files.opener()};
     beatrix::ProjectDocument document;
@@ -318,4 +332,135 @@ TEST_CASE("removing_the_last_channel_drops_its_sample")
 
     CHECK(fixture.firstBlockPeak() == 0.0F);
     CHECK(fixture.files.opens->load() == 1);
+}
+
+TEST_CASE("rate_change_reloads_every_sample")
+{
+    ManagerFixture fixture;
+    fixture.host.setSampleRateChangeHandler([&fixture](double /*newSampleRate*/) { fixture.manager.reloadAll(); });
+    setSamplePath(fixture.document, 0, "kick.wav");
+    setSamplePath(fixture.document, 1, "snare.wav");
+    fixture.manager.finishPendingLoads();
+    REQUIRE(fixture.files.opens->load() == 2);
+    REQUIRE(fixture.thirdBlockPeak() == 0.0F);
+
+    FakeAudioDevice faster(96000.0, blockSize);
+    fixture.host.audioDeviceAboutToStart(&faster);
+    fixture.host.dispatchPendingMessages();
+    fixture.manager.finishPendingLoads();
+
+    CHECK(fixture.files.opens->load() == 4);
+    CHECK(fixture.thirdBlockPeak() > 0.4F * centreGain);
+    CHECK(fixture.errors.empty());
+}
+
+TEST_CASE("same_rate_reloads_nothing")
+{
+    ManagerFixture fixture;
+    fixture.host.setSampleRateChangeHandler([&fixture](double /*newSampleRate*/) { fixture.manager.reloadAll(); });
+    setSamplePath(fixture.document, 0, "kick.wav");
+    fixture.manager.finishPendingLoads();
+
+    FakeAudioDevice sameRate(rate, 256);
+    fixture.host.audioDeviceAboutToStart(&sameRate);
+    fixture.host.dispatchPendingMessages();
+    fixture.manager.finishPendingLoads();
+
+    CHECK(fixture.files.opens->load() == 1);
+}
+
+TEST_CASE("old_buffer_plays_until_reload_finishes")
+{
+    ManagerFixture fixture;
+    setSamplePath(fixture.document, 0, "kick.wav");
+    fixture.manager.finishPendingLoads();
+    fixture.files.files->insert_or_assign("kick.wav", constantWav(0.1F));
+
+    fixture.manager.reloadAll();
+
+    CHECK(fixture.firstBlockPeak() > 0.4F * centreGain); // the reload is not applied before the message loop runs
+
+    fixture.manager.finishPendingLoads();
+
+    CHECK(fixture.firstBlockPeak() < 0.2F * centreGain);
+    CHECK(fixture.firstBlockPeak() > 0.0F);
+    CHECK(fixture.files.opens->load() == 2);
+}
+
+TEST_CASE("failed_reload_is_reported")
+{
+    ManagerFixture fixture;
+    setSamplePath(fixture.document, 0, "kick.wav");
+    fixture.manager.finishPendingLoads();
+    fixture.files.files->erase("kick.wav");
+
+    fixture.manager.reloadAll();
+    fixture.manager.finishPendingLoads();
+
+    CHECK(fixture.firstBlockPeak() == 0.0F);
+    REQUIRE(fixture.errors.size() == 1);
+    CHECK(fixture.errors.at(0).channel == 0);
+    CHECK(fixture.errors.at(0).message.contains("kick.wav"));
+}
+
+TEST_CASE("reload_all_skips_channels_without_a_sample")
+{
+    ManagerFixture fixture;
+
+    fixture.manager.reloadAll();
+    fixture.manager.finishPendingLoads();
+
+    CHECK(fixture.files.opens->load() == 0);
+    CHECK(fixture.errors.empty());
+}
+
+TEST_CASE("load_result_at_an_old_rate_is_dropped")
+{
+    ManagerFixture fixture;
+    setSamplePath(fixture.document, 0, "kick.wav");
+    fixture.manager.finishPendingLoads();
+    fixture.files.files->insert_or_assign("kick.wav", constantWav(0.1F));
+
+    // The reload runs at 44.1 kHz, but the device restarts at 96 kHz before its result is applied.
+    fixture.manager.reloadAll();
+    FakeAudioDevice faster(96000.0, blockSize);
+    fixture.host.audioDeviceAboutToStart(&faster);
+    fixture.manager.finishPendingLoads();
+
+    CHECK(fixture.files.opens->load() == 2);
+    CHECK(fixture.firstBlockPeak() > 0.4F * centreGain);
+}
+
+TEST_CASE("main_component_reloads_samples_when_the_rate_changes")
+{
+    struct CapturingLogger final : juce::Logger
+    {
+        void logMessage(const juce::String& message) override
+        {
+            messages.add(message);
+        }
+        juce::StringArray messages;
+    };
+    CapturingLogger logger;
+    juce::Logger::setCurrentLogger(&logger);
+    {
+        beatrix::MainComponent main;
+        FakeAudioDevice device(rate, blockSize);
+        main.audioHost().audioDeviceAboutToStart(&device);
+        main.audioHost().dispatchPendingMessages();
+        const auto missing = juce::File(BEATRIX_KIT_DIR).getChildFile("missing.wav").getFullPathName();
+        setSamplePath(main.document(), 2, missing);
+        main.sampleManager().finishPendingLoads();
+        REQUIRE(logger.messages.size() == 1);
+
+        FakeAudioDevice faster(96000.0, blockSize);
+        main.audioHost().audioDeviceAboutToStart(&faster);
+        main.audioHost().dispatchPendingMessages();
+        main.sampleManager().finishPendingLoads();
+    }
+    juce::Logger::setCurrentLogger(nullptr);
+
+    // The failed load is tried again at the new rate, so the error is logged twice.
+    REQUIRE(logger.messages.size() == 2);
+    CHECK(logger.messages.getReference(1).contains("channel 3"));
 }
