@@ -20,6 +20,7 @@ add_library(gui STATIC
     src/ChannelRack.cpp
     src/EditorText.cpp
     src/EngineTransport.cpp
+    src/ExportWavPanel.cpp
     src/InstrumentEditor.cpp
     src/LevelMeter.cpp
     src/LevelMonitor.cpp

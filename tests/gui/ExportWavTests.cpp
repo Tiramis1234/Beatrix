@@ -1,6 +1,7 @@
 #include <beatrix/engine/SampleLoader.h>
 #include <beatrix/engine/WavExporter.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/ExportWavPanel.h>
 #include <beatrix/gui/TransportBar.h>
 #include <beatrix/gui/WavExportJob.h>
 #include <beatrix/model/InstrumentParams.h>
@@ -11,6 +12,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <memory>
 
 #include "support/FakeTransport.h"
@@ -137,13 +139,22 @@ TEST_CASE("export_wav_button_calls_its_handler")
     CHECK(button.isVisible());
     CHECK(button.getRight() == 1024 - 16); // right edge, inside the bar's padding, as in the mockup
     CHECK(child<juce::Button>(bar, "audioSettings").getRight() < button.getX());
-    // Cream with dark text, unlike the other buttons.
-    CHECK(button.findColour(juce::TextButton::buttonColourId) == beatrix::colours::cream);
-    CHECK(button.findColour(juce::TextButton::textColourOffId) == beatrix::colours::graphite);
 
     click(button);
 
     CHECK(calls == 1);
+}
+
+TEST_CASE("export_wav_button_is_cream_with_dark_text")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+
+    // The mockup's one light button.
+    const auto& button = child<juce::Button>(bar, "exportWav");
+    CHECK(button.findColour(juce::TextButton::buttonColourId) == beatrix::colours::cream);
+    CHECK(button.findColour(juce::TextButton::textColourOffId) == beatrix::colours::graphite);
 }
 
 TEST_CASE("export_wav_button_without_a_handler_does_nothing")
@@ -211,4 +222,196 @@ TEST_CASE("export_job_fails_when_the_file_cannot_be_written")
 
     CHECK(waitFor(job) == Status::failed);
     CHECK_FALSE(target.exists());
+}
+
+namespace
+{
+// Lets the panel's ~30 Hz timer fire without running the message loop. Gives up after ten seconds.
+template <typename Condition>
+bool waitForTimer(Condition condition)
+{
+    for (int attempt = 0; attempt < 1000 && !condition(); ++attempt)
+    {
+        juce::Thread::sleep(10);
+        juce::Timer::callPendingTimersSynchronously();
+    }
+    return condition();
+}
+
+// A file chooser that picks the given file at once; an empty file stands for a closed chooser.
+beatrix::ExportWavPanel::FileChooser choose(const juce::File& file)
+{
+    return [file](const std::function<void(const juce::File&)>& chosen) { chosen(file); };
+}
+
+juce::String statusText(beatrix::ExportWavPanel& panel)
+{
+    return child<juce::Label>(panel, "status").getText();
+}
+
+// Before and after an export: the settings and Export work, Cancel does not.
+bool isIdle(beatrix::ExportWavPanel& panel)
+{
+    return child<juce::ComboBox>(panel, "sampleRate").isEnabled() && child<juce::Slider>(panel, "loops").isEnabled() &&
+           child<juce::Button>(panel, "export").isEnabled() && !child<juce::Button>(panel, "cancel").isEnabled();
+}
+
+// While an export runs: only Cancel works.
+bool isRunning(beatrix::ExportWavPanel& panel)
+{
+    return !child<juce::ComboBox>(panel, "sampleRate").isEnabled() &&
+           !child<juce::Slider>(panel, "loops").isEnabled() && !child<juce::Button>(panel, "export").isEnabled() &&
+           child<juce::Button>(panel, "cancel").isEnabled();
+}
+} // namespace
+
+TEST_CASE("export_panel_defaults_to_44_1_khz_and_4_loops")
+{
+    beatrix::ProjectDocument document;
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+
+    CHECK(child<juce::ComboBox>(panel, "sampleRate").getText() == "44.1 kHz");
+    CHECK(child<juce::Slider>(panel, "loops").getValue() == 4.0);
+    CHECK(panel.settings().sampleRate == 44100.0);
+    CHECK(panel.settings().loops == 4);
+    CHECK(isIdle(panel));
+}
+
+TEST_CASE("export_panel_lays_out_its_controls")
+{
+    beatrix::ProjectDocument document;
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+    const auto bounds = [&panel](const juce::String& id) { return child<juce::Component>(panel, id).getBounds(); };
+
+    CHECK(panel.getWidth() == beatrix::ExportWavPanel::preferredWidth);
+    CHECK(panel.getHeight() == beatrix::ExportWavPanel::preferredHeight);
+    // Top to bottom: the rate, the loops, the status and the buttons, inside a 16 px margin.
+    CHECK(bounds("sampleRate").getY() == 16);
+    CHECK(bounds("sampleRate").getBottom() < bounds("loops").getY());
+    CHECK(bounds("loops").getBottom() < bounds("status").getY());
+    CHECK(bounds("status").getBottom() <= bounds("export").getY());
+}
+
+TEST_CASE("export_panel_puts_the_buttons_bottom_right")
+{
+    beatrix::ProjectDocument document;
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+    const auto bounds = [&panel](const juce::String& id) { return child<juce::Component>(panel, id).getBounds(); };
+
+    CHECK(bounds("export").getRight() == panel.getWidth() - 16);
+    CHECK(bounds("export").getBottom() == panel.getHeight() - 16);
+    CHECK(bounds("cancel").getRight() < bounds("export").getX());
+    CHECK(bounds("sampleRate").getX() == bounds("loops").getX());
+    CHECK(bounds("sampleRate").getX() > 16); // after the caption
+    CHECK(bounds("sampleRate").getRight() == panel.getWidth() - 16);
+}
+
+TEST_CASE("export_panel_offers_48_khz_and_1_to_16_loops")
+{
+    beatrix::ProjectDocument document;
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+    auto& rate = child<juce::ComboBox>(panel, "sampleRate");
+    auto& loops = child<juce::Slider>(panel, "loops");
+
+    rate.setSelectedItemIndex(1);
+    loops.setValue(2.0);
+
+    CHECK(rate.getNumItems() == 2);
+    CHECK(rate.getText() == "48 kHz");
+    CHECK(loops.getMinimum() == 1.0);
+    CHECK(loops.getMaximum() == 16.0);
+    CHECK(panel.settings().sampleRate == 48000.0);
+    CHECK(panel.settings().loops == 2);
+}
+
+TEST_CASE("export_panel_exports_to_the_chosen_file")
+{
+    const TargetDirectory files;
+    beatrix::ProjectDocument document(kickProject());
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose(files.target));
+    panel.setSize(420, 220);
+    child<juce::ComboBox>(panel, "sampleRate").setSelectedItemIndex(1);
+    child<juce::Slider>(panel, "loops").setValue(1.0);
+
+    click(child<juce::Button>(panel, "export"));
+    CHECK(isRunning(panel)); // while it runs, the settings are locked and only Cancel works
+
+    REQUIRE(waitForTimer([&panel] { return statusText(panel).startsWith("Exported"); }));
+    CHECK(statusText(panel) == "Exported beat.wav. Silent, the sample did not load: Channel 2.");
+    CHECK(readWav(files.target).sampleRate == 48000.0);
+    CHECK(isIdle(panel));
+    CHECK(panel.progress() == 1.0);
+}
+
+TEST_CASE("export_panel_names_the_file_without_warnings_when_all_samples_load")
+{
+    const TargetDirectory files;
+    auto project = kickProject();
+    project.channel(1).setSampler({});
+    beatrix::ProjectDocument document(project);
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose(files.target));
+    child<juce::Slider>(panel, "loops").setValue(1.0);
+
+    click(child<juce::Button>(panel, "export"));
+
+    REQUIRE(waitForTimer([&panel] { return statusText(panel).startsWith("Exported"); }));
+    CHECK(statusText(panel) == "Exported beat.wav.");
+}
+
+TEST_CASE("closing_the_file_chooser_does_not_export")
+{
+    beatrix::ProjectDocument document(kickProject());
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader, choose({}));
+
+    click(child<juce::Button>(panel, "export"));
+
+    CHECK(isIdle(panel));
+    CHECK(statusText(panel).isEmpty());
+}
+
+TEST_CASE("cancel_button_stops_the_export")
+{
+    const TargetDirectory files;
+    // The loader waits until the test has pressed Cancel, so the export cannot finish first.
+    juce::WaitableEvent cancelPressed{true}; // stays signalled for both sampler channels
+    const beatrix::SampleLoader loader(
+        [&cancelPressed](const juce::String& /*path*/) -> std::unique_ptr<juce::InputStream>
+        {
+            cancelPressed.wait(10000);
+            return nullptr;
+        });
+    beatrix::ProjectDocument document(kickProject());
+    beatrix::ExportWavPanel panel(document, loader, choose(files.target));
+
+    click(child<juce::Button>(panel, "export"));
+    REQUIRE(isRunning(panel));
+    click(child<juce::Button>(panel, "cancel"));
+    cancelPressed.signal();
+
+    REQUIRE(waitForTimer([&panel] { return statusText(panel).isNotEmpty(); }));
+    CHECK(statusText(panel) == "Export cancelled.");
+    CHECK_FALSE(files.target.exists());
+    CHECK(isIdle(panel));
+}
+
+TEST_CASE("export_panel_reports_a_file_it_could_not_write")
+{
+    const TargetDirectory files;
+    beatrix::ProjectDocument document(kickProject());
+    const auto loader = kickLoader();
+    beatrix::ExportWavPanel panel(document, loader,
+                                  choose(files.directory.getChildFile("missing").getChildFile("beat.wav")));
+    child<juce::Slider>(panel, "loops").setValue(1.0);
+
+    click(child<juce::Button>(panel, "export"));
+
+    REQUIRE(waitForTimer([&panel] { return statusText(panel).isNotEmpty(); }));
+    CHECK(statusText(panel) == "Could not write beat.wav.");
 }

@@ -48,12 +48,15 @@ juce::StringArray WavExportJob::silentChannels() const
 
 void WavExportJob::run()
 {
-    const bool exported = exportToTemporaryFile();
-    if (exported)
+    if (exportToTemporaryFile())
     {
         progress_ = 1.0F;
+        status_ = Status::succeeded;
     }
-    status_ = exported ? Status::succeeded : (cancelled_ ? Status::cancelled : Status::failed);
+    else
+    {
+        status_ = cancelled_ ? Status::cancelled : Status::failed;
+    }
 }
 
 // Loads the samples at the export rate. A sampler channel whose file does not load stays silent and is reported.
