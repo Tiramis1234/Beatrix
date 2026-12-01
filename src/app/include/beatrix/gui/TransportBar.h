@@ -33,6 +33,8 @@ public:
 
     // Called by the Audio settings button; the button does nothing without one.
     void setAudioSettingsHandler(std::function<void()> handler);
+    // Called by the Export WAV button; the button does nothing without one.
+    void setExportHandler(std::function<void()> handler);
 
 private:
     // A square button with a filled background (pink when toggled on) and an icon, as in the mockup.
@@ -70,6 +72,8 @@ private:
     LevelMonitor* levelMonitor_ = nullptr;
     juce::TextButton audioSettings_{"Audio settings"};
     std::function<void()> audioSettingsHandler_;
+    juce::TextButton exportWav_{"Export WAV"};
+    std::function<void()> exportHandler_;
 
     JUCE_LEAK_DETECTOR(TransportBar)
 };

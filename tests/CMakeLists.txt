@@ -43,6 +43,7 @@ add_executable(beatrix_gui_tests
     gui/ChannelRackChannelsTests.cpp
     gui/ChannelRackTests.cpp
     gui/EditorTextTests.cpp
+    gui/ExportWavTests.cpp
     gui/GuiTestMain.cpp
     gui/InstrumentEditorTests.cpp
     gui/LevelMeterTests.cpp

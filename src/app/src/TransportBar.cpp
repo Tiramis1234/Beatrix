@@ -20,6 +20,7 @@ constexpr int tempoButtonWidth = 34;
 constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
 constexpr int audioSettingsWidth = 130;
+constexpr int exportWavWidth = 110;
 constexpr int masterMeterWidth = 116;
 constexpr int masterMeterHeight = 24;
 constexpr int masterCaptionWidth = 60;
@@ -138,6 +139,19 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     };
     addAndMakeVisible(audioSettings_);
 
+    // The mockup's one light button: cream with dark text.
+    exportWav_.setComponentID("exportWav");
+    exportWav_.setColour(juce::TextButton::buttonColourId, colours::cream);
+    exportWav_.setColour(juce::TextButton::textColourOffId, colours::graphite);
+    exportWav_.onClick = [this]
+    {
+        if (exportHandler_)
+        {
+            exportHandler_();
+        }
+    };
+    addAndMakeVisible(exportWav_);
+
     refresh();
     // The playhead moves on the audio thread; polling at about 30 Hz keeps the counter in step (architecture.md).
     startTimerHz(refreshRateHz);
@@ -167,6 +181,11 @@ void TransportBar::setAudioSettingsHandler(std::function<void()> handler)
     audioSettingsHandler_ = std::move(handler);
 }
 
+void TransportBar::setExportHandler(std::function<void()> handler)
+{
+    exportHandler_ = std::move(handler);
+}
+
 void TransportBar::paint(juce::Graphics& g)
 {
     for (const auto& panel : {counterPanel_, tempoPanel_})
@@ -181,6 +200,8 @@ void TransportBar::paint(juce::Graphics& g)
 void TransportBar::resized()
 {
     auto area = getLocalBounds().reduced(padding, (getHeight() - buttonSize) / 2);
+    exportWav_.setBounds(area.removeFromRight(exportWavWidth));
+    area.removeFromRight(gap);
     audioSettings_.setBounds(area.removeFromRight(audioSettingsWidth));
     area.removeFromRight(gap * 2);
     masterCaption_.setBounds(area.removeFromRight(masterCaptionWidth));

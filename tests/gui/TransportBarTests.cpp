@@ -217,7 +217,8 @@ TEST_CASE("audio_settings_button_calls_its_handler")
     CHECK(button.getButtonText() == "Audio settings");
     CHECK(button.isVisible());
     CHECK(bar.getLocalBounds().contains(button.getBounds()));
-    CHECK(button.getRight() == 1024 - 16); // right edge, inside the bar's padding
+    CHECK(button.getRight() + 8 ==
+          child<juce::Button>(bar, "exportWav").getX()); // left of Export WAV, as in the mockup
 
     click(button);
 
