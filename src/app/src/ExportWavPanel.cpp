@@ -19,6 +19,22 @@ constexpr int captionWidth = 110;
 constexpr int buttonWidth = 90;
 constexpr int refreshRateHz = 30;
 
+// The texts and IDs are named so that no call below takes a temporary juce::String: Mull cannot remove a call whose
+// temporary argument still has to be destroyed, which would leave mutants that no test can kill.
+const juce::String sampleRateCaptionId{"sampleRateCaption"};
+const juce::String sampleRateId{"sampleRate"};
+const juce::String loopsCaptionId{"loopsCaption"};
+const juce::String loopsId{"loops"};
+const juce::String progressId{"progress"};
+const juce::String statusId{"status"};
+const juce::String cancelId{"cancel"};
+const juce::String exportId{"export"};
+const juce::String sampleRateCaption{"Sample rate"};
+const juce::String loopsCaption{"Loops"};
+const juce::String rate44Name{"44.1 kHz"};
+const juce::String rate48Name{"48 kHz"};
+const juce::String noText;
+
 void setUpCaption(juce::Label& caption, const juce::String& text)
 {
     caption.setText(text, juce::dontSendNotification);
@@ -27,49 +43,47 @@ void setUpCaption(juce::Label& caption, const juce::String& text)
 } // namespace
 
 ExportWavPanel::ExportWavPanel(ProjectDocument& document, const SampleLoader& loader, FileChooser chooseFile)
-    : document_(document), loader_(loader), chooseFile_(std::move(chooseFile))
+    : document_(document), loader_(loader), chooseFile_(std::move(chooseFile)),
+      // The chooser may answer after the dialog has been closed.
+      fileChosen_(
+          [safeThis = juce::Component::SafePointer<ExportWavPanel>(this)](const juce::File& target)
+          {
+              if (safeThis != nullptr && target != juce::File())
+              {
+                  safeThis->startExport(target);
+              }
+          })
 {
-    rateCaption_.setComponentID("sampleRateCaption");
-    setUpCaption(rateCaption_, "Sample rate");
+    rateCaption_.setComponentID(sampleRateCaptionId);
+    setUpCaption(rateCaption_, sampleRateCaption);
     addAndMakeVisible(rateCaption_);
-    rate_.setComponentID("sampleRate");
-    rate_.addItem("44.1 kHz", 1);
-    rate_.addItem("48 kHz", 2);
+    rate_.setComponentID(sampleRateId);
+    rate_.addItem(rate44Name, 1);
+    rate_.addItem(rate48Name, 2);
     rate_.setSelectedItemIndex(0, juce::dontSendNotification);
     addAndMakeVisible(rate_);
 
-    loopsCaption_.setComponentID("loopsCaption");
-    setUpCaption(loopsCaption_, "Loops");
+    loopsCaption_.setComponentID(loopsCaptionId);
+    setUpCaption(loopsCaption_, loopsCaption);
     addAndMakeVisible(loopsCaption_);
-    loops_.setComponentID("loops");
+    loops_.setComponentID(loopsId);
     loops_.setRange(minLoops, maxLoops, 1.0);
     loops_.setValue(WavExportSettings{}.loops, juce::dontSendNotification);
     addAndMakeVisible(loops_);
 
-    progressBar_.setComponentID("progress");
+    progressBar_.setComponentID(progressId);
     addAndMakeVisible(progressBar_);
-    status_.setComponentID("status");
+    status_.setComponentID(statusId);
     addAndMakeVisible(status_);
 
-    cancel_.setComponentID("cancel");
+    cancel_.setComponentID(cancelId);
     cancel_.onClick = [this] { job_->cancel(); };
     addAndMakeVisible(cancel_);
 
-    export_.setComponentID("export");
+    export_.setComponentID(exportId);
     export_.setColour(juce::TextButton::buttonColourId, colours::cream);
     export_.setColour(juce::TextButton::textColourOffId, colours::graphite);
-    export_.onClick = [this]
-    {
-        // The chooser may answer after the dialog has been closed.
-        chooseFile_(
-            [safeThis = juce::Component::SafePointer<ExportWavPanel>(this)](const juce::File& target)
-            {
-                if (safeThis != nullptr && target != juce::File())
-                {
-                    safeThis->startExport(target);
-                }
-            });
-    };
+    export_.onClick = [this] { chooseFile_(fileChosen_); };
     addAndMakeVisible(export_);
 
     setRunning(false);
@@ -112,7 +126,7 @@ void ExportWavPanel::startExport(const juce::File& target)
 {
     target_ = target;
     progress_ = 0.0;
-    status_.setText({}, juce::dontSendNotification);
+    status_.setText(noText, juce::dontSendNotification);
     job_ = std::make_unique<WavExportJob>(document_.project(), settings(), loader_, target);
     job_->start();
     setRunning(true);

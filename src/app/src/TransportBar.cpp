@@ -21,6 +21,9 @@ constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
 constexpr int audioSettingsWidth = 130;
 constexpr int exportWavWidth = 110;
+// Named so that setComponentID takes no temporary juce::String, whose removal Mull cannot test (see
+// ExportWavPanel.cpp).
+const juce::String exportWavId{"exportWav"};
 constexpr int masterMeterWidth = 116;
 constexpr int masterMeterHeight = 24;
 constexpr int masterCaptionWidth = 60;
@@ -140,7 +143,7 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     addAndMakeVisible(audioSettings_);
 
     // The mockup's one light button: cream with dark text.
-    exportWav_.setComponentID("exportWav");
+    exportWav_.setComponentID(exportWavId);
     exportWav_.setColour(juce::TextButton::buttonColourId, colours::cream);
     exportWav_.setColour(juce::TextButton::textColourOffId, colours::graphite);
     exportWav_.onClick = [this]

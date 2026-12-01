@@ -45,6 +45,7 @@ private:
     ProjectDocument& document_;
     const SampleLoader& loader_;
     FileChooser chooseFile_;
+    std::function<void(const juce::File&)> fileChosen_; // what Export hands the chooser
     juce::File target_;
     std::unique_ptr<WavExportJob> job_;
     double progress_ = 0.0; // read by the progress bar
