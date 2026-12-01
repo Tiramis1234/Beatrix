@@ -3,7 +3,7 @@
 - **Date:** 2026-12-01
 - **Author:** @Tiramis1234
 - **Issue:** #133
-- **PR:** #PR_NUMBER
+- **PR:** #142
 
 ## What was done
 
