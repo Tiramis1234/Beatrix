@@ -39,6 +39,7 @@ Top row stopped, bottom row playing.
 
 ### Mixer
 
+- A **Mixer** title at the top left, above the strips.
 - One strip per channel plus **Master**, in channel order.
 - Per strip: pan, mute (**M**, pink when on), solo (**S**, cream when on), stereo peak meter, volume fader with the value in dB.
 - The master meter is pink.

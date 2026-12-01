@@ -1,3 +1,4 @@
+#include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MixerView.h>
 
 #include <cstddef>
@@ -8,10 +9,24 @@ namespace
 {
 constexpr int padding = 14;
 constexpr int gap = 10;
+constexpr int titleHeight = 36; // the mockup's title row
+constexpr float titleFontHeight = 14.0F;
 } // namespace
 
 MixerView::MixerView(ProjectDocument& document) : document_(document)
 {
+    // Named, not temporaries, so the setter lines hold no temporary destructor for Mull to remove instead of the call.
+    const juce::String titleId("mixerTitle");
+    const juce::String titleText("Mixer");
+    const juce::Font titleFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, titleFontHeight, juce::Font::bold));
+    title_.setComponentID(titleId);
+    title_.setText(titleText, juce::dontSendNotification);
+    title_.setFont(titleFont);
+    title_.setColour(juce::Label::textColourId, colours::cream);
+    title_.setJustificationType(juce::Justification::centredLeft);
+    title_.setBorderSize({});
+    addAndMakeVisible(title_);
+
     rebuildStrips(document_.project());
     document_.addListener(this);
 }
@@ -35,6 +50,11 @@ MixerStrip& MixerView::strip(int index)
     return *strips_.at(static_cast<std::size_t>(index));
 }
 
+const juce::Label& MixerView::title() const
+{
+    return title_;
+}
+
 void MixerView::setLevelMonitor(LevelMonitor& monitor)
 {
     levelMonitor_ = &monitor;
@@ -43,7 +63,9 @@ void MixerView::setLevelMonitor(LevelMonitor& monitor)
 
 void MixerView::resized()
 {
-    auto area = getLocalBounds().reduced(padding);
+    auto area = getLocalBounds().withTrimmedLeft(padding).withTrimmedRight(padding);
+    title_.setBounds(area.removeFromTop(titleHeight));
+    area.removeFromBottom(padding);
     const auto count = stripCount();
     const auto stripWidth = (area.getWidth() - (gap * (count - 1))) / count;
 
