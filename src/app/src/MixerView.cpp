@@ -15,9 +15,13 @@ constexpr float titleFontHeight = 14.0F;
 
 MixerView::MixerView(ProjectDocument& document) : document_(document)
 {
-    title_.setComponentID("mixerTitle");
-    title_.setText("Mixer", juce::dontSendNotification);
-    title_.setFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, titleFontHeight, juce::Font::bold));
+    // Named, not temporaries, so the setter lines hold no temporary destructor for Mull to remove instead of the call.
+    const juce::String titleId("mixerTitle");
+    const juce::String titleText("Mixer");
+    const juce::Font titleFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, titleFontHeight, juce::Font::bold));
+    title_.setComponentID(titleId);
+    title_.setText(titleText, juce::dontSendNotification);
+    title_.setFont(titleFont);
     title_.setColour(juce::Label::textColourId, colours::cream);
     title_.setJustificationType(juce::Justification::centredLeft);
     title_.setBorderSize({});
