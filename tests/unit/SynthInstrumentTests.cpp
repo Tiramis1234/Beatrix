@@ -252,7 +252,10 @@ TEST_CASE("note_on_restarts_the_phase")
 
     synth.noteOn();
 
-    CHECK_THAT(renderNext(synth, 30), Catch::Matchers::Approx(expectedWave(0, 30, sine)).margin(margin));
+    // For 5 ms (220 samples) the old note fades out next to the new one (see SynthEnvelopeTests.cpp); after that only
+    // the new note is left, 220 samples after its phase 0.
+    static_cast<void>(renderNext(synth, 220));
+    CHECK_THAT(renderNext(synth, 30), Catch::Matchers::Approx(expectedWave(220, 30, sine)).margin(margin));
 }
 
 TEST_CASE("synth_render_adds_into_the_given_range_of_the_buffer")

@@ -10,8 +10,9 @@ namespace beatrix
 {
 // A monophonic oscillator with the waveform, pitch and gain of the channel's SynthParams, shaped by their linear ADSR
 // amplitude envelope: noteOn starts the attack from phase 0, noteOff starts the release, and the tone sounds until
-// the release ends. Saw and square are band-limited with polyBLEP; sine and triangle need no correction. The same
-// signal goes to both output channels.
+// the release ends. A noteOn while a note still sounds fades that note out over 5 ms next to the new one, so the
+// retrigger does not click. Saw and square are band-limited with polyBLEP; sine and triangle need no correction. The
+// same signal goes to both output channels.
 class SynthInstrument final : public Instrument
 {
 public:
@@ -31,5 +32,11 @@ private:
     double phase = 0.0;         // position in the current cycle, 0 to 1
     SynthParams envelopeParams; // only the envelope fields are used: what the envelope was last set to
     juce::ADSR envelope;
+    float level = 0.0F; // the envelope at the last rendered sample
+    // The note a retrigger cut: it fades out linearly from fadeLevel over declickSamples.
+    int declickSamples;
+    int fadeLeft = 0; // samples until it is silent
+    double fadePhase = 0.0;
+    float fadeLevel = 0.0F;
 };
 } // namespace beatrix

@@ -51,6 +51,22 @@ double waveValue(Waveform waveform, double phase, double increment)
         return (2.0 * phase) - 1.0 - polyBlep(phase, increment);
     }
 }
+constexpr double declickSeconds = 0.005;
+
+int declickLength(double sampleRate)
+{
+    return juce::roundToInt(declickSeconds * sampleRate);
+}
+
+void advance(double& phase, double increment)
+{
+    phase += increment;
+    if (phase >= 1.0)
+    {
+        phase -= 1.0;
+    }
+}
+
 juce::ADSR::Parameters envelopeParameters(const SynthParams& params)
 {
     return {params.attackMs / 1000.0F, params.decayMs / 1000.0F, params.sustain, params.releaseMs / 1000.0F};
@@ -63,7 +79,7 @@ bool sameEnvelope(const SynthParams& a, const SynthParams& b)
 }
 } // namespace
 
-SynthInstrument::SynthInstrument()
+SynthInstrument::SynthInstrument() : declickSamples(declickLength(sampleRate))
 {
     envelope.setParameters(envelopeParameters(envelopeParams));
 }
@@ -72,6 +88,7 @@ void SynthInstrument::prepare(double newSampleRate, int /*maximumBlockSize*/)
 {
     sampleRate = newSampleRate;
     envelope.setSampleRate(newSampleRate);
+    declickSamples = declickLength(newSampleRate);
 }
 
 void SynthInstrument::update(const Channel& channel)
@@ -91,7 +108,17 @@ void SynthInstrument::update(const Channel& channel)
 
 void SynthInstrument::noteOn()
 {
+    // A note that has not rendered a sample yet is silent: a second noteOn on the same sample keeps the fade of the
+    // note that sounds.
+    if (envelope.isActive() && level > 0.0F)
+    {
+        fadePhase = phase;
+        fadeLevel = level;
+        fadeLeft = declickSamples;
+    }
+    envelope.reset();
     envelope.noteOn();
+    level = 0.0F;
     phase = 0.0;
 }
 
@@ -103,11 +130,12 @@ void SynthInstrument::noteOff()
 void SynthInstrument::reset()
 {
     envelope.reset();
+    fadeLeft = 0;
 }
 
 void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
-    if (!envelope.isActive())
+    if (!envelope.isActive() && fadeLeft == 0)
     {
         return;
     }
@@ -115,14 +143,19 @@ void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, 
     const double increment = noteFrequency(note) / sampleRate;
     for (int i = startSample; i < startSample + numSamples; ++i)
     {
-        const auto value = static_cast<float>(waveValue(waveform, phase, increment)) * envelope.getNextSample() * gain;
-        buffer.addSample(0, i, value);
-        buffer.addSample(1, i, value);
-        phase += increment;
-        if (phase >= 1.0)
+        level = envelope.getNextSample();
+        double value = waveValue(waveform, phase, increment) * level;
+        advance(phase, increment);
+        if (fadeLeft > 0)
         {
-            phase -= 1.0;
+            --fadeLeft;
+            const double fade = static_cast<double>(fadeLevel) * fadeLeft / declickSamples;
+            value += waveValue(waveform, fadePhase, increment) * fade;
+            advance(fadePhase, increment);
         }
+        const auto sample = static_cast<float>(value) * gain;
+        buffer.addSample(0, i, sample);
+        buffer.addSample(1, i, sample);
     }
 }
 } // namespace beatrix

@@ -6,6 +6,8 @@
 #include <catch2/matchers/catch_matchers_vector.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -22,6 +24,7 @@ constexpr int tenMs = 440;
 
 // The envelope moves by one step per sample, so a check may be off by one step: 1 / 440 for 10 ms.
 constexpr float stepMargin = 0.005F;
+constexpr float margin = 1.0e-5F;
 
 struct Envelope
 {
@@ -99,6 +102,17 @@ Samples line(float from, float to, int length, const std::vector<int>& at)
     return values;
 }
 
+// The biggest difference between neighbouring samples in [start, end).
+float biggestStep(const Samples& values, int start, int end)
+{
+    float biggest = 0.0F;
+    for (auto i = static_cast<std::size_t>(start); i < static_cast<std::size_t>(end); ++i)
+    {
+        biggest = std::max(biggest, std::abs(values.at(i) - values.at(i - 1)));
+    }
+    return biggest;
+}
+
 bool allZero(const Samples& values, int start)
 {
     for (std::size_t i = static_cast<std::size_t>(start); i < values.size(); ++i)
@@ -174,11 +188,117 @@ TEST_CASE("synth_reset_silences_the_release_tail")
     juce::AudioBuffer<float> buffer(2, blockSize);
     buffer.clear();
     synth.render(buffer, 0, blockSize);
-    synth.noteOff(); // a release of 440 samples begins
 
-    synth.reset();
+    SECTION("during_the_release")
+    {
+        synth.noteOff(); // a release of 440 samples begins
+        synth.reset();
+        buffer.clear();
+        synth.render(buffer, 0, blockSize);
+
+        CHECK(buffer.getMagnitude(0, blockSize) == 0.0F);
+    }
+
+    SECTION("while_a_retriggered_note_fades_out")
+    {
+        synth.noteOn();
+        synth.render(buffer, 0, 10); // 10 of the 220 samples of the fade
+        synth.reset();
+        buffer.clear();
+        synth.render(buffer, 0, blockSize);
+
+        CHECK(buffer.getMagnitude(0, blockSize) == 0.0F);
+    }
+
+    SECTION("so_the_next_note_starts_from_silence")
+    {
+        synth.reset();
+        synth.noteOn();
+        buffer.clear();
+        synth.render(buffer, 0, blockSize);
+
+        // Nothing of the reset note fades out next to the new one.
+        beatrix::SynthInstrument fresh;
+        fresh.prepare(sampleRate, blockSize);
+        fresh.update(synthChannel({.attackMs = 0.0F, .decayMs = 0.0F, .sustain = 1.0F, .releaseMs = 10.0F}));
+        fresh.noteOn();
+        juce::AudioBuffer<float> expected(2, blockSize);
+        expected.clear();
+        fresh.render(expected, 0, blockSize);
+        for (int i = 0; i < blockSize; ++i)
+        {
+            CHECK(buffer.getSample(0, i) == expected.getSample(0, i));
+        }
+    }
+}
+
+TEST_CASE("retrigger_declicks_without_jumps")
+{
+    // A note at full level is retriggered right before sample 125, the peak of its sine. Without a declick the output
+    // would jump from 1 to the silent start of the new note. With it, the old note fades out over 5 ms (220 samples)
+    // while the new one rises through its 5 ms attack from phase 0.
+    beatrix::SynthInstrument synth;
+    synth.prepare(sampleRate, blockSize);
+    synth.update(synthChannel({.attackMs = 5.0F, .decayMs = 0.0F, .sustain = 1.0F, .releaseMs = 0.0F}));
+    synth.noteOn();
+    juce::AudioBuffer<float> buffer(2, 800);
     buffer.clear();
-    synth.render(buffer, 0, blockSize);
+    synth.render(buffer, 0, 125);
 
-    CHECK(buffer.getMagnitude(0, blockSize) == 0.0F);
+    SECTION("once")
+    {
+        synth.noteOn();
+    }
+    SECTION("twice_on_the_same_sample")
+    {
+        // A preview and a step of the pattern can start on the same sample: the note that sounds still fades out.
+        synth.noteOn();
+        synth.noteOn();
+    }
+    synth.render(buffer, 125, 675);
+
+    Samples values;
+    for (int i = 0; i < 800; ++i)
+    {
+        values.push_back(buffer.getSample(0, i));
+    }
+
+    // Around the retrigger no step between neighbouring samples is much bigger than the steps of the plain tone
+    // after the fade, at most 2 pi / 100.
+    CHECK(biggestStep(values, 100, 500) < biggestStep(values, 500, 800) + 0.02F);
+    // The new note restarted its envelope and its phase: 25 samples in, the old note is at a zero of its sine and the
+    // new one at its first peak, 26 / 220 of the way up its attack.
+    CHECK_THAT(Samples{values.at(125 + 25)}, Catch::Matchers::Approx(Samples{26.0F / 220.0F}).margin(margin));
+    // After 5 ms only the new note is left, at full level.
+    CHECK_THAT(every100th(values, 125 + 225, 800), Catch::Matchers::Approx(Samples{1.0F, 1.0F, 1.0F, 1.0F, 1.0F}));
+}
+
+TEST_CASE("declick_lasts_5_ms_at_the_prepared_sample_rate")
+{
+    // At 88 kHz the fade takes 440 samples: 300 samples after the retrigger the old note still sounds next to the new
+    // one, and 450 samples after it only the new note is left.
+    const Envelope flat{.attackMs = 0.0F, .decayMs = 0.0F, .sustain = 1.0F, .releaseMs = 0.0F};
+    const double doubleRate = 2.0 * sampleRate;
+    juce::AudioBuffer<float> retriggered(2, 500);
+    juce::AudioBuffer<float> single(2, 500);
+    retriggered.clear();
+    single.clear();
+
+    beatrix::SynthInstrument synth;
+    synth.prepare(doubleRate, 500);
+    synth.update(synthChannel(flat));
+    synth.noteOn();
+    synth.render(retriggered, 0, 50); // the old note is at its peak
+    retriggered.clear();
+    synth.noteOn();
+    synth.render(retriggered, 0, 500);
+
+    beatrix::SynthInstrument fresh;
+    fresh.prepare(doubleRate, 500);
+    fresh.update(synthChannel(flat));
+    fresh.noteOn();
+    fresh.render(single, 0, 500);
+
+    CHECK(std::abs(retriggered.getSample(0, 300) - single.getSample(0, 300)) > 0.1F);
+    CHECK(retriggered.getSample(0, 450) == single.getSample(0, 450));
 }
