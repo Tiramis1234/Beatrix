@@ -76,6 +76,11 @@ void SynthInstrument::noteOff()
     gateOpen = false;
 }
 
+void SynthInstrument::reset()
+{
+    gateOpen = false;
+}
+
 void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
     if (!gateOpen)

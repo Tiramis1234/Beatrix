@@ -18,6 +18,7 @@ public:
     void update(const Channel& channel) override;
     void noteOn() override;
     void noteOff() override;
+    void reset() override;
     void render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
 
 private:

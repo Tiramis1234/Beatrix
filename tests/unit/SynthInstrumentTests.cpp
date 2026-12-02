@@ -211,6 +211,17 @@ TEST_CASE("note_off_ends_the_tone")
     CHECK(renderNext(synth, 30) == zeros(30));
 }
 
+TEST_CASE("synth_reset_silences_the_tone")
+{
+    auto synth = makeSynth(periodOf100, beatrix::Waveform::sine, a4);
+    synth.noteOn();
+    static_cast<void>(renderNext(synth, 30));
+
+    synth.reset();
+
+    CHECK(renderNext(synth, 30) == zeros(30));
+}
+
 TEST_CASE("synth_is_silent_before_the_first_note")
 {
     auto synth = makeSynth(periodOf100, beatrix::Waveform::sine, a4);

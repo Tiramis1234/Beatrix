@@ -34,6 +34,11 @@ void SamplerInstrument::noteOff()
 {
 }
 
+void SamplerInstrument::reset()
+{
+    voiceActive = false;
+}
+
 void SamplerInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
     if (!voiceActive || sample == nullptr)

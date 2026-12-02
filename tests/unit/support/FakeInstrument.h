@@ -21,7 +21,8 @@ public:
         update,
         noteOn,
         noteOff,
-        render
+        render,
+        reset
     };
 
     struct Note
@@ -106,6 +107,11 @@ public:
             }
         }
         rendered += numSamples;
+    }
+
+    void reset() override
+    {
+        calls.push_back(Call::reset);
     }
 
     // Forgets what happened so far and starts counting samples from zero again; keeps what prepare() received.
