@@ -8,12 +8,14 @@
 
 namespace beatrix
 {
-// A monophonic oscillator with the waveform, pitch and gain of the channel's SynthParams. The amplitude is a plain
-// gate: the tone sounds from noteOn to noteOff and starts from phase 0 on every noteOn. Saw and square are
-// band-limited with polyBLEP; sine and triangle need no correction. The same signal goes to both output channels.
+// A monophonic oscillator with the waveform, pitch and gain of the channel's SynthParams, shaped by their linear ADSR
+// amplitude envelope: noteOn starts the attack from phase 0, noteOff starts the release, and the tone sounds until
+// the release ends. Saw and square are band-limited with polyBLEP; sine and triangle need no correction. The same
+// signal goes to both output channels.
 class SynthInstrument final : public Instrument
 {
 public:
+    SynthInstrument();
     void prepare(double sampleRate, int maximumBlockSize) override;
     void update(const Channel& channel) override;
     void noteOn() override;
@@ -26,7 +28,8 @@ private:
     Waveform waveform = SynthParams{}.waveform;
     int note = SynthParams{}.note;
     float gain = 1.0F;
-    double phase = 0.0; // position in the current cycle, 0 to 1
-    bool gateOpen = false;
+    double phase = 0.0;         // position in the current cycle, 0 to 1
+    SynthParams envelopeParams; // only the envelope fields are used: what the envelope was last set to
+    juce::ADSR envelope;
 };
 } // namespace beatrix

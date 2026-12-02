@@ -25,6 +25,7 @@ add_executable(beatrix_tests
     unit/SampleLoaderTests.cpp
     unit/SamplerInstrumentTests.cpp
     unit/StepClockTests.cpp
+    unit/SynthEnvelopeTests.cpp
     unit/SynthInstrumentTests.cpp
     unit/WavExporterTests.cpp
     unit/WindowTitleTests.cpp)

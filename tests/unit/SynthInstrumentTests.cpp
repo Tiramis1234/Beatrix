@@ -39,9 +39,15 @@ Samples read(const juce::AudioBuffer<float>& buffer, int channel, int start, int
     return values;
 }
 
+// A flat envelope (full level from the first sample, silent right after noteOff), so these tests see the plain
+// oscillator. The envelope has its own tests in SynthEnvelopeTests.cpp.
 void setParams(beatrix::SynthInstrument& synth, beatrix::Waveform waveform, int note, float gainDb = 0.0F)
 {
     beatrix::SynthParams params;
+    params.attackMs = 0.0F;
+    params.decayMs = 0.0F;
+    params.sustain = 1.0F;
+    params.releaseMs = 0.0F;
     params.waveform = waveform;
     params.note = note;
     params.gainDb = gainDb;
@@ -300,7 +306,10 @@ TEST_CASE("synth_defaults_to_a_c3_saw_at_44_1_khz")
 
     const auto values = renderNext(synth, 11);
 
+    // The default attack of 5 ms is 220.5 samples, so the 11th sample has 11 / 220.5 of the full level.
     const double increment = 440.0 * std::pow(2.0, (48.0 - 69.0) / 12.0) / 44100.0;
-    CHECK_THAT(Samples({values.at(10)}),
-               Catch::Matchers::Approx(Samples{static_cast<float>((20.0 * increment) - 1.0)}).margin(margin));
+    const double attackLevel = 11.0 / 220.5;
+    CHECK_THAT(
+        Samples({values.at(10)}),
+        Catch::Matchers::Approx(Samples{static_cast<float>(((20.0 * increment) - 1.0) * attackLevel)}).margin(margin));
 }

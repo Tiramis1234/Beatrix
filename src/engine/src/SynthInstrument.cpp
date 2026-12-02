@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <numbers>
+#include <tuple>
 
 namespace beatrix
 {
@@ -50,11 +51,27 @@ double waveValue(Waveform waveform, double phase, double increment)
         return (2.0 * phase) - 1.0 - polyBlep(phase, increment);
     }
 }
+juce::ADSR::Parameters envelopeParameters(const SynthParams& params)
+{
+    return {params.attackMs / 1000.0F, params.decayMs / 1000.0F, params.sustain, params.releaseMs / 1000.0F};
+}
+
+bool sameEnvelope(const SynthParams& a, const SynthParams& b)
+{
+    return std::tie(a.attackMs, a.decayMs, a.sustain, a.releaseMs) ==
+           std::tie(b.attackMs, b.decayMs, b.sustain, b.releaseMs);
+}
 } // namespace
+
+SynthInstrument::SynthInstrument()
+{
+    envelope.setParameters(envelopeParameters(envelopeParams));
+}
 
 void SynthInstrument::prepare(double newSampleRate, int /*maximumBlockSize*/)
 {
     sampleRate = newSampleRate;
+    envelope.setSampleRate(newSampleRate);
 }
 
 void SynthInstrument::update(const Channel& channel)
@@ -63,27 +80,34 @@ void SynthInstrument::update(const Channel& channel)
     waveform = params.waveform;
     note = params.note;
     gain = juce::Decibels::decibelsToGain(params.gainDb, minGainDb);
+    // Only on a change: juce::ADSR recomputes a running release from the sustain level, which with sustain 0 would cut
+    // a release that started during the attack or decay.
+    if (!sameEnvelope(params, envelopeParams))
+    {
+        envelopeParams = params;
+        envelope.setParameters(envelopeParameters(params));
+    }
 }
 
 void SynthInstrument::noteOn()
 {
-    gateOpen = true;
+    envelope.noteOn();
     phase = 0.0;
 }
 
 void SynthInstrument::noteOff()
 {
-    gateOpen = false;
+    envelope.noteOff();
 }
 
 void SynthInstrument::reset()
 {
-    gateOpen = false;
+    envelope.reset();
 }
 
 void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
-    if (!gateOpen)
+    if (!envelope.isActive())
     {
         return;
     }
@@ -91,7 +115,7 @@ void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, 
     const double increment = noteFrequency(note) / sampleRate;
     for (int i = startSample; i < startSample + numSamples; ++i)
     {
-        const auto value = static_cast<float>(waveValue(waveform, phase, increment)) * gain;
+        const auto value = static_cast<float>(waveValue(waveform, phase, increment)) * envelope.getNextSample() * gain;
         buffer.addSample(0, i, value);
         buffer.addSample(1, i, value);
         phase += increment;
