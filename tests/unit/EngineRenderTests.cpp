@@ -407,7 +407,7 @@ TEST_CASE("render_without_stop_does_not_reset")
 
     renderBlocks(engine, 30); // two steps and the gate closing between them
 
-    CHECK(std::find(fake.calls.begin(), fake.calls.end(), Call::reset) == fake.calls.end());
+    CHECK(std::ranges::find(fake.calls, Call::reset) == fake.calls.end());
 }
 
 TEST_CASE("a_released_gate_is_not_released_twice")

@@ -115,7 +115,7 @@ float biggestStep(const Samples& values, int start, int end)
 
 bool allZero(const Samples& values, int start)
 {
-    for (std::size_t i = static_cast<std::size_t>(start); i < values.size(); ++i)
+    for (auto i = static_cast<std::size_t>(start); i < values.size(); ++i)
     {
         if (values.at(i) != 0.0F)
         {
