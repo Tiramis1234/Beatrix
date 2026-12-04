@@ -12,6 +12,7 @@ namespace
 constexpr int sidePadding = 20;
 constexpr int labelColumnWidth = 250;
 constexpr int headerHeight = 44;
+constexpr int patternRowHeight = headerHeight / 2; // the pattern label above the step numbers
 constexpr int footerHeight = 28; // under the rows, for the Add channel button
 constexpr int addButtonWidth = 130;
 constexpr int addButtonHeight = 22;
@@ -29,6 +30,7 @@ constexpr float stepNumberFontHeight = 10.0F;
 constexpr float tagFontHeight = 10.0F;
 constexpr float tagCornerSize = 4.0F;
 constexpr float titleFontHeight = 14.0F;
+constexpr float patternFontHeight = 11.0F;
 constexpr int refreshRateHz = 30;
 
 // The playhead moves on the audio thread, so the GUI polls it. Anything outside the pattern is no highlight.
@@ -52,6 +54,13 @@ constexpr int gapsWidth()
         width += gapBefore(step);
     }
     return width;
+}
+
+// The project has one pattern of 16 sixteenth steps, so only the channel count changes.
+juce::String patternText(const Project& project)
+{
+    const juce::String prefix(juce::CharPointer_UTF8("Pattern 1 \xc2\xb7 1/16 \xc2\xb7 "));
+    return prefix + juce::String(project.channelCount()) + " / " + juce::String(Project::maxChannels) + " channels";
 }
 
 juce::String tagText(InstrumentType type)
@@ -123,6 +132,17 @@ ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
     title_.setBorderSize({});
     addAndMakeVisible(title_);
 
+    const juce::String patternId("patternLabel");
+    const juce::Font patternFont(
+        juce::FontOptions(BeatrixLookAndFeel::monoFontName, patternFontHeight, juce::Font::plain));
+    patternLabel_.setComponentID(patternId);
+    patternLabel_.setText(patternText(document_.project()), juce::dontSendNotification);
+    patternLabel_.setFont(patternFont);
+    patternLabel_.setColour(juce::Label::textColourId, colours::muted);
+    patternLabel_.setJustificationType(juce::Justification::centredRight);
+    patternLabel_.setBorderSize({});
+    addAndMakeVisible(patternLabel_);
+
     for (int step = 0; step < stepsPerPattern; ++step)
     {
         // Every fourth step number is bold, so the beats of the bar stand out.
@@ -164,6 +184,11 @@ int ChannelRack::highlightedStep() const
 const juce::Label& ChannelRack::title() const
 {
     return title_;
+}
+
+const juce::Label& ChannelRack::patternLabel() const
+{
+    return patternLabel_;
 }
 
 juce::Component& ChannelRack::stepCell(int channel, int step)
@@ -215,6 +240,7 @@ void ChannelRack::resized()
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
     title_.setBounds(labelColumn.withHeight(headerHeight)); // the header above the label column
+    patternLabel_.setBounds(stepsArea.withHeight(patternRowHeight)); // over the step numbers, ending with the grid
 
     // At construction the rack has no size yet; the layout follows with the first resize.
     if (getHeight() <= headerHeight + footerHeight)
@@ -244,7 +270,8 @@ void ChannelRack::resized()
     for (int step = 0; step < stepsPerPattern; ++step)
     {
         const auto index = static_cast<std::size_t>(step);
-        stepNumbers_.at(index).setBounds(lefts.at(index), 0, widths.at(index), headerHeight);
+        stepNumbers_.at(index).setBounds(lefts.at(index), patternRowHeight, widths.at(index),
+                                         headerHeight - patternRowHeight);
     }
 
     for (int channel = 0; channel < rows; ++channel)

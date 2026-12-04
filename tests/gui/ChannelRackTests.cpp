@@ -38,9 +38,9 @@ constexpr int rackCellHeight = 13; // a row without the 8 px margin above and be
 constexpr int cellHeight = 16;     // the size the tests give a cell of their own
 
 // One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers, the
-// title and the Add channel button.
+// title, the pattern label and the Add channel button.
 constexpr int componentsPerRow = 3 + stepCount;
-constexpr int rackComponents = stepCount + 2;
+constexpr int rackComponents = stepCount + 3;
 
 // The playhead moves on the audio thread, so the rack polls it from a timer. This lets that timer fire
 // without running the message loop and gives up after a second.
@@ -182,6 +182,13 @@ juce::Label& stepNumberLabelOf(beatrix::ChannelRack& rack, int step)
     auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("stepNumber" + juce::String(step)));
     REQUIRE(label != nullptr);
     return *label;
+}
+
+// The pattern label of the mockup; only the channel count changes.
+juce::String patternText(int channels)
+{
+    return juce::String(juce::CharPointer_UTF8("Pattern 1 \xc2\xb7 1/16 \xc2\xb7 ")) + juce::String(channels) +
+           " / 8 channels";
 }
 
 juce::Button& tagOf(beatrix::ChannelRack& rack, int channel)
@@ -578,6 +585,33 @@ TEST_CASE("rack_shows_its_title")
     CHECK(title.getBorderSize() == juce::BorderSize<int>{});
     // The header above the label column, so the step numbers and the cells keep their places.
     CHECK(title.getBounds() == juce::Rectangle<int>(sidePadding, 0, labelColumnWidth, headerHeight));
+}
+
+TEST_CASE("pattern_label_shows_the_channel_count")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    const auto& label = rack.patternLabel();
+    CHECK(label.getText() == patternText(channelCount));
+    CHECK(label.getComponentID() == "patternLabel");
+    CHECK(rack.findChildWithID("patternLabel") == &label);
+    CHECK(label.isVisible());
+    checkFont(label.getFont(), beatrix::BeatrixLookAndFeel::monoFontName, 11.0F, false);
+    CHECK(label.findColour(juce::Label::textColourId) == beatrix::colours::muted);
+    CHECK(label.getJustificationType() == juce::Justification::centredRight);
+    CHECK(label.getBorderSize() == juce::BorderSize<int>{});
+    // The upper half of the header over the steps, ending where the last cell ends; the step numbers sit below it.
+    const auto right = rack.getWidth() - sidePadding;
+    CHECK(label.getBounds() == juce::Rectangle<int>(firstCellX, 0, right - firstCellX, headerHeight / 2));
+    for (int step = 0; step < stepCount; ++step)
+    {
+        INFO("step " << step);
+        CHECK(stepNumberLabelOf(rack, step).getBounds() ==
+              juce::Rectangle<int>(stepNumberLabelOf(rack, step).getX(), headerHeight / 2,
+                                   stepNumberLabelOf(rack, step).getWidth(), headerHeight / 2));
+    }
 }
 
 void checkCellMatchesColumn(const juce::Component& cell, const Column& column)

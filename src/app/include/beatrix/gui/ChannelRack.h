@@ -31,6 +31,8 @@ public:
     juce::Label& channelName(int channel);            // made editable in #44
     [[nodiscard]] int highlightedStep() const;        // the playing column, or -1
     [[nodiscard]] const juce::Label& title() const;   // component ID "rackTitle"
+    // "Pattern 1 · 1/16 · N / 8 channels", N being the channel count; component ID "patternLabel".
+    [[nodiscard]] const juce::Label& patternLabel() const;
 
     // Adds a sampler channel through Project::addChannel; disabled while the project has the most channels.
     juce::Button& addChannelButton();
@@ -71,6 +73,7 @@ private:
     Transport& transport_;
     InstrumentTagHandler onInstrumentTag_;
     juce::Label title_;
+    juce::Label patternLabel_;
     std::vector<Row> rows_;
     std::array<juce::Label, stepsPerPattern> stepNumbers_;
     juce::TextButton addChannel_{"+ Add channel"};
