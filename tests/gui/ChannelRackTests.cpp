@@ -614,6 +614,31 @@ TEST_CASE("pattern_label_shows_the_channel_count")
     }
 }
 
+TEST_CASE("pattern_label_follows_channel_count_changes")
+{
+    RackFixture fixture;
+    auto& document = fixture.document;
+    const auto& label = fixture.rack.patternLabel();
+
+    document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(2)); });
+    CHECK(label.getText() == patternText(channelCount - 1));
+
+    document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(0)); });
+    CHECK(label.getText() == patternText(channelCount - 2));
+
+    document.modify([](beatrix::Project& project) { REQUIRE(project.addChannel()); });
+    CHECK(label.getText() == patternText(channelCount - 1));
+
+    // A replaced project, as when a file is opened, shows its own count.
+    beatrix::Project single;
+    while (single.channelCount() > 1)
+    {
+        REQUIRE(single.removeChannel(0));
+    }
+    document.replace(single);
+    CHECK(label.getText() == patternText(1));
+}
+
 void checkCellMatchesColumn(const juce::Component& cell, const Column& column)
 {
     CHECK(cell.getX() == column.left);

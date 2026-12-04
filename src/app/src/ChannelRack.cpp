@@ -327,6 +327,7 @@ void ChannelRack::refreshPlayhead()
 void ChannelRack::projectChanged(const Project& project)
 {
     refreshAddButton(project);
+    patternLabel_.setText(patternText(project), juce::dontSendNotification);
     if (project.channelCount() != static_cast<int>(rows_.size()))
     {
         rebuildRows(project);
