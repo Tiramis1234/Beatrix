@@ -587,14 +587,9 @@ TEST_CASE("rack_shows_its_title")
     CHECK(title.getBounds() == juce::Rectangle<int>(sidePadding, 0, labelColumnWidth, headerHeight));
 }
 
-TEST_CASE("pattern_label_shows_the_channel_count")
+void checkPatternLabelStyle(beatrix::ChannelRack& rack)
 {
-    RackFixture fixture;
-    auto& rack = fixture.rack;
-    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
-
     const auto& label = rack.patternLabel();
-    CHECK(label.getText() == patternText(channelCount));
     CHECK(label.getComponentID() == "patternLabel");
     CHECK(rack.findChildWithID("patternLabel") == &label);
     CHECK(label.isVisible());
@@ -602,16 +597,51 @@ TEST_CASE("pattern_label_shows_the_channel_count")
     CHECK(label.findColour(juce::Label::textColourId) == beatrix::colours::muted);
     CHECK(label.getJustificationType() == juce::Justification::centredRight);
     CHECK(label.getBorderSize() == juce::BorderSize<int>{});
-    // The upper half of the header over the steps, ending where the last cell ends; the step numbers sit below it.
+}
+
+// The upper half of the header over the steps, ending where the last cell ends; the step numbers sit below it.
+void checkPatternLabelIsAboveTheStepNumbers(beatrix::ChannelRack& rack)
+{
     const auto right = rack.getWidth() - sidePadding;
-    CHECK(label.getBounds() == juce::Rectangle<int>(firstCellX, 0, right - firstCellX, headerHeight / 2));
+    CHECK(rack.patternLabel().getBounds() == juce::Rectangle<int>(firstCellX, 0, right - firstCellX, headerHeight / 2));
     for (int step = 0; step < stepCount; ++step)
     {
         INFO("step " << step);
-        CHECK(stepNumberLabelOf(rack, step).getBounds() ==
-              juce::Rectangle<int>(stepNumberLabelOf(rack, step).getX(), headerHeight / 2,
-                                   stepNumberLabelOf(rack, step).getWidth(), headerHeight / 2));
+        const auto& number = stepNumberLabelOf(rack, step);
+        CHECK(number.getBounds() ==
+              juce::Rectangle<int>(number.getX(), headerHeight / 2, number.getWidth(), headerHeight / 2));
     }
+}
+
+TEST_CASE("pattern_label_shows_the_channel_count")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    CHECK(rack.patternLabel().getText() == patternText(channelCount));
+    checkPatternLabelStyle(rack);
+    checkPatternLabelIsAboveTheStepNumbers(rack);
+}
+
+void removeChannelFrom(beatrix::ProjectDocument& document, int channel)
+{
+    document.modify([channel](beatrix::Project& project) { REQUIRE(project.removeChannel(channel)); });
+}
+
+void addChannelTo(beatrix::ProjectDocument& document)
+{
+    document.modify([](beatrix::Project& project) { REQUIRE(project.addChannel()); });
+}
+
+beatrix::Project projectWithOneChannel()
+{
+    beatrix::Project project;
+    while (project.channelCount() > 1)
+    {
+        REQUIRE(project.removeChannel(0));
+    }
+    return project;
 }
 
 TEST_CASE("pattern_label_follows_channel_count_changes")
@@ -620,22 +650,17 @@ TEST_CASE("pattern_label_follows_channel_count_changes")
     auto& document = fixture.document;
     const auto& label = fixture.rack.patternLabel();
 
-    document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(2)); });
+    removeChannelFrom(document, 2);
     CHECK(label.getText() == patternText(channelCount - 1));
 
-    document.modify([](beatrix::Project& project) { REQUIRE(project.removeChannel(0)); });
+    removeChannelFrom(document, 0);
     CHECK(label.getText() == patternText(channelCount - 2));
 
-    document.modify([](beatrix::Project& project) { REQUIRE(project.addChannel()); });
+    addChannelTo(document);
     CHECK(label.getText() == patternText(channelCount - 1));
 
     // A replaced project, as when a file is opened, shows its own count.
-    beatrix::Project single;
-    while (single.channelCount() > 1)
-    {
-        REQUIRE(single.removeChannel(0));
-    }
-    document.replace(single);
+    document.replace(projectWithOneChannel());
     CHECK(label.getText() == patternText(1));
 }
 
