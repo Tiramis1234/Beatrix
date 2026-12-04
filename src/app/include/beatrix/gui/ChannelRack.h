@@ -30,6 +30,7 @@ public:
     juce::Component& instrumentTag(int channel);      // a click calls the instrument tag handler
     juce::Label& channelName(int channel);            // made editable in #44
     [[nodiscard]] int highlightedStep() const;        // the playing column, or -1
+    [[nodiscard]] const juce::Label& title() const;   // component ID "rackTitle"
 
     // Adds a sampler channel through Project::addChannel; disabled while the project has the most channels.
     juce::Button& addChannelButton();
@@ -69,6 +70,7 @@ private:
     ProjectDocument& document_;
     Transport& transport_;
     InstrumentTagHandler onInstrumentTag_;
+    juce::Label title_;
     std::vector<Row> rows_;
     std::array<juce::Label, stepsPerPattern> stepNumbers_;
     juce::TextButton addChannel_{"+ Add channel"};

@@ -37,8 +37,10 @@ constexpr int rowHeight = 29;      // (307 - 44 - 28) / 8
 constexpr int rackCellHeight = 13; // a row without the 8 px margin above and below its cell
 constexpr int cellHeight = 16;     // the size the tests give a cell of their own
 
-// One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers.
+// One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers, the
+// title and the Add channel button.
 constexpr int componentsPerRow = 3 + stepCount;
+constexpr int rackComponents = stepCount + 2;
 
 // The playhead moves on the audio thread, so the rack polls it from a timer. This lets that timer fire
 // without running the message loop and gives up after a second.
@@ -481,7 +483,7 @@ void checkChangedLabelsShowTheModel(beatrix::ChannelRack& rack)
 void checkRowsWereRebuilt(beatrix::ChannelRack& rack, const beatrix::ProjectDocument& document)
 {
     REQUIRE(document.project().channelCount() == channelCount - 1);
-    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount + 1); // and the button
+    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + rackComponents);
     CHECK(rack.channelName(6).getText() == "Channel 7");
     CHECK(dynamic_cast<beatrix::StepCell&>(cellAt(rack, 5, 9)).isStepOn()); // the state survives the rebuild
 }
@@ -557,6 +559,25 @@ TEST_CASE("every_fourth_step_number_is_bold")
         checkStepNumberIsInTheHeader(rack, step);
         checkStepNumberIsOverTheColumn(rack, step);
     }
+}
+
+TEST_CASE("rack_shows_its_title")
+{
+    RackFixture fixture;
+    auto& rack = fixture.rack;
+    rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
+
+    const auto& title = rack.title();
+    CHECK(title.getText() == "Channel rack");
+    CHECK(title.getComponentID() == "rackTitle");
+    CHECK(rack.findChildWithID("rackTitle") == &title);
+    CHECK(title.isVisible());
+    checkFont(title.getFont(), beatrix::BeatrixLookAndFeel::uiFontName, 14.0F, true);
+    CHECK(title.findColour(juce::Label::textColourId) == beatrix::colours::cream);
+    CHECK(title.getJustificationType() == juce::Justification::centredLeft);
+    CHECK(title.getBorderSize() == juce::BorderSize<int>{});
+    // The header above the label column, so the step numbers and the cells keep their places.
+    CHECK(title.getBounds() == juce::Rectangle<int>(sidePadding, 0, labelColumnWidth, headerHeight));
 }
 
 void checkCellMatchesColumn(const juce::Component& cell, const Column& column)
@@ -1203,7 +1224,7 @@ TEST_CASE("highlight_survives_a_channel_count_change")
 
     // The rows are rebuilt without an extra component for the highlight.
     REQUIRE(document.project().channelCount() == channelCount - 1);
-    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + stepCount + 1); // and the button
+    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + rackComponents);
     CHECK(rack.highlightedStep() == 9);
     checkColumnIsHighlighted(rack, 9, channelCount - 1);
     checkColumnIsNotHighlighted(rack, 8, channelCount - 1);

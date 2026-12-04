@@ -28,6 +28,7 @@ constexpr float nameFontHeight = 15.0F;
 constexpr float stepNumberFontHeight = 10.0F;
 constexpr float tagFontHeight = 10.0F;
 constexpr float tagCornerSize = 4.0F;
+constexpr float titleFontHeight = 14.0F;
 constexpr int refreshRateHz = 30;
 
 // The playhead moves on the audio thread, so the GUI polls it. Anything outside the pattern is no highlight.
@@ -110,6 +111,18 @@ private:
 ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
     : document_(document), transport_(transport), highlightedStep_(highlightedStepOf(transport))
 {
+    // Named, not temporaries, so the setter lines hold no temporary destructor for Mull to remove instead of the call.
+    const juce::String titleId("rackTitle");
+    const juce::String titleText("Channel rack");
+    const juce::Font titleFont(juce::FontOptions(BeatrixLookAndFeel::uiFontName, titleFontHeight, juce::Font::bold));
+    title_.setComponentID(titleId);
+    title_.setText(titleText, juce::dontSendNotification);
+    title_.setFont(titleFont);
+    title_.setColour(juce::Label::textColourId, colours::cream);
+    title_.setJustificationType(juce::Justification::centredLeft);
+    title_.setBorderSize({});
+    addAndMakeVisible(title_);
+
     for (int step = 0; step < stepsPerPattern; ++step)
     {
         // Every fourth step number is bold, so the beats of the bar stand out.
@@ -146,6 +159,11 @@ void ChannelRack::setInstrumentTagHandler(InstrumentTagHandler handler)
 int ChannelRack::highlightedStep() const
 {
     return highlightedStep_;
+}
+
+const juce::Label& ChannelRack::title() const
+{
+    return title_;
 }
 
 juce::Component& ChannelRack::stepCell(int channel, int step)
@@ -196,6 +214,7 @@ void ChannelRack::resized()
 {
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
+    title_.setBounds(labelColumn.withHeight(headerHeight)); // the header above the label column
 
     // At construction the rack has no size yet; the layout follows with the first resize.
     if (getHeight() <= headerHeight + footerHeight)
