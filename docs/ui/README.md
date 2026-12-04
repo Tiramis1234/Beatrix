@@ -32,6 +32,7 @@ Top row stopped, bottom row playing.
 
 ### Channel Rack
 
+- A **Channel rack** title at the top left and, right-aligned, `Pattern 1 · 1/16 · N / 8 channels` with the channel count.
 - Up to 8 channels, one row each: number, name, instrument tag (`SMP` sampler, `SYN` synth).
 - 16 step cells per row; every 4th step number is bold. An active step is pink.
 - The playing step column is highlighted while the transport runs: its active step is a brighter pink (`#f7799f`) and its inactive steps a warm grey (`#4a4642`), without the group-of-four alternation.
