@@ -9,7 +9,7 @@
 
 - `ChannelRack` shows a `Channel rack` title above the label column, in the UI font (bold, 14 px) and `colours::cream`, as in the mockup.
 - A right-aligned pattern label `Pattern 1 · 1/16 · N / 8 channels` in the mono font (11 px, `colours::muted`) shows the channel count and follows every document change, so adding, removing or replacing channels updates it.
-- Both fit in the existing 44 px header: the pattern label takes its upper half over the steps and the step numbers its lower half, so the pinned grid geometry is unchanged.
+- Both fit in the existing 44 px header: the title and the pattern label share its upper half, on one line, and the step numbers take its lower half, so the pinned grid geometry is unchanged.
 - `ChannelRack::title()` and `ChannelRack::patternLabel()` expose the labels (component IDs `rackTitle` and `patternLabel`) for GUI tests.
 
 ## Interesting code
@@ -17,7 +17,7 @@
 `src/app/src/ChannelRack.cpp` — the header is split in two, so the label fits without moving a single cell.
 
 ```cpp
-title_.setBounds(labelColumn.withHeight(headerHeight));          // the header above the label column
+title_.setBounds(labelColumn.withHeight(patternRowHeight));      // on one line with the pattern label
 patternLabel_.setBounds(stepsArea.withHeight(patternRowHeight)); // over the step numbers, ending with the grid
 ...
 stepNumbers_.at(index).setBounds(lefts.at(index), patternRowHeight, widths.at(index),
