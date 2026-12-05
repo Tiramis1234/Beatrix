@@ -583,8 +583,10 @@ TEST_CASE("rack_shows_its_title")
     CHECK(title.findColour(juce::Label::textColourId) == beatrix::colours::cream);
     CHECK(title.getJustificationType() == juce::Justification::centredLeft);
     CHECK(title.getBorderSize() == juce::BorderSize<int>{});
-    // The header above the label column, so the step numbers and the cells keep their places.
-    CHECK(title.getBounds() == juce::Rectangle<int>(sidePadding, 0, labelColumnWidth, headerHeight));
+    // The upper half of the header above the label column, on one line with the pattern label; the step numbers and
+    // the cells keep their places.
+    CHECK(title.getBounds() == juce::Rectangle<int>(sidePadding, 0, labelColumnWidth, headerHeight / 2));
+    CHECK(title.getBounds().getCentreY() == rack.patternLabel().getBounds().getCentreY());
 }
 
 void checkPatternLabelStyle(beatrix::ChannelRack& rack)

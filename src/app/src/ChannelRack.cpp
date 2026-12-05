@@ -240,7 +240,7 @@ void ChannelRack::resized()
 {
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
-    title_.setBounds(labelColumn.withHeight(headerHeight));          // the header above the label column
+    title_.setBounds(labelColumn.withHeight(patternRowHeight));      // on one line with the pattern label
     patternLabel_.setBounds(stepsArea.withHeight(patternRowHeight)); // over the step numbers, ending with the grid
 
     // At construction the rack has no size yet; the layout follows with the first resize.
