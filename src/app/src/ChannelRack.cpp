@@ -136,7 +136,8 @@ ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
     const juce::Font patternFont(
         juce::FontOptions(BeatrixLookAndFeel::monoFontName, patternFontHeight, juce::Font::plain));
     patternLabel_.setComponentID(patternId);
-    patternLabel_.setText(patternText(document_.project()), juce::dontSendNotification);
+    const auto pattern = patternText(document_.project());
+    patternLabel_.setText(pattern, juce::dontSendNotification);
     patternLabel_.setFont(patternFont);
     patternLabel_.setColour(juce::Label::textColourId, colours::muted);
     patternLabel_.setJustificationType(juce::Justification::centredRight);
@@ -327,7 +328,9 @@ void ChannelRack::refreshPlayhead()
 void ChannelRack::projectChanged(const Project& project)
 {
     refreshAddButton(project);
-    patternLabel_.setText(patternText(project), juce::dontSendNotification);
+    // Named, not a temporary, so Mull removes the call rather than the string's destructor.
+    const auto pattern = patternText(project);
+    patternLabel_.setText(pattern, juce::dontSendNotification);
     if (project.channelCount() != static_cast<int>(rows_.size()))
     {
         rebuildRows(project);
