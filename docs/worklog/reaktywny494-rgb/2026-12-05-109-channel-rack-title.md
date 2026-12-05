@@ -29,3 +29,4 @@ stepNumbers_.at(index).setBounds(lefts.at(index), patternRowHeight, widths.at(in
 - The mockup puts the pattern label right of the step numbers, which would narrow the grid; it sits above them instead.
 - `Pattern 1` and `1/16` are fixed text, as the project has one 16-step pattern.
 - The two labels are children of the rack, so the child-count checks in the rack tests went up by two.
+- Mull reported the two `patternLabel_.setText(patternText(...))` lines as surviving: it removed the temporary string's destructor, not the call. Naming the text first, as in `MixerView`, leaves only the call to remove.
