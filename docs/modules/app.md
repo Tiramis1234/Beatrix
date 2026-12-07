@@ -163,7 +163,7 @@ Used by: the `app` executable and `beatrix_gui_tests`.
 
 ## Threading and real-time rules
 
-`AudioHost::audioDeviceIOCallbackWithContext` and `Engine::render` run on the audio thread. `SampleManager` loads files on its own thread and hands the results back through a mutex-guarded queue. `WavExportJob` loads the samples and renders the export on its own thread; `ExportWavPanel` polls its atomic status and progress at 30 Hz, and its mutex-guarded list of silent channels once it has finished. Everything else in this module runs on the message thread. Per the [Real-Time Rules](../architecture.md#real-time-rules), the callback does not lock, allocate or do I/O: it renders into the buffer sized in `aboutToStart` and copies it. `TransportBar` and `ChannelRack` poll `EngineTransport` at about 30 Hz, and `LevelMonitor` reads the engine's peaks at about 30 Hz.
+`AudioHost::audioDeviceIOCallbackWithContext` and `Engine::render` run on the audio thread. `SampleManager` loads files on its own thread and hands the results back through a mutex-guarded queue. `WavExportJob` loads the samples and renders the export on its own thread; `ExportWavPanel` polls its atomic status and progress at 30 Hz, and its mutex-guarded list of silent channels once it has finished. Everything else in this module runs on the message thread. Per the [Real-Time Rules](../architecture.md#real-time-rules), the callback does not lock, allocate or do I/O: it renders into the buffer sized in `aboutToStart` and copies it. `tests/realtime/` checks that it allocates nothing ([ADR-0052](../adr/0052-realtime-allocation-tests.md)). `TransportBar` and `ChannelRack` poll `EngineTransport` at about 30 Hz, and `LevelMonitor` reads the engine's peaks at about 30 Hz.
 
 ## Tests
 
