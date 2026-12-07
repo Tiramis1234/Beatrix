@@ -51,7 +51,7 @@ Invariants a caller must know:
   - `modify` and `replace` notify listeners once if the project changed, and not at all if it did not; the document already holds the new project during the callback;
   - `modify` edits a copy, so an edit that throws leaves the document unchanged;
   - a listener may remove itself during the callback;
-  - `isModified()` is set by a `modify` that changed the project and cleared by `markSaved()` and by every `replace` (an opened or a new project counts as saved); listeners get `modifiedChanged(bool)` only when the flag flips, and its default does nothing ([ADR-0048](../adr/0048-unsaved-changes-prompt.md));
+  - `isModified()` is set by a `modify` that changed the project and cleared by `markSaved()` and by every `replace` (an opened or a new project counts as saved); listeners get `modifiedChanged(bool)` only when the flag flips, and its default does nothing ([ADR-0049](../adr/0049-unsaved-changes-prompt.md));
   - a new model field must take part in `operator==`, or changes to it will not notify anyone;
   - message thread only.
 

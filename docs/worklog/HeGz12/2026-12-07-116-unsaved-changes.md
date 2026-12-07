@@ -10,7 +10,7 @@
 - `ProjectDocument` tracks unsaved changes: `isModified()`, `markSaved()`, and `modifiedChanged(bool)` for listeners. An edit sets the flag; saving and opening or replacing the project clear it.
 - The window title ends with ` *` while there are unsaved changes.
 - Closing the window (close button, Alt+F4, system quit) and Ctrl+O ask Save / Discard / Cancel when the project is modified. Save on an untitled project goes through Save As and continues only after the file is written.
-- `confirmDiscardOrSave` takes the prompt and the save as asynchronous callbacks, because JUCE's modal loops are off; the contract change is recorded in ADR-0048.
+- `confirmDiscardOrSave` takes the prompt and the save as asynchronous callbacks, because JUCE's modal loops are off; the contract change is recorded in ADR-0049.
 
 ## Interesting code
 

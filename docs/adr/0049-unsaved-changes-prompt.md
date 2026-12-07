@@ -1,4 +1,4 @@
-# ADR-0048: Unsaved changes prompt
+# ADR-0049: Unsaved changes prompt
 
 - **Status:** Accepted
 - **Date:** 2026-12-07

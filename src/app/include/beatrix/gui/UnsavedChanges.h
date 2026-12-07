@@ -14,7 +14,7 @@ enum class UnsavedChoice : std::uint8_t
     cancel
 };
 
-// Asks the user what to do with the unsaved changes and calls answer with the choice, now or later (ADR-0048).
+// Asks the user what to do with the unsaved changes and calls answer with the choice, now or later (ADR-0049).
 // MainComponent uses an AlertWindow; tests inject one that answers at once.
 using UnsavedPrompt = std::function<void(const std::function<void(UnsavedChoice)>& answer)>;
 // Saves the project and calls done with whether it was written, now or after a Save As dialog.

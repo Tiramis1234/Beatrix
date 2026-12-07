@@ -84,7 +84,7 @@ public:
     void openProject();
     bool keyPressed(const juce::KeyPress& key) override;
 
-    // Asks what to do with unsaved changes before Open and before closing (ADR-0048). Without one they are dropped.
+    // Asks what to do with unsaved changes before Open and before closing (ADR-0049). Without one they are dropped.
     void setUnsavedPrompt(UnsavedPrompt prompt);
     // Called now and whenever the project becomes modified or saved, with windowTitle(isModified()).
     void setTitleHandler(TitleHandler handler);

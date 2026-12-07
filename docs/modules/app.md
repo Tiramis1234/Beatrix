@@ -144,7 +144,7 @@ On shutdown it releases the window first (which saves the window state with `sav
 - `MainComponent::keyPressed` handles the shortcuts with `commandModifier` (Ctrl on Windows and Linux, Cmd on macOS). `MainComponent` wants keyboard focus and `MainWindow` gives it the focus when the window opens; children pass the keys they do not use up to it. The shortcuts do not work while an instrument editor window or a text editor (the tempo field while typing) has focus.
 - `saveProjectAs(done)` reports through `done` whether the project was written (`false` for a cancelled dialog or a failed write). A successful write calls `ProjectDocument::markSaved()`.
 
-**Unsaved changes** (#116, [ADR-0048](../adr/0048-unsaved-changes-prompt.md)):
+**Unsaved changes** (#116, [ADR-0049](../adr/0049-unsaved-changes-prompt.md)):
 
 - `openProject()` and `requestClose(close)` go through `confirmDiscardOrSave`: an unmodified project goes ahead at once; otherwise the prompt set with `setUnsavedPrompt` asks. Save writes to the current file, or through Save As for an untitled project, and goes on only after the file was written; Discard goes on; Cancel, a cancelled Save As or a failed write change nothing. Without a prompt both go ahead, as before.
 - `setTitleHandler(handler)` is called at once and whenever the project becomes modified or saved, with `windowTitle(modified)`: `Beatrix <version> *` while there are unsaved changes.
