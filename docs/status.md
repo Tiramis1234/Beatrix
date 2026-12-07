@@ -14,7 +14,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Model       | Channel names, instruments and parameters       | Done     | #55             | `Channel`, `InstrumentParams`, [ADR-0020](adr/0020-channel-instruments-and-naming.md) |
 | Model       | Mixer track state                               | Done     | #56             | `MixerTrack`, [ADR-0021](adr/0021-mixer-track-state.md)     |
 | Model       | Save `.btx` projects                            | Done     | #45             | `saveProjectJson`, Ctrl+S and Ctrl+Shift+S, see [model](modules/model.md), [app](modules/app.md) and [ADR-0045](adr/0045-btx-project-format.md) |
-| Model       | Open `.btx` projects                            | Planned  | #46             |                                                             |
+| Model       | Open `.btx` projects                            | Done     | #46             | `loadProjectJson`, Ctrl+O, see [model](modules/model.md), [app](modules/app.md) and [ADR-0047](adr/0047-opening-btx-projects.md) |
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
 | Engine      | Instrument interface and engine render         | Done     | #57             | `Instrument`, `Engine`, see [engine](modules/engine.md) and [ADR-0023](adr/0023-instrument-interface.md) |
 | Engine      | Lock-free project snapshots                     | Done     | #59             | `RealtimeSnapshot`, `EngineBridge`, see [engine](modules/engine.md) and [ADR-0024](adr/0024-realtime-snapshot-handoff.md); the audio host publishes through it |
@@ -57,6 +57,6 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
 - The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag; the transport bar has play, stop, tempo, the master meter, Audio settings, Export WAV and the project file name in grey monospace at its left edge (`untitled.btx` until the first save, with the file's full path as the tooltip).
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
-- Ctrl+S and Ctrl+Shift+S do not work while an instrument editor window or a text editor (the tempo field while typing) has focus. There is no Open (#46) and no unsaved-changes prompt (#116).
+- Ctrl+S and Ctrl+Shift+S do not work while an instrument editor window or a text editor (the tempo field while typing) has focus. Ctrl+O has the same limit. There is no unsaved-changes prompt (#116), so opening discards unsaved changes.
 - The synth view of the instrument editor edits the envelope, cutoff and resonance, but the synth does not apply them yet; it plays its waveform, note and gain.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.
