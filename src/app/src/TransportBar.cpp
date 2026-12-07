@@ -27,6 +27,7 @@ const juce::String exportWavId{"exportWav"};
 const juce::String projectFileNameId{"projectFileName"};
 const juce::String untitledFileName{"untitled.btx"};
 constexpr int projectFileNameWidth = 160;
+constexpr float projectFileNameFontHeight = 12.0F;
 constexpr int masterMeterWidth = 116;
 constexpr int masterMeterHeight = 24;
 constexpr int masterCaptionWidth = 60;
@@ -158,9 +159,11 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     };
     addAndMakeVisible(exportWav_);
 
-    // Placed after the tempo; the mockup's styling and the full-path tooltip come with #111.
+    // Grey monospace at the left edge, as in the mockup, where the logo (#113) will sit before it.
     projectFileName_.setComponentID(projectFileNameId);
     projectFileName_.setColour(juce::Label::textColourId, colours::muted);
+    projectFileName_.setFont(
+        juce::FontOptions(BeatrixLookAndFeel::monoFontName, projectFileNameFontHeight, juce::Font::plain));
     setProjectFileName(juce::File());
     addAndMakeVisible(projectFileName_);
 
@@ -200,7 +203,9 @@ void TransportBar::setExportHandler(std::function<void()> handler)
 
 void TransportBar::setProjectFileName(const juce::File& file)
 {
-    projectFileName_.setText(file == juce::File() ? untitledFileName : file.getFileName(), juce::dontSendNotification);
+    const bool untitled = file == juce::File();
+    projectFileName_.setText(untitled ? untitledFileName : file.getFileName(), juce::dontSendNotification);
+    projectFileName_.setTooltip(untitled ? juce::String() : file.getFullPathName());
 }
 
 juce::String TransportBar::projectFileName() const
@@ -229,6 +234,15 @@ void TransportBar::resized()
     masterCaption_.setBounds(area.removeFromRight(masterCaptionWidth));
     masterMeter_.setBounds(
         area.removeFromRight(masterMeterWidth).withSizeKeepingCentre(masterMeterWidth, masterMeterHeight));
+    // The file name takes what the controls leave, up to its full width, so it never pushes the tempo under the
+    // master meter in a narrow window.
+    const int tempoPanelWidth = (tempoButtonWidth * 2) + tempoWidth + bpmCaptionWidth;
+    // Stop, Play, the counter and the tempo with their gaps, the gap before the file name and the one after the tempo.
+    const int controlsWidth =
+        (buttonSize * 2) + gap + (gap * 2) + counterWidth + (gap * 2) + tempoPanelWidth + (gap * 2 * 2);
+    const int fileNameWidth = juce::jlimit(0, projectFileNameWidth, area.getWidth() - controlsWidth);
+    projectFileName_.setBounds(area.removeFromLeft(fileNameWidth));
+    area.removeFromLeft(gap * 2);
     stop_.setBounds(area.removeFromLeft(buttonSize));
     area.removeFromLeft(gap);
     play_.setBounds(area.removeFromLeft(buttonSize));
@@ -240,15 +254,12 @@ void TransportBar::resized()
     stepCounter_.setBounds(counter);
     area.removeFromLeft(gap * 2);
 
-    tempoPanel_ = area.removeFromLeft((tempoButtonWidth * 2) + tempoWidth + bpmCaptionWidth);
+    tempoPanel_ = area.removeFromLeft(tempoPanelWidth);
     auto tempo = tempoPanel_;
     tempoDown_.setBounds(tempo.removeFromLeft(tempoButtonWidth));
     tempoUp_.setBounds(tempo.removeFromRight(tempoButtonWidth));
     bpmCaption_.setBounds(tempo.removeFromRight(bpmCaptionWidth));
     tempo_.setBounds(tempo);
-    area.removeFromLeft(gap * 2);
-
-    projectFileName_.setBounds(area.removeFromLeft(projectFileNameWidth));
 }
 
 void TransportBar::timerCallback()

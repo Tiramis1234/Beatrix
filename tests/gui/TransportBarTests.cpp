@@ -366,3 +366,62 @@ TEST_CASE("a_transport_bar_that_is_gone_stops_listening")
 
     SUCCEED();
 }
+namespace
+{
+// A path only: the tests never touch the file.
+juce::File savedProject()
+{
+    return juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("songs").getChildFile("my song.btx");
+}
+} // namespace
+
+TEST_CASE("file_name_is_untitled_by_default")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    bar.setSize(1024, 72);
+    auto& label = child<juce::Label>(bar, "projectFileName");
+
+    CHECK(bar.projectFileName() == "untitled.btx");
+    CHECK(label.getText() == "untitled.btx");
+    CHECK(label.getTooltip().isEmpty());
+    // As in the mockup: grey monospace, left of the Stop button where the logo will sit.
+    CHECK(label.getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
+    CHECK(label.getFont().getHeight() == 12.0F);
+    CHECK_FALSE(label.getFont().isBold());
+    CHECK(label.findColour(juce::Label::textColourId) == beatrix::colours::muted);
+    CHECK(label.isVisible());
+    CHECK(label.getWidth() > 0);
+    CHECK(label.getRight() <= child<juce::Button>(bar, "stop").getX());
+
+    // A narrow bar gives the name only the space the controls leave; a wide one its full 160 px.
+    CHECK(label.getWidth() < 160);
+    bar.setSize(1600, 72);
+    CHECK(label.getWidth() == 160);
+}
+
+TEST_CASE("file_name_shows_the_saved_file")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+
+    bar.setProjectFileName(savedProject());
+    CHECK(bar.projectFileName() == "my song.btx");
+
+    bar.setProjectFileName(juce::File());
+    CHECK(bar.projectFileName() == "untitled.btx");
+    CHECK(child<juce::Label>(bar, "projectFileName").getTooltip().isEmpty());
+}
+
+TEST_CASE("full_path_is_the_tooltip")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+
+    bar.setProjectFileName(savedProject());
+
+    CHECK(child<juce::Label>(bar, "projectFileName").getTooltip() == savedProject().getFullPathName());
+}

@@ -36,7 +36,8 @@ public:
     // Called by the Export WAV button; the button does nothing without one.
     void setExportHandler(std::function<void()> handler);
 
-    // Shows the project's file name with its extension; an empty File shows "untitled.btx".
+    // Shows the project's file name with its extension and its full path as the tooltip; an empty File shows
+    // "untitled.btx" without a tooltip.
     void setProjectFileName(const juce::File& file);
     [[nodiscard]] juce::String projectFileName() const; // component ID "projectFileName"
 
