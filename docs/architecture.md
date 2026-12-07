@@ -103,7 +103,7 @@ Note convention: MIDI 48 = C3, middle C = C4 = 60.
 - One track per channel plus a master track; routing is fixed.
 - Per track: volume (−∞ to +6 dB, smoothed), constant-power pan, mute, solo (additive), peak meter.
 - Master: volume and peak meter with clip indicator; no hidden limiter.
-- No effects in the MVP; the engine reserves a per-track effect chain slot.
+- No effects in the MVP; every track and the master have an empty effect chain that runs before volume and pan ([ADR-0050](adr/0050-per-track-effect-chain-slot.md)).
 - The model clamps volume to −60 to +6 dB (−60 dB means silence) and pan to −1 (hard left) to +1 (hard right). Defaults: 0 dB, centre, mute and solo off.
 
 ### Audio Device

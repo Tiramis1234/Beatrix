@@ -25,6 +25,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
 | Engine      | Mute, solo                                      | Done     | #39             | `isAudible`, faded over 20 ms, see [engine](modules/engine.md) and [ADR-0034](adr/0034-mute-and-solo-in-the-engine.md) |
 | Engine      | Pan                                             | Done     | #38             | Constant-power, smoothed over 20 ms; not on the master, see [ADR-0035](adr/0035-constant-power-pan.md) |
+| Engine      | Per-track effect chain slot                     | Done     | #119            | `Effect`, `EffectChain` in every `MixerTrackProcessor`, empty in the MVP, see [engine](modules/engine.md) and [ADR-0050](adr/0050-per-track-effect-chain-slot.md) |
 | Engine      | WAV export                                      | Done     | #47             | `WavExporter`, Export WAV dialog, see [engine](modules/engine.md), [app](modules/app.md) and [ADR-0043](adr/0043-offline-wav-export.md) |
 | GUI         | Main window layout, minimum size                | Done     | #28, #70        | Transport bar, channel rack and mixer fill the window, see [app](modules/app.md) |
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
