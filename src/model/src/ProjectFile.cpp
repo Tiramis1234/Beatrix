@@ -1,9 +1,28 @@
 #include <beatrix/model/ProjectFile.h>
 
+#include <array>
+#include <cstddef>
+#include <initializer_list>
+#include <utility>
+
 namespace beatrix
 {
 namespace
 {
+using Property = std::pair<juce::Identifier, juce::var>;
+
+// A JSON object with the properties in this order.
+juce::var makeObject(std::initializer_list<Property> properties)
+{
+    auto* object = new juce::DynamicObject(); // owned by the var from here on
+    const juce::var result(object);
+    for (const auto& [name, value] : properties)
+    {
+        object->setProperty(name, value);
+    }
+    return result;
+}
+
 juce::var stepsToVar(const Pattern& pattern)
 {
     juce::Array<juce::var> steps;
@@ -22,18 +41,9 @@ juce::String instrumentName(InstrumentType type)
 
 juce::String waveformName(Waveform waveform)
 {
-    switch (waveform)
-    {
-    case Waveform::sine:
-        return "sine";
-    case Waveform::square:
-        return "square";
-    case Waveform::triangle:
-        return "triangle";
-    case Waveform::saw:
-        break;
-    }
-    return "saw";
+    // In the order of the Waveform enumerators.
+    static constexpr std::array names{"sine", "saw", "square", "triangle"};
+    return names.at(static_cast<std::size_t>(waveform));
 }
 
 // Relative to the project's directory, with '/' on every platform so the project can move between systems. JUCE
@@ -50,47 +60,36 @@ juce::String portableSamplePath(const juce::String& samplePath, const juce::File
 
 juce::var samplerToVar(const SamplerParams& sampler, const juce::File& projectFile)
 {
-    auto object = juce::DynamicObject::Ptr(new juce::DynamicObject());
-    object->setProperty("samplePath", portableSamplePath(sampler.samplePath, projectFile));
-    object->setProperty("gainDb", sampler.gainDb);
-    return object.get();
+    return makeObject(
+        {{"samplePath", portableSamplePath(sampler.samplePath, projectFile)}, {"gainDb", sampler.gainDb}});
 }
 
 juce::var synthToVar(const SynthParams& synth)
 {
-    auto object = juce::DynamicObject::Ptr(new juce::DynamicObject());
-    object->setProperty("waveform", waveformName(synth.waveform));
-    object->setProperty("attackMs", synth.attackMs);
-    object->setProperty("decayMs", synth.decayMs);
-    object->setProperty("sustain", synth.sustain);
-    object->setProperty("releaseMs", synth.releaseMs);
-    object->setProperty("cutoffHz", synth.cutoffHz);
-    object->setProperty("resonance", synth.resonance);
-    object->setProperty("gainDb", synth.gainDb);
-    object->setProperty("note", synth.note);
-    return object.get();
+    return makeObject({{"waveform", waveformName(synth.waveform)},
+                       {"attackMs", synth.attackMs},
+                       {"decayMs", synth.decayMs},
+                       {"sustain", synth.sustain},
+                       {"releaseMs", synth.releaseMs},
+                       {"cutoffHz", synth.cutoffHz},
+                       {"resonance", synth.resonance},
+                       {"gainDb", synth.gainDb},
+                       {"note", synth.note}});
 }
 
 juce::var mixerToVar(const MixerTrack& track)
 {
-    auto object = juce::DynamicObject::Ptr(new juce::DynamicObject());
-    object->setProperty("volumeDb", track.volumeDb);
-    object->setProperty("pan", track.pan);
-    object->setProperty("mute", track.mute);
-    object->setProperty("solo", track.solo);
-    return object.get();
+    return makeObject({{"volumeDb", track.volumeDb}, {"pan", track.pan}, {"mute", track.mute}, {"solo", track.solo}});
 }
 
 juce::var channelToVar(const Channel& channel, const juce::File& projectFile)
 {
-    auto object = juce::DynamicObject::Ptr(new juce::DynamicObject());
-    object->setProperty("name", channel.name());
-    object->setProperty("instrument", instrumentName(channel.instrument()));
-    object->setProperty("steps", stepsToVar(channel.pattern()));
-    object->setProperty("sampler", samplerToVar(channel.sampler(), projectFile));
-    object->setProperty("synth", synthToVar(channel.synth()));
-    object->setProperty("mixer", mixerToVar(channel.mixer()));
-    return object.get();
+    return makeObject({{"name", channel.name()},
+                       {"instrument", instrumentName(channel.instrument())},
+                       {"steps", stepsToVar(channel.pattern())},
+                       {"sampler", samplerToVar(channel.sampler(), projectFile)},
+                       {"synth", synthToVar(channel.synth())},
+                       {"mixer", mixerToVar(channel.mixer())}});
 }
 } // namespace
 
@@ -102,11 +101,9 @@ juce::String saveProjectJson(const Project& project, const juce::File& projectFi
         channels.add(channelToVar(project.channel(index), projectFile));
     }
 
-    auto root = juce::DynamicObject::Ptr(new juce::DynamicObject());
-    root->setProperty("formatVersion", projectFormatVersion);
-    root->setProperty("tempo", project.tempo());
-    root->setProperty("master", mixerToVar(project.master()));
-    root->setProperty("channels", channels);
-    return juce::JSON::toString(juce::var(root.get()));
+    return juce::JSON::toString(makeObject({{"formatVersion", projectFormatVersion},
+                                            {"tempo", project.tempo()},
+                                            {"master", mixerToVar(project.master())},
+                                            {"channels", channels}}));
 }
 } // namespace beatrix
