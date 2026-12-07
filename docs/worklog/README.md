@@ -10,6 +10,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-07 | [#149](https://github.com/Tiramis1234/Beatrix/issues/149) | fix(githooks): run tests without the hook's git environment | [entry](Tiramis1234/2026-12-07-149-pre-push-git-env.md) |
 | 2026-12-07 | [#46](https://github.com/Tiramis1234/Beatrix/issues/46) | feat(model): open .btx projects | [entry](Tiramis1234/2026-12-07-46-open-btx-projects.md) |
 | 2026-12-07 | [#45](https://github.com/Tiramis1234/Beatrix/issues/45) | feat(model): save projects as .btx | [entry](Tiramis1234/2026-12-07-45-save-projects-btx.md) |
 | 2026-12-07 | [#84](https://github.com/Tiramis1234/Beatrix/issues/84) | chore(scripts): run mutation tests from windows through wsl | [entry](Tiramis1234/2026-12-07-84-mutation-tests-wsl.md) |
