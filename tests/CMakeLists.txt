@@ -91,3 +91,17 @@ beatrix_set_warnings(beatrix_e2e_tests)
 beatrix_enable_coverage(beatrix_e2e_tests)
 
 catch_discover_tests(beatrix_e2e_tests PROPERTIES LABELS e2e)
+
+# Replaces the global operator new to count allocations on the audio thread (#120), so it is its own executable and
+# the other test binaries keep the standard allocator.
+add_executable(beatrix_realtime_tests
+    realtime/RealtimeGuard.cpp
+    realtime/RealtimeTestMain.cpp
+    realtime/RealtimeTests.cpp)
+
+target_link_libraries(beatrix_realtime_tests PRIVATE beatrix::gui beatrix::engine Catch2::Catch2)
+
+beatrix_set_warnings(beatrix_realtime_tests)
+
+# PRE_TEST for the same reason as the GUI tests: listing the tests starts JUCE.
+catch_discover_tests(beatrix_realtime_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS realtime)

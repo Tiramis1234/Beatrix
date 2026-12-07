@@ -52,6 +52,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI library and GUI test runner              | Done     | #51             | [ADR-0011](adr/0011-gui-library-and-gui-tests.md)           |
 | Workflow rules, hooks, PR script             | Done     | #7, #9, #15, #52 | ADR-0005 to ADR-0008                                       |
 | Agent roles (PM, Programmer, Quality gate, Technical writer) | Done | #72, #74 | [ADR-0014](adr/0014-tool-agnostic-agent-roles.md)  |
+| Real-time allocation tests                   | Done     | #120            | `beatrix_realtime_tests`, `RealtimeGuard`, see [testing](guides/testing.md) and [ADR-0052](adr/0052-realtime-allocation-tests.md) |
 | E2E golden WAV render test                   | Planned  | #48             | `tests/e2e/PlaybackRenderTests.cpp` is an offline pattern render (#60), not a golden WAV |
 
 ## Known gaps

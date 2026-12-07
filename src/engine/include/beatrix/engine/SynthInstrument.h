@@ -7,6 +7,9 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include <array>
+#include <cstddef>
+
 namespace beatrix
 {
 // A monophonic oscillator with the waveform, pitch and gain of the channel's SynthParams, through their low-pass
@@ -34,14 +37,19 @@ private:
     double phase = 0.0;         // position in the current cycle, 0 to 1
     SynthParams envelopeParams; // only the envelope fields are used: what the envelope was last set to
     juce::ADSR envelope;
-    bool filterOpen = false;                          // the cutoff is at its highest: the tone is not filtered
-    juce::dsp::StateVariableTPTFilter<double> filter; // of the note that sounds; every note starts it from silence
-    float level = 0.0F;                               // the envelope at the last rendered sample
+    bool filterOpen = false; // the cutoff is at its highest: the tone is not filtered
+    float level = 0.0F;      // the envelope at the last rendered sample
     // The note a retrigger cut: it fades out linearly from fadeLevel over declickSamples.
     int declickSamples;
     int fadeLeft = 0; // samples until it is silent
     double fadePhase = 0.0;
     float fadeLevel = 0.0F;
-    juce::dsp::StateVariableTPTFilter<double> fadeFilter; // the filter the cut note had, so it fades out smoothly
+    // The filter of the note that sounds, which every note starts from silence, and the one the cut note had, so it
+    // fades out smoothly. A retrigger only swaps their roles: moving a filter moves its vectors, which a debug standard
+    // library may allocate for.
+    std::array<juce::dsp::StateVariableTPTFilter<double>, 2> filters;
+    std::size_t noteFilterIndex = 0;
+    [[nodiscard]] juce::dsp::StateVariableTPTFilter<double>& noteFilter();
+    [[nodiscard]] juce::dsp::StateVariableTPTFilter<double>& fadeFilter();
 };
 } // namespace beatrix

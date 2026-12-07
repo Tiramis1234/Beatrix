@@ -18,6 +18,7 @@ Runs the same checks as the pre-push hook and CI, so a branch is green before it
 | `beatrix_tests`      | `tests/unit/`, `tests/regression/`   | Unit and regression tests for `model` and `engine` (Catch2)  |
 | `beatrix_gui_tests`  | `tests/gui/`                         | Component tests for `beatrix_gui`; own `main` starts the JUCE GUI |
 | `beatrix_e2e_tests`  | `tests/e2e/`                         | Offline pattern render (#60); CTest label `e2e`. Golden WAV comparison is #48 |
+| `beatrix_realtime_tests` | `tests/realtime/`                | No allocations on the audio thread: `Engine::render` and the `AudioHost` callback under a `RealtimeGuard`; replaces the global `operator new`, own `main` starts JUCE; CTest label `realtime` ([ADR-0052](../adr/0052-realtime-allocation-tests.md)) |
 
 New test files must be added to `tests/CMakeLists.txt`; test names are `snake_case` behaviour names.
 
@@ -39,7 +40,10 @@ New test files must be added to `tests/CMakeLists.txt`; test names are `snake_ca
    ```bash
    build/linux-debug/tests/beatrix_tests "tempo_is_clamped_to_40_and_300_bpm"
    xvfb-run -a build/linux-debug/tests/beatrix_gui_tests
+   xvfb-run -a build/linux-debug/tests/beatrix_realtime_tests
    ```
+
+   Windows: `build\windows-msvc\tests\Debug\beatrix_realtime_tests.exe`. A failing real-time test prints the number of allocations it counted; to find one, put a breakpoint in `countAllocation` in `tests/realtime/RealtimeGuard.cpp` and run the test in a debugger.
 
 3. **Run the coverage gate** (what the pre-push hook and the `linux` CI job run).
 
@@ -119,4 +123,5 @@ New test files must be added to `tests/CMakeLists.txt`; test names are `snake_ca
 - [ADR-0012: CI workflow](../adr/0012-ci-workflow.md)
 - [ADR-0022: Mutation testing for the GUI](../adr/0022-mutation-testing-for-the-gui.md)
 - [ADR-0044: Run mutation tests locally through WSL](../adr/0044-run-mutation-tests-locally-through-wsl.md)
+- [ADR-0052: Real-time allocation tests](../adr/0052-realtime-allocation-tests.md)
 - [Regression tests](../../tests/regression/README.md)

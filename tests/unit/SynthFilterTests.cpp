@@ -203,4 +203,14 @@ TEST_CASE("every_note_starts_with_a_fresh_filter")
         // The old note fades out over 220 samples.
         CHECK(tail(renderNext(synth, 1000), 300) == tail(expected, 300));
     }
+
+    SECTION("on_every_later_retrigger_once_the_old_note_has_faded_out")
+    {
+        // The two filters swap roles on every retrigger, so the third note gets the first note's filter back.
+        synth.noteOn();
+        static_cast<void>(renderNext(synth, 1000));
+        synth.noteOn();
+
+        CHECK(tail(renderNext(synth, 1000), 300) == tail(expected, 300));
+    }
 }
