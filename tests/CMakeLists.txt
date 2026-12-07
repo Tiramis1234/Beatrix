@@ -61,6 +61,7 @@ add_executable(beatrix_gui_tests
     gui/SampleManagerTests.cpp
     gui/SaveProjectTests.cpp
     gui/TransportBarTests.cpp
+    gui/UnsavedChangesTests.cpp
     gui/WindowStateTests.cpp)
 
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)
