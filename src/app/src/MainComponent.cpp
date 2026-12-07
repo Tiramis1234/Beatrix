@@ -25,6 +25,7 @@ std::unique_ptr<juce::InputStream> openFile(const juce::String& path)
 constexpr const char* projectFileExtension = "btx";
 // commandModifier is Ctrl on Windows and Linux, Cmd on macOS.
 const juce::KeyPress saveKey{'s', juce::ModifierKeys::commandModifier, 0};
+const juce::KeyPress openKey{'o', juce::ModifierKeys::commandModifier, 0};
 const juce::KeyPress saveAsKey{'s', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0};
 
 constexpr int editorWidth = 920;
@@ -70,7 +71,7 @@ MainComponent::MainComponent()
     audioHost_.setSampleRateChangeHandler([this](double /*newSampleRate*/) { sampleManager_.reloadAll(); });
     channelRack_.setInstrumentTagHandler([this](int channel) { openInstrumentEditor(channel); });
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
-    // Keys the focused child does not use (Ctrl+S, Ctrl+Shift+S) come up to here.
+    // Keys the focused child does not use (Ctrl+O, Ctrl+S, Ctrl+Shift+S) come up to here.
     setWantsKeyboardFocus(true);
 
     addAndMakeVisible(transportBar_);
@@ -201,8 +202,91 @@ bool MainComponent::writeProjectTo(const juce::File& file)
     return true;
 }
 
+void MainComponent::setProjectOpenChooser(ProjectFileChooser chooser)
+{
+    projectOpenChooser_ = std::move(chooser);
+}
+
+void MainComponent::setProjectFileReader(ProjectFileReader reader)
+{
+    projectFileReader_ = std::move(reader);
+}
+
+void MainComponent::setOpenErrorHandler(OpenErrorHandler handler)
+{
+    openErrorHandler_ = std::move(handler);
+}
+
+void MainComponent::setOpenWarningHandler(OpenWarningHandler handler)
+{
+    openWarningHandler_ = std::move(handler);
+}
+
+void MainComponent::openProject()
+{
+    if (!projectOpenChooser_)
+    {
+        return;
+    }
+    // Safe if the dialog answers after this component is gone.
+    projectOpenChooser_(
+        [safeThis = juce::Component::SafePointer<MainComponent>(this)](const juce::File& chosen)
+        {
+            if (safeThis != nullptr && chosen != juce::File())
+            {
+                safeThis->openProjectFrom(chosen);
+            }
+        });
+}
+
+void MainComponent::openProjectFrom(const juce::File& file)
+{
+    const auto json = projectFileReader_ ? projectFileReader_(file) : std::nullopt;
+    if (!json)
+    {
+        reportOpenError(file, "The file cannot be read");
+        return;
+    }
+
+    auto loaded = loadProjectJson(*json, file, [](const juce::File& sample) { return sample.existsAsFile(); });
+    if (!loaded.project)
+    {
+        reportOpenError(file, loaded.error);
+        return;
+    }
+
+    // The editors belong to channels of the old project.
+    for (auto& window : editorWindows_)
+    {
+        window.reset();
+    }
+    document_.replace(std::move(*loaded.project));
+    // A path the old project also had would otherwise keep the audio read before.
+    sampleManager_.reloadAll();
+    projectFile_ = file;
+    transportBar_.setProjectFileName(file);
+
+    if (!loaded.warnings.isEmpty() && openWarningHandler_)
+    {
+        openWarningHandler_(loaded.warnings);
+    }
+}
+
+void MainComponent::reportOpenError(const juce::File& file, const juce::String& error)
+{
+    if (openErrorHandler_)
+    {
+        openErrorHandler_(file, error);
+    }
+}
+
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
+    if (key == openKey)
+    {
+        openProject();
+        return true;
+    }
     if (key == saveKey)
     {
         saveProject();

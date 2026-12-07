@@ -10,7 +10,7 @@
 - `Pattern::clear()` turns all 16 steps off.
 - `ChannelRack::clearChannelSteps(int)` clears one channel's pattern through `ProjectDocument::modify` and ignores an invalid index.
 - The menu of a right click on a channel name now has `Clear steps` above `Remove channel`, so the user empties a channel in one action instead of clicking every active step. Other channels stay as they were, and clearing an empty channel sends no change notification.
-- [ADR-0047](../../adr/0047-clear-a-channels-steps.md) records why the item is always enabled and why the index check sits in the rack.
+- [ADR-0048](../../adr/0048-clear-a-channels-steps.md) records why the item is always enabled and why the index check sits in the rack.
 
 ## Interesting code
 

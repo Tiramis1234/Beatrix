@@ -1,4 +1,4 @@
-# ADR-0047: Clearing a channel's steps from the channel menu
+# ADR-0048: Clearing a channel's steps from the channel menu
 
 - **Status:** Accepted
 - **Date:** 2026-12-07

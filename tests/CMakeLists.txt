@@ -16,7 +16,9 @@ add_executable(beatrix_tests
     unit/PatternTests.cpp
     unit/PeakMeterTests.cpp
     unit/ProductInfoTests.cpp
+    regression/ProjectFormatV1Tests.cpp
     unit/ProjectDocumentTests.cpp
+    unit/ProjectFileLoadTests.cpp
     unit/ProjectFileSaveTests.cpp
     unit/ProjectTests.cpp
     unit/RealtimeSnapshotTests.cpp
@@ -29,7 +31,8 @@ add_executable(beatrix_tests
 
 target_link_libraries(beatrix_tests PRIVATE beatrix::engine beatrix::model Catch2::Catch2WithMain)
 # The default project tests check that the shipped kit files exist.
-target_compile_definitions(beatrix_tests PRIVATE BEATRIX_KIT_DIR="${PROJECT_SOURCE_DIR}/assets/samples")
+target_compile_definitions(beatrix_tests PRIVATE BEATRIX_KIT_DIR="${PROJECT_SOURCE_DIR}/assets/samples"
+    BEATRIX_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/regression/fixtures")
 
 beatrix_set_warnings(beatrix_tests)
 # The linker may keep the tests' copy of an inline model function, so it has to be instrumented too.
@@ -52,6 +55,7 @@ add_executable(beatrix_gui_tests
     gui/MainComponentLayoutTests.cpp
     gui/ParameterCardTests.cpp
     gui/MixerViewTests.cpp
+    gui/OpenProjectTests.cpp
     gui/RenameChannelTests.cpp
     gui/SampleOverviewTests.cpp
     gui/SampleManagerTests.cpp

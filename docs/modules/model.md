@@ -5,7 +5,7 @@
 
 ## Purpose
 
-Holds the project state: tempo, channels with their names, 16-step patterns, instrument parameters and mixer tracks, the master track, plus the product name and version, and turns a project into `.btx` JSON. It has no audio, GUI or file I/O; playback belongs to [`engine`](engine.md) and the GUI to [`app`](app.md).
+Holds the project state: tempo, channels with their names, 16-step patterns, instrument parameters and mixer tracks, the master track, plus the product name and version, and turns a project into `.btx` JSON and back. It has no audio, GUI or file I/O; playback belongs to [`engine`](engine.md) and the GUI to [`app`](app.md).
 
 ## Public API
 
@@ -22,6 +22,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns, ins
 | `beatrix::createDefaultProject`    | `src/model/include/beatrix/model/DefaultProject.h` | `createDefaultProject(kitDirectory)`: the mockup's channels with the drum kit files of `kitDirectory` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)) |
 | `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; notifies a nested `Listener` (`projectChanged`) |
 | `beatrix::saveProjectJson`, `projectFormatVersion` | `src/model/include/beatrix/model/ProjectFile.h` | `saveProjectJson(project, projectFile)`: the project as `.btx` JSON, format version `1` ([ADR-0045](../adr/0045-btx-project-format.md)) |
+| `beatrix::loadProjectJson`, `ProjectLoadResult` | `src/model/include/beatrix/model/ProjectFile.h` | `loadProjectJson(json, projectFile, fileExists)`: the project, or an error, plus a warning per missing sample ([ADR-0047](../adr/0047-opening-btx-projects.md)) |
 | `beatrix::productName()`           | `src/model/include/beatrix/model/ProductInfo.h` | Returns `"Beatrix"`                                                                       |
 | `beatrix::productVersion()`        | `src/model/include/beatrix/model/ProductInfo.h` | Returns the CMake `PROJECT_VERSION` (`BEATRIX_VERSION`), e.g. `0.1.0`                     |
 
@@ -78,13 +79,14 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 | `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners |
 | `tests/unit/DefaultProjectTests.cpp` | Mockup channel names, kit paths that exist in `assets/samples` (`BEATRIX_KIT_DIR`), Bass and Lead are synths |
 | `tests/unit/ProjectFileSaveTests.cpp` | Format version 1, tempo and patterns, channel order and count, instrument parameters, mixer and master, relative sample paths with `/`, empty and already relative paths, the exact key set (no GUI state) |
+| `tests/unit/ProjectFileLoadTests.cpp` | Round trip, rejected versions, malformed JSON, missing or mistyped values, clamping, relative paths, missing samples |
+| `tests/regression/ProjectFormatV1Tests.cpp` | The version 1 fixture keeps loading |
 | `tests/unit/ProductInfoTests.cpp`   | Product name, semantic version                                             |
 
 Part of the 90% line and branch coverage gate and of mutation testing (`beatrix_enable_coverage`, `beatrix_enable_mutation`).
 
 ## Status and open issues
 
-Implemented: tempo, channels, step patterns (#53), change notifications (#54), channel names, instruments and parameters (#55), mixer track state (#56), mute and solo rules (#39), the default project (#34), saving `.btx` projects (#45), product info. Planned:
+Implemented: tempo, channels, step patterns (#53), change notifications (#54), channel names, instruments and parameters (#55), mixer track state (#56), mute and solo rules (#39), the default project (#34), saving (#45) and opening (#46) `.btx` projects, product info. Planned:
 
 - #27 – add project data model
-- #46 – open `.btx` projects

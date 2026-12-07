@@ -1,0 +1,27 @@
+{
+  "formatVersion": 1,
+  "tempo": 137.5,
+  "master": { "volumeDb": -6.0, "pan": 0.25, "mute": false, "solo": false },
+  "channels": [
+    {
+      "name": "Kick",
+      "instrument": "sampler",
+      "steps": [true, false, false, false, true, false, false, false,
+                true, false, false, false, true, false, false, false],
+      "sampler": { "samplePath": "samples/kick.wav", "gainDb": -3.0 },
+      "synth": { "waveform": "saw", "attackMs": 5.0, "decayMs": 200.0, "sustain": 0.699999988079071,
+                 "releaseMs": 100.0, "cutoffHz": 5000.0, "resonance": 0.2000000029802322, "gainDb": 0.0, "note": 48 },
+      "mixer": { "volumeDb": -12.0, "pan": -0.5, "mute": true, "solo": false }
+    },
+    {
+      "name": "Bass",
+      "instrument": "synth",
+      "steps": [false, false, true, false, false, false, false, false,
+                false, false, false, false, false, false, false, true],
+      "sampler": { "samplePath": "", "gainDb": 0.0 },
+      "synth": { "waveform": "square", "attackMs": 12.0, "decayMs": 340.0, "sustain": 0.25,
+                 "releaseMs": 780.0, "cutoffHz": 1200.0, "resonance": 0.5, "gainDb": -3.0, "note": 36 },
+      "mixer": { "volumeDb": 3.0, "pan": 0.75, "mute": false, "solo": true }
+    }
+  ]
+}
