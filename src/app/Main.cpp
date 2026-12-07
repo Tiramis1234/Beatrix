@@ -3,6 +3,7 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ExportWavPanel.h>
 #include <beatrix/gui/MainComponent.h>
+#include <beatrix/gui/UnsavedChanges.h>
 #include <beatrix/gui/WindowState.h>
 #include <beatrix/model/DefaultProject.h>
 #include <beatrix/model/ProductInfo.h>
@@ -106,6 +107,35 @@ void showSaveError(const juce::File& file)
                                            "Cannot save " + file.getFullPathName());
 }
 
+// Asks what to do with unsaved changes. The alert window returns 1 for its first button, 2 for the second and 0 for
+// the last one or Escape.
+void askAboutUnsavedChanges(const std::function<void(UnsavedChoice)>& answer)
+{
+    const auto options = juce::MessageBoxOptions()
+                             .withIconType(juce::MessageBoxIconType::QuestionIcon)
+                             .withTitle("Unsaved changes")
+                             .withMessage("Save the changes to this project before it is closed?")
+                             .withButton("Save")
+                             .withButton("Discard")
+                             .withButton("Cancel");
+    juce::AlertWindow::showAsync(options,
+                                 [answer](int result)
+                                 {
+                                     if (result == 1)
+                                     {
+                                         answer(UnsavedChoice::save);
+                                     }
+                                     else if (result == 2)
+                                     {
+                                         answer(UnsavedChoice::discard);
+                                     }
+                                     else
+                                     {
+                                         answer(UnsavedChoice::cancel);
+                                     }
+                                 });
+}
+
 // Opens the Export WAV dialog. MainWindow deletes it with the window, which cancels a running export.
 void showExportDialog(ProjectDocument& document, const SampleLoader& loader)
 {
@@ -160,6 +190,10 @@ public:
         mainComponent->setProjectFileReader(readProjectFile);
         mainComponent->setOpenErrorHandler(showOpenError);
         mainComponent->setOpenWarningHandler(showOpenWarnings);
+        mainComponent->setUnsavedPrompt(askAboutUnsavedChanges);
+        // The title ends with " *" while the project has unsaved changes.
+        mainComponent->setTitleHandler([this](const juce::String& title) { setName(title); });
+        mainComponent_ = mainComponent;
         setVisible(true);
         // Ctrl+O, Ctrl+S and Ctrl+Shift+S reach the main component through the focus.
         mainComponent->grabKeyboardFocus();
@@ -186,7 +220,14 @@ public:
         juce::JUCEApplication::getInstance()->systemRequestedQuit();
     }
 
+    // Quits once unsaved changes are saved or discarded; Cancel keeps the window open.
+    void requestQuit()
+    {
+        mainComponent_->requestClose([] { juce::JUCEApplication::getInstance()->quit(); });
+    }
+
 private:
+    MainComponent* mainComponent_ = nullptr; // the window's content
     juce::PropertiesFile userSettings_{userSettingsOptions()};
     AudioSettingsStore audioSettings_{userSettings_};
     // Loads the samples of an export at its rate, on the export's thread.
@@ -213,6 +254,17 @@ public:
         lookAndFeel = std::make_unique<BeatrixLookAndFeel>();
         juce::LookAndFeel::setDefaultLookAndFeel(lookAndFeel.get());
         mainWindow = std::make_unique<MainWindow>(windowTitle());
+    }
+
+    // The close button, Alt+F4 and the system's quit all come here.
+    void systemRequestedQuit() override
+    {
+        if (mainWindow != nullptr)
+        {
+            mainWindow->requestQuit();
+            return;
+        }
+        quit();
     }
 
     void shutdown() override
