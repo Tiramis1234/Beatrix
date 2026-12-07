@@ -25,9 +25,7 @@ juce::String portableSamplePath(const juce::String& samplePath, const juce::File
     {
         return samplePath;
     }
-    return juce::File(samplePath)
-        .getRelativePathFrom(projectFile.getParentDirectory())
-        .replaceCharacter('\\', '/');
+    return juce::File(samplePath).getRelativePathFrom(projectFile.getParentDirectory()).replaceCharacter('\\', '/');
 }
 ```
 
