@@ -3,7 +3,7 @@
 - **Date:** 2026-12-07
 - **Author:** @HeGz12
 - **Issue:** #116
-- **PR:** to be added when the PR is opened
+- **PR:** #156
 
 ## What was done
 
