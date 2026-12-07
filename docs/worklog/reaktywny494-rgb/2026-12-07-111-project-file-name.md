@@ -3,7 +3,7 @@
 - **Date:** 2026-12-07
 - **Author:** @reaktywny494-rgb
 - **Issue:** #111
-- **PR:** #TBD
+- **PR:** #152
 
 ## What was done
 
