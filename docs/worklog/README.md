@@ -55,6 +55,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-05 | [#109](https://github.com/Tiramis1234/Beatrix/issues/109) | feat(app): add the channel rack title and pattern label | [entry](reaktywny494-rgb/2026-12-05-109-channel-rack-title.md) |
 | 2026-12-01 | [#110](https://github.com/Tiramis1234/Beatrix/issues/110) | feat(app): add the mixer title | [entry](reaktywny494-rgb/2026-12-01-110-mixer-title.md) |
 | 2026-11-30 | [#135](https://github.com/Tiramis1234/Beatrix/issues/135) | docs: fill in the work log for the previous sprint | [entry](reaktywny494-rgb/2026-11-30-135-work-log-for-the-previous-sprint.md) |
 | 2026-11-21 | [#44](https://github.com/Tiramis1234/Beatrix/issues/44) | feat(app): rename channels | [entry](reaktywny494-rgb/2026-11-21-44-rename-channels.md) |
