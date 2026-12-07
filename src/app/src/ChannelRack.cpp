@@ -221,9 +221,27 @@ void ChannelRack::removeChannel(int channelIndex)
     document_.modify([channelIndex](Project& project) { project.removeChannel(channelIndex); });
 }
 
+void ChannelRack::clearChannelSteps(int channelIndex)
+{
+    if (channelIndex < 0 || channelIndex >= document_.project().channelCount())
+    {
+        return;
+    }
+    // A channel with no steps on stays equal, so the document notifies no one.
+    document_.modify([channelIndex](Project& project) { project.channel(channelIndex).pattern().clear(); });
+}
+
 juce::PopupMenu ChannelRack::channelMenu(int channel)
 {
     juce::PopupMenu menu;
+    menu.addItem("Clear steps",
+                 [rack = SafePointer<ChannelRack>(this), channel]
+                 {
+                     if (rack != nullptr)
+                     {
+                         rack->clearChannelSteps(channel);
+                     }
+                 });
     const bool canRemove = rows_.size() > 1;
     menu.addItem("Remove channel", canRemove, false,
                  [rack = SafePointer<ChannelRack>(this), channel]

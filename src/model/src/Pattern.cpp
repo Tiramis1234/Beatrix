@@ -33,4 +33,9 @@ void Pattern::toggleStep(int step)
         value = !value;
     }
 }
+
+void Pattern::clear()
+{
+    steps.fill(false);
+}
 } // namespace beatrix

@@ -70,3 +70,20 @@ TEST_CASE("patterns_with_different_steps_differ")
     pattern.setStep(5, true);
     CHECK_FALSE(pattern == copy);
 }
+
+TEST_CASE("clear_turns_every_step_off")
+{
+    beatrix::Pattern pattern;
+    for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+    {
+        pattern.setStep(step, true);
+    }
+
+    pattern.clear();
+
+    for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+    {
+        CHECK_FALSE(pattern.isStepOn(step));
+    }
+    CHECK(pattern == beatrix::Pattern{});
+}

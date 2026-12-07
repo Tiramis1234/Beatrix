@@ -2,8 +2,10 @@
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/MixerView.h>
+#include <beatrix/gui/StepCell.h>
 #include <beatrix/model/DefaultProject.h>
 #include <beatrix/model/InstrumentParams.h>
+#include <beatrix/model/Pattern.h>
 #include <beatrix/model/Project.h>
 #include <beatrix/model/ProjectDocument.h>
 
@@ -13,6 +15,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <vector>
 
@@ -99,6 +102,32 @@ void nameChannels(beatrix::ProjectDocument& document)
                     juce::String::charToString(static_cast<juce::juce_wchar>('A' + channel)));
             }
         });
+}
+
+// Turns the given steps on in the given channels, and every other step of those channels off.
+void setSteps(beatrix::ProjectDocument& document, std::initializer_list<int> channels, std::initializer_list<int> steps)
+{
+    document.modify(
+        [&channels, &steps](beatrix::Project& project)
+        {
+            for (const int channel : channels)
+            {
+                auto& pattern = project.channel(channel).pattern();
+                for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+                {
+                    pattern.setStep(step, false);
+                }
+                for (const int step : steps)
+                {
+                    pattern.setStep(step, true);
+                }
+            }
+        });
+}
+
+beatrix::StepCell& stepCellOf(beatrix::ChannelRack& rack, int channel, int step)
+{
+    return dynamic_cast<beatrix::StepCell&>(rack.stepCell(channel, step));
 }
 
 // The default kit with every step off but the first of channel 1, the snare.
@@ -378,19 +407,19 @@ TEST_CASE("channel_menu_disables_remove_channel_for_the_last_channel")
     CHECK_FALSE(entry.enabled);
 }
 
-TEST_CASE("channel_menu_has_only_remove_channel")
+TEST_CASE("channel_menu_has_clear_steps_and_remove_channel")
 {
     ChannelsFixture fixture;
     const auto menu = fixture.rack.channelMenu(0); // the iterator keeps a reference, so the menu must outlive it
-    int items = 0;
+    juce::StringArray items;
 
     juce::PopupMenu::MenuItemIterator iterator(menu);
     while (iterator.next())
     {
-        ++items;
+        items.add(iterator.getItem().text);
     }
 
-    CHECK(items == 1);
+    CHECK(items == juce::StringArray{"Clear steps", "Remove channel"});
 }
 
 TEST_CASE("a_menu_that_outlives_the_rack_does_nothing")
@@ -404,6 +433,87 @@ TEST_CASE("a_menu_that_outlives_the_rack_does_nothing")
     entry.action(); // the open menu calls back after the rack is gone
 
     CHECK(document.project().channelCount() == maxChannels);
+}
+
+TEST_CASE("clear_steps_empties_only_that_channel")
+{
+    ChannelsFixture fixture;
+    setSteps(fixture.document, {1, 2}, {0, 5, beatrix::stepsPerPattern - 1});
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+
+    const auto entry = entryOf(fixture.rack.channelMenu(1), "Clear steps");
+    REQUIRE(entry.found);
+    CHECK(entry.enabled);
+    entry.action();
+
+    const auto& project = fixture.document.project();
+    CHECK(project.channel(1).pattern() == beatrix::Pattern{});
+    CHECK(project.channel(2).pattern().isStepOn(0));
+    CHECK(project.channel(2).pattern().isStepOn(5));
+    CHECK(project.channel(2).pattern().isStepOn(beatrix::stepsPerPattern - 1));
+    CHECK(counter.changes == 1);
+    CHECK_FALSE(stepCellOf(fixture.rack, 1, 5).isStepOn()); // the rack shows the cleared row
+    CHECK(stepCellOf(fixture.rack, 2, 5).isStepOn());
+    fixture.document.removeListener(&counter);
+}
+
+TEST_CASE("clear_steps_is_enabled_for_the_last_channel_left")
+{
+    ChannelsFixture fixture(1);
+    setSteps(fixture.document, {0}, {3});
+
+    const auto entry = entryOf(fixture.rack.channelMenu(0), "Clear steps");
+    REQUIRE(entry.found);
+    CHECK(entry.enabled);
+    entry.action();
+
+    CHECK(fixture.document.project().channel(0).pattern() == beatrix::Pattern{});
+}
+
+TEST_CASE("clearing_an_empty_channel_does_not_notify")
+{
+    ChannelsFixture fixture;
+    setSteps(fixture.document, {2}, {4});
+    setSteps(fixture.document, {3}, {});
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+
+    fixture.rack.clearChannelSteps(3);
+
+    CHECK(counter.changes == 0);
+    CHECK(fixture.document.project().channel(2).pattern().isStepOn(4));
+    fixture.document.removeListener(&counter);
+}
+
+TEST_CASE("invalid_channel_is_ignored")
+{
+    ChannelsFixture fixture;
+    setSteps(fixture.document, {0, maxChannels - 1}, {2});
+    const auto before = fixture.document.project();
+    ChangeCounter counter;
+    fixture.document.addListener(&counter);
+
+    fixture.rack.clearChannelSteps(-1);
+    fixture.rack.clearChannelSteps(maxChannels);
+
+    CHECK(counter.changes == 0);
+    CHECK(fixture.document.project() == before);
+    fixture.document.removeListener(&counter);
+}
+
+TEST_CASE("a_clear_steps_item_that_outlives_the_rack_does_nothing")
+{
+    beatrix::ProjectDocument document;
+    setSteps(document, {0}, {1});
+    beatrix::test::FakeTransport transport;
+    auto rack = std::make_unique<beatrix::ChannelRack>(document, transport);
+    const auto entry = entryOf(rack->channelMenu(0), "Clear steps");
+    rack.reset();
+
+    entry.action(); // the open menu calls back after the rack is gone
+
+    CHECK(document.project().channel(0).pattern().isStepOn(1));
 }
 
 TEST_CASE("right_click_on_a_channel_name_opens_the_menu")
