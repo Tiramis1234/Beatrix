@@ -20,5 +20,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 done
 
 if [[ -f "$root/scripts/test.sh" ]]; then
+  # git exports GIT_DIR etc. to hooks; CMake's FetchContent clones must not inherit them
+  unset $(git rev-parse --local-env-vars)
   bash "$root/scripts/test.sh"
 fi
