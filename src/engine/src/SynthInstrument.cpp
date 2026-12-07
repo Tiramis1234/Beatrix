@@ -6,7 +6,6 @@
 #include <cmath>
 #include <numbers>
 #include <tuple>
-#include <utility>
 
 namespace beatrix
 {
@@ -109,10 +108,10 @@ bool sameEnvelope(const SynthParams& a, const SynthParams& b)
 SynthInstrument::SynthInstrument() : declickSamples(declickLength(sampleRate))
 {
     envelope.setParameters(envelopeParameters(envelopeParams));
-    for (auto* each : {&filter, &fadeFilter})
+    for (auto& each : filters)
     {
-        prepareFilter(*each, sampleRate, 0);
-        setFilter(*each, envelopeParams, sampleRate);
+        prepareFilter(each, sampleRate, 0);
+        setFilter(each, envelopeParams, sampleRate);
     }
 }
 
@@ -121,8 +120,10 @@ void SynthInstrument::prepare(double newSampleRate, int maximumBlockSize)
     sampleRate = newSampleRate;
     envelope.setSampleRate(newSampleRate);
     declickSamples = declickLength(newSampleRate);
-    prepareFilter(filter, newSampleRate, maximumBlockSize);
-    prepareFilter(fadeFilter, newSampleRate, maximumBlockSize);
+    for (auto& each : filters)
+    {
+        prepareFilter(each, newSampleRate, maximumBlockSize);
+    }
 }
 
 void SynthInstrument::update(const Channel& channel)
@@ -132,8 +133,10 @@ void SynthInstrument::update(const Channel& channel)
     note = params.note;
     gain = juce::Decibels::decibelsToGain(params.gainDb, minGainDb);
     filterOpen = params.cutoffHz >= openCutoffHz;
-    setFilter(filter, params, sampleRate);
-    setFilter(fadeFilter, params, sampleRate);
+    for (auto& each : filters)
+    {
+        setFilter(each, params, sampleRate);
+    }
     // Only on a change: juce::ADSR recomputes a running release from the sustain level, which with sustain 0 would cut
     // a release that started during the attack or decay.
     if (!sameEnvelope(params, envelopeParams))
@@ -152,9 +155,9 @@ void SynthInstrument::noteOn()
         fadePhase = phase;
         fadeLevel = level;
         fadeLeft = declickSamples;
-        std::swap(filter, fadeFilter); // moves the buffers of the filter state, so it does not allocate
+        noteFilterIndex = 1 - noteFilterIndex; // the cut note keeps its filter
     }
-    filter.reset();
+    noteFilter().reset();
     envelope.reset();
     envelope.noteOn();
     level = 0.0F;
@@ -186,7 +189,7 @@ void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, 
         double value = waveValue(waveform, phase, increment);
         if (!filterOpen)
         {
-            value = filter.processSample(0, value);
+            value = noteFilter().processSample(0, value);
         }
         value *= level;
         advance(phase, increment);
@@ -197,7 +200,7 @@ void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, 
             double faded = waveValue(waveform, fadePhase, increment);
             if (!filterOpen)
             {
-                faded = fadeFilter.processSample(0, faded);
+                faded = fadeFilter().processSample(0, faded);
             }
             value += faded * fade;
             advance(fadePhase, increment);
@@ -206,5 +209,15 @@ void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, 
         buffer.addSample(0, i, sample);
         buffer.addSample(1, i, sample);
     }
+}
+
+juce::dsp::StateVariableTPTFilter<double>& SynthInstrument::noteFilter()
+{
+    return filters.at(noteFilterIndex);
+}
+
+juce::dsp::StateVariableTPTFilter<double>& SynthInstrument::fadeFilter()
+{
+    return filters.at(1 - noteFilterIndex);
 }
 } // namespace beatrix
