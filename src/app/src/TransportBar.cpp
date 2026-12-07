@@ -162,8 +162,10 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     // Grey monospace at the left edge, as in the mockup, where the logo (#113) will sit before it.
     projectFileName_.setComponentID(projectFileNameId);
     projectFileName_.setColour(juce::Label::textColourId, colours::muted);
-    projectFileName_.setFont(
+    // Named, like the texts below, so that no call takes a temporary Mull cannot remove (see ExportWavPanel.cpp).
+    const juce::Font fileNameFont(
         juce::FontOptions(BeatrixLookAndFeel::monoFontName, projectFileNameFontHeight, juce::Font::plain));
+    projectFileName_.setFont(fileNameFont);
     setProjectFileName(juce::File());
     addAndMakeVisible(projectFileName_);
 
@@ -204,8 +206,10 @@ void TransportBar::setExportHandler(std::function<void()> handler)
 void TransportBar::setProjectFileName(const juce::File& file)
 {
     const bool untitled = file == juce::File();
-    projectFileName_.setText(untitled ? untitledFileName : file.getFileName(), juce::dontSendNotification);
-    projectFileName_.setTooltip(untitled ? juce::String() : file.getFullPathName());
+    const juce::String name = untitled ? untitledFileName : file.getFileName();
+    const juce::String fullPath = untitled ? juce::String() : file.getFullPathName();
+    projectFileName_.setText(name, juce::dontSendNotification);
+    projectFileName_.setTooltip(fullPath);
 }
 
 juce::String TransportBar::projectFileName() const
