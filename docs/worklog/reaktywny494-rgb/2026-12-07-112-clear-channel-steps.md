@@ -32,3 +32,4 @@ void ChannelRack::clearChannelSteps(int channelIndex)
 
 - `channel_menu_has_only_remove_channel` became `channel_menu_has_clear_steps_and_remove_channel`: the menu now has two items in a fixed order.
 - The menu tests live in `tests/gui/ChannelRackChannelsTests.cpp` (not `ChannelRackTests.cpp` as the issue says), next to the `Remove channel` tests and their helpers.
+- CI mutation score: model 100%, GUI 83%. Mull marked `document_.modify(...)` and `menu.addItem("Clear steps", ...)` as surviving `cxx_remove_void_call` mutants; both calls take a temporary `std::function` / `juce::String`, and removing them by hand fails the clear and channel menu tests, so they are Mull artefacts, as in #104.
