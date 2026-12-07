@@ -181,6 +181,26 @@ TEST_CASE("note_off_does_not_start_a_voice")
     CHECK(read(buffer, 0, 0, 4) == Samples{0.0F, 0.0F, 0.0F, 0.0F});
 }
 
+TEST_CASE("sampler_reset_silences_the_tail")
+{
+    auto sampler = makeSampler(rampSample(4));
+    sampler.noteOn();
+    auto first = outputBuffer(2);
+    sampler.render(first, 0, 2);
+
+    sampler.reset();
+    auto second = outputBuffer(2);
+    sampler.render(second, 0, 2);
+    CHECK(read(second, 0, 0, 2) == Samples{0.0F, 0.0F});
+    CHECK(read(second, 1, 0, 2) == Samples{0.0F, 0.0F});
+
+    // The next note plays the whole sample again.
+    sampler.noteOn();
+    auto third = outputBuffer(4);
+    sampler.render(third, 0, 4);
+    CHECK(read(third, 0, 0, 4) == Samples{0.125F, 0.25F, 0.375F, 0.5F});
+}
+
 TEST_CASE("gain_is_applied")
 {
     auto sampler = makeSampler(rampSample(2));

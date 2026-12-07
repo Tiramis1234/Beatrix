@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -322,11 +323,11 @@ TEST_CASE("stop_sends_note_off_to_open_gates")
         engine.render(buffer, 512);
 
         CHECK(fake.notes == std::vector<Note>{on(6000), off(7168)});
-        CHECK(fake.calls.size() == callsBefore + 1); // only the noteOff: no update and no render
+        CHECK(fake.calls.size() == callsBefore + 2); // only the noteOff and the reset: no update and no render
         CHECK(hasLevel(buffer, 0, 512, 0.0F));
 
         engine.render(buffer, 512); // the gate is closed now, so a second stopped block does nothing
-        CHECK(fake.calls.size() == callsBefore + 1);
+        CHECK(fake.calls.size() == callsBefore + 2);
     }
 
     SECTION("a_restart_closes_the_gate_before_anything_else")
@@ -366,6 +367,47 @@ TEST_CASE("stop_sends_note_off_to_every_open_gate")
     CHECK(third.notes == std::vector<Note>{on(6000), off(7168)});
     CHECK(last.notes == std::vector<Note>{on(6000), off(7168)});
     CHECK(idle.notes.empty());
+}
+
+TEST_CASE("stop_resets_every_instrument_after_releasing_gates")
+{
+    using Call = FakeInstrument::Call;
+    beatrix::Project project;
+    REQUIRE(project.removeChannel(7)); // 7 channels are left
+    project.channel(0).pattern().setStep(1, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& open = addFake(engine, 0);
+    FakeInstrument& idle = addFake(engine, 1);   // its pattern is empty, so its gate never opens
+    FakeInstrument& beyond = addFake(engine, 7); // not played, but it is silenced too
+    engine.play();
+    renderBlocks(engine, 14); // 7168 samples: step 1 started at 6000 and the gate of channel 0 is open
+    open.clearRecording();
+    idle.clearRecording();
+
+    engine.stop();
+    renderBlocks(engine, 2); // only the first stopped block handles the stop
+
+    CHECK(open.calls == std::vector<Call>{Call::noteOff, Call::reset});
+    CHECK(idle.calls == std::vector<Call>{Call::reset});
+    CHECK(beyond.calls == std::vector<Call>{Call::reset});
+}
+
+TEST_CASE("render_without_stop_does_not_reset")
+{
+    using Call = FakeInstrument::Call;
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(1, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+
+    renderBlocks(engine, 30); // two steps and the gate closing between them
+
+    CHECK(std::ranges::find(fake.calls, Call::reset) == fake.calls.end());
 }
 
 TEST_CASE("a_released_gate_is_not_released_twice")
@@ -591,9 +633,10 @@ TEST_CASE("replacing_an_instrument_uses_the_new_one")
         engine.stop();
 
         FakeInstrument& replacement = addFake(engine, 0);
-        renderBlocks(engine, 1); // a stopped block closes the open gates
+        renderBlocks(engine, 1); // a stopped block closes the open gates and resets every instrument
 
-        CHECK(replacement.calls.empty());
+        CHECK(replacement.notes.empty());
+        CHECK(replacement.calls == std::vector<FakeInstrument::Call>{FakeInstrument::Call::reset});
     }
 
     SECTION("removing_an_instrument_with_an_open_gate_does_not_break_the_engine")

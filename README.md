@@ -29,7 +29,7 @@ Condensed from [docs/status.md](docs/status.md), which is the source of truth.
 | Area   | Done | Planned |
 | ------ | ---- | ------- |
 | Model  | Tempo and 16-step patterns with up to 8 channels, change notifications, channel names and instruments, mixer track state, saving and opening `.btx` projects (Ctrl+S, Ctrl+Shift+S, Ctrl+O) | |
-| Engine | Sample-accurate step clock, instrument interface and render, lock-free project snapshots, channel and master volume, pan, mute and solo, sampler, synth oscillator, WAV export | Synth envelope and filter |
+| Engine | Sample-accurate step clock, instrument interface and render, lock-free project snapshots, channel and master volume, pan, mute and solo, sampler, synth with envelope and filter, WAV export | |
 | GUI    | Main window layout, look and feel with embedded fonts, play, stop and tempo controls, instrument editors with preview, the Export WAV dialog | Step grid, mixer strips and meters, audio settings, playback through the device |
 
 ## Architecture

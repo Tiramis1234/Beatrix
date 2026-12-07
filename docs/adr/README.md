@@ -56,3 +56,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0046](0046-remember-the-window-state.md)               | Remembering the window size and position | Accepted |
 | [0047](0047-opening-btx-projects.md)                   | Opening .btx projects                | Accepted |
 | [0048](0048-clear-a-channels-steps.md)                  | Clearing a channel's steps from the channel menu | Accepted |
+| [0049](0049-synth-envelope-filter-and-instrument-reset.md) | Synth envelope, filter and instrument reset | Accepted |

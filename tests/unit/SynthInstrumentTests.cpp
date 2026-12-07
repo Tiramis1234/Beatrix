@@ -39,9 +39,17 @@ Samples read(const juce::AudioBuffer<float>& buffer, int channel, int start, int
     return values;
 }
 
+// A flat envelope (full level from the first sample, silent right after noteOff) and an open filter, so these tests
+// see the plain oscillator. The envelope and the filter have their own tests in SynthEnvelopeTests.cpp and
+// SynthFilterTests.cpp.
 void setParams(beatrix::SynthInstrument& synth, beatrix::Waveform waveform, int note, float gainDb = 0.0F)
 {
     beatrix::SynthParams params;
+    params.attackMs = 0.0F;
+    params.decayMs = 0.0F;
+    params.sustain = 1.0F;
+    params.releaseMs = 0.0F;
+    params.cutoffHz = 20000.0F;
     params.waveform = waveform;
     params.note = note;
     params.gainDb = gainDb;
@@ -211,6 +219,17 @@ TEST_CASE("note_off_ends_the_tone")
     CHECK(renderNext(synth, 30) == zeros(30));
 }
 
+TEST_CASE("synth_reset_silences_the_tone")
+{
+    auto synth = makeSynth(periodOf100, beatrix::Waveform::sine, a4);
+    synth.noteOn();
+    static_cast<void>(renderNext(synth, 30));
+
+    synth.reset();
+
+    CHECK(renderNext(synth, 30) == zeros(30));
+}
+
 TEST_CASE("synth_is_silent_before_the_first_note")
 {
     auto synth = makeSynth(periodOf100, beatrix::Waveform::sine, a4);
@@ -235,7 +254,10 @@ TEST_CASE("note_on_restarts_the_phase")
 
     synth.noteOn();
 
-    CHECK_THAT(renderNext(synth, 30), Catch::Matchers::Approx(expectedWave(0, 30, sine)).margin(margin));
+    // For 5 ms (220 samples) the old note fades out next to the new one (see SynthEnvelopeTests.cpp); after that only
+    // the new note is left, 220 samples after its phase 0.
+    static_cast<void>(renderNext(synth, 220));
+    CHECK_THAT(renderNext(synth, 30), Catch::Matchers::Approx(expectedWave(220, 30, sine)).margin(margin));
 }
 
 TEST_CASE("synth_render_adds_into_the_given_range_of_the_buffer")
@@ -287,9 +309,16 @@ TEST_CASE("synth_defaults_to_a_c3_saw_at_44_1_khz")
     beatrix::SynthInstrument synth;
     synth.noteOn();
 
-    const auto values = renderNext(synth, 11);
+    // Without prepare() and update() it plays like a synth prepared for 44.1 kHz with the default SynthParams: a C3
+    // saw with the default envelope and filter.
+    beatrix::SynthInstrument configured;
+    configured.prepare(44100.0, 512);
+    beatrix::Channel channel;
+    channel.setInstrument(beatrix::InstrumentType::synth);
+    configured.update(channel);
+    configured.noteOn();
 
-    const double increment = 440.0 * std::pow(2.0, (48.0 - 69.0) / 12.0) / 44100.0;
-    CHECK_THAT(Samples({values.at(10)}),
-               Catch::Matchers::Approx(Samples{static_cast<float>((20.0 * increment) - 1.0)}).margin(margin));
+    CHECK(renderNext(synth, 1000) == renderNext(configured, 1000));
+    CHECK(channel.synth().note == 48);
+    CHECK(channel.synth().waveform == beatrix::Waveform::saw);
 }
