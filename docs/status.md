@@ -38,6 +38,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Add and remove channels                         | Done     | #117            | `+ Add channel` under the last row, `Remove channel` in the menu of a channel name, see [app](modules/app.md) and [ADR-0041](adr/0041-add-and-remove-channels-in-the-rack.md) |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |
 | GUI         | Audio settings dialog                           | Done     | #36             | `AudioSettingsStore`, `showAudioSettingsDialog`, stored in user settings, see [app](modules/app.md) and [ADR-0033](adr/0033-audio-settings-in-user-settings.md) |
+| GUI         | Remember the window size and position          | Done     | #118            | `restoreWindowState`, stored in user settings, see [app](modules/app.md) and [ADR-0046](adr/0046-remember-the-window-state.md) |
 | Assets      | CC0 drum kit, default project                   | Done     | #34             | `assets/samples/`, `createDefaultProject`, `SampleManager`, see [ADR-0031](adr/0031-default-project-and-sample-loading.md) |
 
 ## Infrastructure
