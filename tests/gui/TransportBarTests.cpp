@@ -366,6 +366,7 @@ TEST_CASE("a_transport_bar_that_is_gone_stops_listening")
 
     SUCCEED();
 }
+
 namespace
 {
 // A path only: the tests never touch the file.
@@ -393,7 +394,8 @@ TEST_CASE("file_name_is_untitled_by_default")
     CHECK(label.findColour(juce::Label::textColourId) == beatrix::colours::muted);
     CHECK(label.isVisible());
     CHECK(label.getWidth() > 0);
-    CHECK(label.getRight() <= child<juce::Button>(bar, "stop").getX());
+    CHECK(child<juce::Button>(bar, "stop").getX() == label.getRight() + 16);
+    CHECK(child<juce::Button>(bar, "tempoUp").getRight() + 16 == bar.masterMeter().getX());
 
     // A narrow bar gives the name only the space the controls leave; a wide one its full 160 px.
     CHECK(label.getWidth() < 160);
