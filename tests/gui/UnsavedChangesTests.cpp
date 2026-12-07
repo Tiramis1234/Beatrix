@@ -178,8 +178,12 @@ struct MainFixture
     {
         main.setProjectFileChooser(saveChooser.chooser());
         main.setProjectOpenChooser(openChooser.chooser());
-        main.setProjectFileWriter([this](const juce::File& /*file*/, const juce::String& /*content*/)
-                                  { return ++writes, writeSucceeds; });
+        main.setProjectFileWriter(
+            [this](const juce::File& /*file*/, const juce::String& /*content*/)
+            {
+                ++writes;
+                return writeSucceeds;
+            });
         main.setUnsavedPrompt(dialog.prompt());
         main.setTitleHandler([this](const juce::String& title) { titles.push_back(title); });
     }
