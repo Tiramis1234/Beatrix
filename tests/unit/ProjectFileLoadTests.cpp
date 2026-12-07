@@ -143,6 +143,8 @@ TEST_CASE("malformed_json_is_rejected")
 
 TEST_CASE("missing_or_mistyped_root_field_is_rejected")
 {
+    const auto noTempo = load(edited([](juce::DynamicObject& root) { root.removeProperty("tempo"); }));
+    CHECK(noTempo.error == "The project file has a missing or invalid value: tempo");
     checkRejected(edited([](juce::DynamicObject& root) { root.removeProperty("tempo"); }), "tempo");
     checkRejected(edited([](juce::DynamicObject& root) { root.setProperty("tempo", "fast"); }), "tempo");
     checkRejected(edited([](juce::DynamicObject& root) { root.setProperty("master", 1); }), "master");
@@ -267,9 +269,9 @@ TEST_CASE("missing_sample_loads_silent_with_a_warning")
     beatrix::Project project;
     const auto present = projectDirectory().getChildFile("kick.wav");
     const auto missing = projectDirectory().getChildFile("gone.wav");
-    project.channel(0).setSampler({.samplePath = present.getFullPathName(), .gainDb = 0.0F});
-    project.channel(2).setName("Hat");
-    project.channel(2).setSampler({.samplePath = missing.getFullPathName(), .gainDb = 0.0F});
+    project.channel(2).setSampler({.samplePath = present.getFullPathName(), .gainDb = 0.0F});
+    project.channel(0).setName("Hat");
+    project.channel(0).setSampler({.samplePath = missing.getFullPathName(), .gainDb = 0.0F});
 
     const auto result = beatrix::loadProjectJson(beatrix::saveProjectJson(project, projectFile()), projectFile(),
                                                  [&present](const juce::File& file) { return file == present; });
@@ -278,5 +280,5 @@ TEST_CASE("missing_sample_loads_silent_with_a_warning")
     // The path is kept, so saving again does not lose it; the sample just cannot be loaded.
     CHECK(result.project.value_or(beatrix::Project{}) == project);
     REQUIRE(result.warnings.size() == 1);
-    CHECK(result.warnings.joinIntoString("\n") == "Channel 3 (Hat): sample not found: " + missing.getFullPathName());
+    CHECK(result.warnings.joinIntoString("\n") == "Channel 1 (Hat): sample not found: " + missing.getFullPathName());
 }

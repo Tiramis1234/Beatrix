@@ -169,6 +169,21 @@ TEST_CASE("open_warns_about_missing_samples")
     CHECK(fixture.errors.empty());
 }
 
+TEST_CASE("open_does_not_warn_about_samples_that_exist")
+{
+    OpenFixture fixture;
+    auto project = song();
+    const auto kick = juce::File(BEATRIX_KIT_DIR).getChildFile("kick.wav");
+    REQUIRE(kick.existsAsFile());
+    project.channel(0).setSampler({.samplePath = kick.getFullPathName(), .gainDb = 0.0F});
+    fixture.add(songFile(), project);
+
+    fixture.open(songFile());
+
+    CHECK(fixture.main.document().project() == project);
+    CHECK(fixture.warnings.empty());
+}
+
 TEST_CASE("open_closes_instrument_editors")
 {
     OpenFixture fixture;
