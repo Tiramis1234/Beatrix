@@ -177,9 +177,9 @@ void Engine::prepareMixer()
     }
     for (auto& processor : channelProcessors)
     {
-        processor.prepare(sampleRate);
+        processor.prepare(sampleRate, maximumBlockSize);
     }
-    masterProcessor.prepare(sampleRate);
+    masterProcessor.prepare(sampleRate, maximumBlockSize);
 }
 
 void Engine::resetMixer()
