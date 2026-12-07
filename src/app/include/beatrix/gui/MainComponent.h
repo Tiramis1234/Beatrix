@@ -80,6 +80,7 @@ private:
     ProjectFileWriter projectFileWriter_;
     SaveErrorHandler saveErrorHandler_;
     juce::File projectFile_;
+    juce::TooltipWindow tooltipWindow_{this}; // shows the tooltips of the window's components
     // Declared last, so the editors are destroyed before the document and the transport they use.
     std::array<std::unique_ptr<juce::DocumentWindow>, Project::maxChannels> editorWindows_;
 

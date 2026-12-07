@@ -212,3 +212,15 @@ TEST_CASE("default_and_named_fonts_share_the_embedded_face")
     CHECK(lookAndFeel.getTypefaceForFont(namedFont(juce::Font::getDefaultSansSerifFontName())).get() == ui.get());
     CHECK(lookAndFeel.getTypefaceForFont(namedFont(juce::Font::getDefaultMonospacedFontName())).get() == mono.get());
 }
+
+TEST_CASE("main_component_shows_tooltips")
+{
+    MainFixture fixture;
+    int tooltipWindows = 0;
+    for (auto* child : fixture.main.getChildren())
+    {
+        tooltipWindows += dynamic_cast<juce::TooltipWindow*>(child) != nullptr ? 1 : 0;
+    }
+
+    CHECK(tooltipWindows == 1);
+}
