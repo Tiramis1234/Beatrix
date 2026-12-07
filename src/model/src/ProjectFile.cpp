@@ -118,7 +118,9 @@ struct Node
 
 Node member(const Node& node, const char* name)
 {
-    const auto path = node.path.isEmpty() ? juce::String(name) : node.path + "." + name;
+    const auto path = node.path.isEmpty()
+                          ? juce::String(name)
+                          : node.path + "." + name; // GCOVR_EXCL_BR_LINE: only unwinding paths of the temporary strings
     const auto* object = node.value.getDynamicObject();
     if (object == nullptr)
     {
@@ -259,7 +261,7 @@ void readSteps(const Node& node, Pattern& pattern)
     }
     for (int step = 0; step < stepsPerPattern; ++step)
     {
-        pattern.setStep(step, readBool({.value = steps[step], .path = node.path}));
+        pattern.setStep(step, readBool({.value = steps.getUnchecked(step), .path = node.path}));
     }
 }
 
@@ -311,7 +313,9 @@ Project readProject(const Node& root, const juce::File& projectFile)
     }
     for (int index = 0; index < channels.size(); ++index)
     {
-        const Node channel{.value = channels[index], .path = "channels[" + juce::String(index) + "]"};
+        const Node channel{.value = channels.getUnchecked(index),
+                           .path = "channels[" + juce::String(index) +
+                                   "]"}; // GCOVR_EXCL_BR_LINE: unwinding paths of the temporary strings
         readChannel(channel, projectFile, project.channel(index));
     }
     return project;
@@ -322,7 +326,8 @@ Node parseRoot(const juce::String& json)
     juce::var root;
     const auto parsed = juce::JSON::parse(json, root);
     // JUCE accepts an empty text and ignores whatever follows the object, so both are checked here.
-    if (parsed.failed() || root.getDynamicObject() == nullptr || !json.trimEnd().endsWithChar('}'))
+    if (parsed.failed() || root.getDynamicObject() == nullptr ||
+        !json.trimEnd().endsWithChar('}')) // GCOVR_EXCL_BR_LINE: unwinding path of the trimmed copy
     {
         throw InvalidProject{"The file is not a Beatrix project: it is not valid JSON"};
     }
@@ -337,13 +342,14 @@ juce::StringArray missingSampleWarnings(const Project& project,
     {
         const auto& channel = project.channel(index);
         const auto& path = channel.sampler().samplePath;
-        if (path.isNotEmpty() && !fileExists(juce::File(path)))
+        if (path.isNotEmpty() &&
+            !fileExists(juce::File(path))) // GCOVR_EXCL_BR_LINE: unwinding path of the temporary File
         {
             warnings.add("Channel " + juce::String(index + 1) + " (" + channel.name() + "): sample not found: " + path);
         }
     }
     return warnings;
-}
+} // GCOVR_EXCL_LINE: cleanup of warnings, reached only by an exception
 } // namespace
 
 juce::String saveProjectJson(const Project& project, const juce::File& projectFile)
@@ -371,12 +377,12 @@ ProjectLoadResult loadProjectJson(const juce::String& json, const juce::File& pr
     {
         result.project = readProject(parseRoot(json), projectFile);
     }
-    catch (const InvalidProject& invalid)
+    catch (const InvalidProject& invalid) // GCOVR_EXCL_BR_LINE: no other exception type can arrive here
     {
         result.error = invalid.message;
         return result;
     }
     result.warnings = missingSampleWarnings(*result.project, fileExists);
     return result;
-}
+} // GCOVR_EXCL_LINE: cleanup of result, reached only by an exception
 } // namespace beatrix

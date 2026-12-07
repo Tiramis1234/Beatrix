@@ -109,7 +109,7 @@ TEST_CASE("save_then_load_round_trips")
 
     INFO(result.error);
     REQUIRE(result.project.has_value());
-    CHECK(*result.project == project);
+    CHECK(result.project.value_or(beatrix::Project{}) == project);
     CHECK(result.error.isEmpty());
     CHECK(result.warnings.isEmpty());
 }
@@ -231,6 +231,7 @@ TEST_CASE("out_of_range_values_are_clamped")
             auto& synth = child(firstChannel(root), "synth");
             synth.setProperty("note", juce::int64{5000000000});
             synth.setProperty("gainDb", -1.0e300);
+            synth.setProperty("cutoffHz", juce::int64{5000000000});
             synth.setProperty("attackMs", 3); // a whole number is a valid number
         });
 
@@ -238,10 +239,12 @@ TEST_CASE("out_of_range_values_are_clamped")
 
     INFO(result.error);
     REQUIRE(result.project.has_value());
-    CHECK(result.project->tempo() == beatrix::Project::maxTempo);
-    CHECK(result.project->channel(0).synth().note == 127);
-    CHECK(result.project->channel(0).synth().gainDb == beatrix::minGainDb);
-    CHECK(result.project->channel(0).synth().attackMs == 3.0F);
+    const auto project = result.project.value_or(beatrix::Project{});
+    CHECK(project.tempo() == beatrix::Project::maxTempo);
+    CHECK(project.channel(0).synth().note == 127);
+    CHECK(project.channel(0).synth().gainDb == beatrix::minGainDb);
+    CHECK(project.channel(0).synth().attackMs == 3.0F);
+    CHECK(project.channel(0).synth().cutoffHz == 20000.0F);
 }
 
 TEST_CASE("relative_sample_paths_resolve_against_the_project_file")
@@ -253,9 +256,10 @@ TEST_CASE("relative_sample_paths_resolve_against_the_project_file")
 
     INFO(result.error);
     REQUIRE(result.project.has_value());
+    const auto project = result.project.value_or(beatrix::Project{});
     const auto expected = projectDirectory().getSiblingFile("kit").getChildFile("snare.wav");
-    CHECK(result.project->channel(0).sampler().samplePath == expected.getFullPathName());
-    CHECK(result.project->channel(1).sampler().samplePath.isEmpty());
+    CHECK(project.channel(0).sampler().samplePath == expected.getFullPathName());
+    CHECK(project.channel(1).sampler().samplePath.isEmpty());
 }
 
 TEST_CASE("missing_sample_loads_silent_with_a_warning")
@@ -272,7 +276,7 @@ TEST_CASE("missing_sample_loads_silent_with_a_warning")
 
     REQUIRE(result.project.has_value());
     // The path is kept, so saving again does not lose it; the sample just cannot be loaded.
-    CHECK(*result.project == project);
+    CHECK(result.project.value_or(beatrix::Project{}) == project);
     REQUIRE(result.warnings.size() == 1);
-    CHECK(result.warnings[0] == "Channel 3 (Hat): sample not found: " + missing.getFullPathName());
+    CHECK(result.warnings.joinIntoString("\n") == "Channel 3 (Hat): sample not found: " + missing.getFullPathName());
 }
