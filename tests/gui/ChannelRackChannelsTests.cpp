@@ -475,6 +475,7 @@ TEST_CASE("clearing_an_empty_channel_does_not_notify")
 {
     ChannelsFixture fixture;
     setSteps(fixture.document, {2}, {4});
+    setSteps(fixture.document, {3}, {});
     ChangeCounter counter;
     fixture.document.addListener(&counter);
 
