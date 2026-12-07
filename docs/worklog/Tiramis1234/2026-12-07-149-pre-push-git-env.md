@@ -3,7 +3,7 @@
 - **Date:** 2026-12-07
 - **Author:** @Tiramis1234
 - **Issue:** #149
-- **PR:** TBD
+- **PR:** #158
 
 ## What was done
 
