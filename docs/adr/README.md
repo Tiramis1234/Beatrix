@@ -53,3 +53,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0043](0043-offline-wav-export.md)                      | Offline WAV export                   | Accepted |
 | [0044](0044-run-mutation-tests-locally-through-wsl.md)  | Run mutation tests locally through WSL | Accepted |
 | [0045](0045-btx-project-format.md)                      | The .btx project format and saving   | Accepted |
+| [0046](0046-remember-the-window-state.md)               | Remembering the window size and position | Accepted |

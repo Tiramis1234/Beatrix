@@ -3,6 +3,7 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ExportWavPanel.h>
 #include <beatrix/gui/MainComponent.h>
+#include <beatrix/gui/WindowState.h>
 #include <beatrix/model/DefaultProject.h>
 #include <beatrix/model/ProductInfo.h>
 
@@ -99,7 +100,12 @@ public:
         setContentOwned(content.release(), true);
         setConstrainer(&mainComponent->boundsConstrainer());
         setResizable(true, true);
-        centreWithSize(getWidth(), getHeight());
+        // Where the user left the window, or centred at the minimum size on the first start.
+        if (!restoreWindowState(*this, loadWindowState(userSettings_), MainComponent::minimumWidth,
+                                MainComponent::minimumHeight))
+        {
+            centreWithSize(getWidth(), getHeight());
+        }
         // The stored output, or the default one (WASAPI shared on Windows) on the first start.
         auto& deviceManager = mainComponent->audioHost().deviceManager();
         audioSettings_.restore(deviceManager);
@@ -128,6 +134,7 @@ public:
 
     ~MainWindow() override
     {
+        saveWindowState(userSettings_, getWindowStateAsString());
         // An open audio settings or export dialog uses the device manager, the store, the document or the loader,
         // which go with this window.
         for (int index = juce::TopLevelWindow::getNumTopLevelWindows() - 1; index >= 0; --index)
