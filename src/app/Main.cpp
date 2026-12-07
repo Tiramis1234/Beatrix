@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace beatrix
 {
@@ -57,6 +58,38 @@ void chooseProjectFile(const juce::File& current, const std::function<void(const
     chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
                              juce::FileBrowserComponent::warnAboutOverwriting,
                          [chooser, chosen](const juce::FileChooser& closed) { chosen(closed.getResult()); });
+}
+
+// Asks for the .btx file to open, starting at the current file or in Documents.
+void chooseProjectToOpen(const juce::File& current, const std::function<void(const juce::File&)>& chosen)
+{
+    const auto start =
+        current == juce::File() ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : current;
+    auto chooser = std::make_shared<juce::FileChooser>("Open project", start, "*.btx");
+    chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                         [chooser, chosen](const juce::FileChooser& closed) { chosen(closed.getResult()); });
+}
+
+std::optional<juce::String> readProjectFile(const juce::File& file)
+{
+    juce::FileInputStream stream(file);
+    if (!stream.openedOk())
+    {
+        return std::nullopt;
+    }
+    return stream.readEntireStreamAsString();
+}
+
+void showOpenError(const juce::File& file, const juce::String& error)
+{
+    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Open project",
+                                           "Cannot open " + file.getFullPathName() + "\n\n" + error);
+}
+
+void showOpenWarnings(const juce::StringArray& warnings)
+{
+    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Open project",
+                                           warnings.joinIntoString("\n"));
 }
 
 // Writes through a temporary file, so a failed save leaves the previous file as it was.
@@ -122,8 +155,13 @@ public:
                                              { chooseProjectFile(mainComponent->projectFile(), chosen); });
         mainComponent->setProjectFileWriter(writeProjectFile);
         mainComponent->setSaveErrorHandler(showSaveError);
+        mainComponent->setProjectOpenChooser([mainComponent](const std::function<void(const juce::File&)>& chosen)
+                                             { chooseProjectToOpen(mainComponent->projectFile(), chosen); });
+        mainComponent->setProjectFileReader(readProjectFile);
+        mainComponent->setOpenErrorHandler(showOpenError);
+        mainComponent->setOpenWarningHandler(showOpenWarnings);
         setVisible(true);
-        // Ctrl+S and Ctrl+Shift+S reach the main component through the focus.
+        // Ctrl+O, Ctrl+S and Ctrl+Shift+S reach the main component through the focus.
         mainComponent->grabKeyboardFocus();
     }
 
