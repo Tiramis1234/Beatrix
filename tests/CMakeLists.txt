@@ -17,6 +17,7 @@ add_executable(beatrix_tests
     unit/PeakMeterTests.cpp
     unit/ProductInfoTests.cpp
     unit/ProjectDocumentTests.cpp
+    unit/ProjectFileSaveTests.cpp
     unit/ProjectTests.cpp
     unit/RealtimeSnapshotTests.cpp
     unit/SampleLoaderTests.cpp
@@ -54,6 +55,7 @@ add_executable(beatrix_gui_tests
     gui/RenameChannelTests.cpp
     gui/SampleOverviewTests.cpp
     gui/SampleManagerTests.cpp
+    gui/SaveProjectTests.cpp
     gui/TransportBarTests.cpp)
 
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)

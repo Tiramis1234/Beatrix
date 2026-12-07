@@ -45,6 +45,33 @@ void chooseWavFile(const std::function<void(const juce::File&)>& chosen)
                          });
 }
 
+// Asks for the .btx file to save to, suggesting the current file, or Documents/untitled.btx for a new project.
+void chooseProjectFile(const juce::File& current, const std::function<void(const juce::File&)>& chosen)
+{
+    const auto suggestion =
+        current == juce::File()
+            ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("untitled.btx")
+            : current;
+    auto chooser = std::make_shared<juce::FileChooser>("Save project", suggestion, "*.btx");
+    chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
+                             juce::FileBrowserComponent::warnAboutOverwriting,
+                         [chooser, chosen](const juce::FileChooser& closed) { chosen(closed.getResult()); });
+}
+
+// Writes through a temporary file, so a failed save leaves the previous file as it was.
+bool writeProjectFile(const juce::File& file, const juce::String& json)
+{
+    const juce::TemporaryFile temporary(file);
+    return temporary.getFile().replaceWithText(json, false, false, "\n") &&
+           temporary.overwriteTargetFileWithTemporary();
+}
+
+void showSaveError(const juce::File& file)
+{
+    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Save project",
+                                           "Cannot save " + file.getFullPathName());
+}
+
 // Opens the Export WAV dialog. MainWindow deletes it with the window, which cancels a running export.
 void showExportDialog(ProjectDocument& document, const SampleLoader& loader)
 {
@@ -85,7 +112,13 @@ public:
         const auto kitDirectory =
             juce::File::getSpecialLocation(juce::File::currentExecutableFile).getSiblingFile("samples");
         mainComponent->document().replace(createDefaultProject(kitDirectory));
+        mainComponent->setProjectFileChooser([mainComponent](const std::function<void(const juce::File&)>& chosen)
+                                             { chooseProjectFile(mainComponent->projectFile(), chosen); });
+        mainComponent->setProjectFileWriter(writeProjectFile);
+        mainComponent->setSaveErrorHandler(showSaveError);
         setVisible(true);
+        // Ctrl+S and Ctrl+Shift+S reach the main component through the focus.
+        mainComponent->grabKeyboardFocus();
     }
 
     MainWindow(const MainWindow&) = delete;
