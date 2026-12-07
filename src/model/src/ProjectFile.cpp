@@ -14,13 +14,14 @@ using Property = std::pair<juce::Identifier, juce::var>;
 // A JSON object with the properties in this order.
 juce::var makeObject(std::initializer_list<Property> properties)
 {
-    auto* object = new juce::DynamicObject(); // owned by the var from here on
-    const juce::var result(object);
+    // GCOVR_EXCL_BR_START: the null check of the pointer and the exception path of new, which no test can reach
+    const juce::DynamicObject::Ptr object(new juce::DynamicObject());
+    // GCOVR_EXCL_BR_STOP
     for (const auto& [name, value] : properties)
     {
         object->setProperty(name, value);
     }
-    return result;
+    return object.get();
 }
 
 juce::var stepsToVar(const Pattern& pattern)
@@ -58,6 +59,8 @@ juce::String portableSamplePath(const juce::String& samplePath, const juce::File
     return juce::File(samplePath).getRelativePathFrom(projectFile.getParentDirectory()).replaceCharacter('\\', '/');
 }
 
+// GCOVR_EXCL_BR_START: these functions have no branches of their own; GCC adds unwinding paths that destroy a
+// partly built property list, taken only when an allocation throws, which no test can cause
 juce::var samplerToVar(const SamplerParams& sampler, const juce::File& projectFile)
 {
     return makeObject(
@@ -91,6 +94,7 @@ juce::var channelToVar(const Channel& channel, const juce::File& projectFile)
                        {"synth", synthToVar(channel.synth())},
                        {"mixer", mixerToVar(channel.mixer())}});
 }
+// GCOVR_EXCL_BR_STOP
 } // namespace
 
 juce::String saveProjectJson(const Project& project, const juce::File& projectFile)
@@ -101,9 +105,12 @@ juce::String saveProjectJson(const Project& project, const juce::File& projectFi
         channels.add(channelToVar(project.channel(index), projectFile));
     }
 
-    return juce::JSON::toString(makeObject({{"formatVersion", projectFormatVersion},
-                                            {"tempo", project.tempo()},
-                                            {"master", mixerToVar(project.master())},
-                                            {"channels", channels}}));
+    // GCOVR_EXCL_BR_START: unwinding paths of the property list, as above
+    const auto root = makeObject({{"formatVersion", projectFormatVersion},
+                                  {"tempo", project.tempo()}, // GCOVR_EXCL_LINE: holds only an unwinding block
+                                  {"master", mixerToVar(project.master())},
+                                  {"channels", channels}});
+    // GCOVR_EXCL_BR_STOP
+    return juce::JSON::toString(root);
 }
 } // namespace beatrix
