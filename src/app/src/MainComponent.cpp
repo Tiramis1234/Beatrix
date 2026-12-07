@@ -1,3 +1,4 @@
+#include <beatrix/engine/WindowTitle.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/model/ProjectFile.h>
@@ -77,6 +78,12 @@ MainComponent::MainComponent()
     addAndMakeVisible(transportBar_);
     addAndMakeVisible(channelRack_);
     addAndMakeVisible(mixerView_);
+    document_.addListener(this);
+}
+
+MainComponent::~MainComponent()
+{
+    document_.removeListener(this);
 }
 
 ProjectDocument& MainComponent::document()
@@ -170,21 +177,38 @@ bool MainComponent::saveProject()
     return writeProjectTo(projectFile_);
 }
 
-void MainComponent::saveProjectAs()
+void MainComponent::saveProjectAs(const std::function<void(bool saved)>& done)
 {
     if (!projectFileChooser_)
     {
+        if (done)
+        {
+            done(false);
+        }
         return;
     }
     // Safe if the dialog answers after this component is gone.
-    projectFileChooser_(
-        [safeThis = juce::Component::SafePointer<MainComponent>(this)](const juce::File& chosen)
+    const std::function<void(const juce::File&)> chosen =
+        [safeThis = juce::Component::SafePointer<MainComponent>(this), done](const juce::File& file)
+    {
+        const bool saved = safeThis != nullptr && file != juce::File() &&
+                           safeThis->writeProjectTo(file.withFileExtension(projectFileExtension));
+        if (done)
         {
-            if (safeThis != nullptr && chosen != juce::File())
-            {
-                safeThis->writeProjectTo(chosen.withFileExtension(projectFileExtension));
-            }
-        });
+            done(saved);
+        }
+    };
+    projectFileChooser_(chosen);
+}
+
+void MainComponent::saveThen(const std::function<void(bool saved)>& done)
+{
+    if (projectFile_ == juce::File())
+    {
+        saveProjectAs(done);
+        return;
+    }
+    done(writeProjectTo(projectFile_));
 }
 
 bool MainComponent::writeProjectTo(const juce::File& file)
@@ -199,6 +223,7 @@ bool MainComponent::writeProjectTo(const juce::File& file)
     }
     projectFile_ = file;
     transportBar_.setProjectFileName(file);
+    document_.markSaved();
     return true;
 }
 
@@ -228,6 +253,19 @@ void MainComponent::openProject()
     {
         return;
     }
+    const juce::Component::SafePointer<MainComponent> safeThis(this);
+    const std::function<void()> choose = [safeThis]
+    {
+        if (safeThis != nullptr)
+        {
+            safeThis->chooseProjectToOpen();
+        }
+    };
+    confirmUnsaved(choose);
+}
+
+void MainComponent::chooseProjectToOpen()
+{
     // Safe if the dialog answers after this component is gone.
     projectOpenChooser_(
         [safeThis = juce::Component::SafePointer<MainComponent>(this)](const juce::File& chosen)
@@ -309,5 +347,54 @@ void MainComponent::resized()
     const auto channelRackHeight = area.getHeight() * channelRackWeight / (channelRackWeight + mixerWeight);
     channelRack_.setBounds(area.removeFromTop(channelRackHeight));
     mixerView_.setBounds(area);
+}
+void MainComponent::setUnsavedPrompt(UnsavedPrompt prompt)
+{
+    unsavedPrompt_ = std::move(prompt);
+}
+
+void MainComponent::setTitleHandler(TitleHandler handler)
+{
+    titleHandler_ = std::move(handler);
+    modifiedChanged(document_.isModified());
+}
+
+void MainComponent::requestClose(const std::function<void()>& close)
+{
+    confirmUnsaved(close);
+}
+
+void MainComponent::confirmUnsaved(const std::function<void()>& proceed)
+{
+    if (!unsavedPrompt_)
+    {
+        proceed();
+        return;
+    }
+    // Safe if the prompt or the Save As dialog answers after this component is gone.
+    const UnsavedSave save =
+        [safeThis = juce::Component::SafePointer<MainComponent>(this)](const std::function<void(bool)>& done)
+    {
+        if (safeThis == nullptr)
+        {
+            done(false);
+            return;
+        }
+        safeThis->saveThen(done);
+    };
+    confirmDiscardOrSave(document_, unsavedPrompt_, save, proceed);
+}
+
+void MainComponent::projectChanged(const Project& /*project*/)
+{
+}
+
+void MainComponent::modifiedChanged(bool modified)
+{
+    if (titleHandler_)
+    {
+        const juce::String title = windowTitle(modified);
+        titleHandler_(title);
+    }
 }
 } // namespace beatrix
