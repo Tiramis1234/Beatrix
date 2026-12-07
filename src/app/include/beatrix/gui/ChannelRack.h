@@ -41,8 +41,9 @@ public:
     void removeChannel(int channelIndex);
     // Turns every step of the channel off through Pattern::clear; ignores an invalid index.
     void clearChannelSteps(int channelIndex);
-    // The menu of a right click on the channel's name: Clear steps, then Remove channel, disabled for the last channel
-    // left. Its items do nothing once the rack is gone. For GUI tests, which cannot see the menu window.
+    // The menu of a right click on the channel's name: Clear steps (always enabled), then Remove channel (disabled for
+    // the last channel left). Its items do nothing once the rack is gone. For GUI tests, which cannot see the menu
+    // window.
     juce::PopupMenu channelMenu(int channel);
 
     void resized() override;
