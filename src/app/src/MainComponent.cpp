@@ -181,11 +181,7 @@ void MainComponent::saveProjectAs(const std::function<void(bool saved)>& done)
 {
     if (!projectFileChooser_)
     {
-        if (done)
-        {
-            done(false);
-        }
-        return;
+        return; // no dialog, so nothing is written and done is never called
     }
     // Safe if the dialog answers after this component is gone.
     const std::function<void(const juce::File&)> chosen =
@@ -375,12 +371,10 @@ void MainComponent::confirmUnsaved(const std::function<void()>& proceed)
     const UnsavedSave save =
         [safeThis = juce::Component::SafePointer<MainComponent>(this)](const std::function<void(bool)>& done)
     {
-        if (safeThis == nullptr)
+        if (safeThis != nullptr)
         {
-            done(false);
-            return;
+            safeThis->saveThen(done); // once the component is gone nothing is saved and nothing goes on
         }
-        safeThis->saveThen(done);
     };
     confirmDiscardOrSave(document_, unsavedPrompt_, save, proceed);
 }

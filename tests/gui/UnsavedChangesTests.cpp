@@ -371,3 +371,74 @@ TEST_CASE("save_on_close_without_a_save_dialog_keeps_it_open")
 
     CHECK(closes == 0);
 }
+
+namespace
+{
+// A prompt that keeps its callback, to answer after the component is gone.
+struct LatePrompt
+{
+    beatrix::UnsavedPrompt prompt()
+    {
+        return [this](const std::function<void(UnsavedChoice)>& answer) { pending = answer; };
+    }
+
+    std::function<void(UnsavedChoice)> pending;
+};
+
+void editTempo(beatrix::MainComponent& main)
+{
+    main.document().modify([](beatrix::Project& project) { project.setTempo(90.0); });
+}
+
+void openAndForget(LatePrompt& late)
+{
+    beatrix::MainComponent main;
+    PendingChooser openChooser;
+    main.setProjectOpenChooser(openChooser.chooser());
+    main.setUnsavedPrompt(late.prompt());
+    editTempo(main);
+    main.openProject();
+}
+
+void closeAndForget(LatePrompt& late, int& closes)
+{
+    beatrix::MainComponent main;
+    main.setUnsavedPrompt(late.prompt());
+    editTempo(main);
+    main.requestClose([&closes] { ++closes; });
+}
+} // namespace
+
+TEST_CASE("title_handler_set_after_an_edit_shows_the_star")
+{
+    beatrix::MainComponent main;
+    editTempo(main);
+    juce::String title;
+
+    main.setTitleHandler([&title](const juce::String& newTitle) { title = newTitle; });
+
+    CHECK(title == beatrix::windowTitle(true));
+}
+
+TEST_CASE("discard_answered_after_the_window_is_gone_opens_nothing")
+{
+    LatePrompt late;
+    openAndForget(late);
+    REQUIRE(late.pending != nullptr);
+
+    late.pending(UnsavedChoice::discard); // the component that would open is gone
+
+    CHECK(late.pending != nullptr);
+}
+
+TEST_CASE("save_answered_after_the_window_is_gone_does_not_close")
+{
+    LatePrompt late;
+    int closes = 0;
+    closeAndForget(late, closes);
+    REQUIRE(late.pending != nullptr);
+
+    late.pending(UnsavedChoice::save);
+
+    CHECK(closes == 0);
+}

@@ -30,7 +30,7 @@ public:
     static constexpr int transportBarHeight = 72;
 
     // Asks the user for the file to save to and calls chosen with it; an empty File means cancelled.
-    using ProjectFileChooser = std::function<void(std::function<void(const juce::File&)> chosen)>;
+    using ProjectFileChooser = std::function<void(const std::function<void(const juce::File&)>& chosen)>;
     // Writes the content to the file; false when it could not be written.
     using ProjectFileWriter = std::function<bool(const juce::File&, const juce::String&)>;
     using SaveErrorHandler = std::function<void(const juce::File&)>;
@@ -73,7 +73,7 @@ public:
     // returns false, because the dialog answers later.
     bool saveProject();
     // Ctrl+Shift+S; adds .btx when the chosen name has another or no extension. done, if given, gets whether the
-    // project was written: false for a cancelled dialog or a failed write.
+    // project was written: false for a cancelled dialog or a failed write. Without a chooser it is never called.
     void saveProjectAs(const std::function<void(bool saved)>& done = {});
     // Open does nothing until a chooser and a reader are set.
     void setProjectOpenChooser(ProjectFileChooser chooser);
