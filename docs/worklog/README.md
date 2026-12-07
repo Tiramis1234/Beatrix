@@ -10,6 +10,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-01 | [#115](https://github.com/Tiramis1234/Beatrix/issues/115) | feat(app): reload samples when the device sample rate changes | [entry](Tiramis1234/2026-12-01-115-reload-samples-on-rate-change.md) |
 | 2026-12-01 | [#133](https://github.com/Tiramis1234/Beatrix/issues/133) | docs: fill in the work log for the previous sprint | [entry](Tiramis1234/2026-12-01-133-work-log-for-the-previous-sprint.md) |
 | 2026-11-25 | [#131](https://github.com/Tiramis1234/Beatrix/issues/131) | docs: add a per-person work log | [entry](Tiramis1234/2026-11-25-131-work-log.md) |
 | 2026-11-17 | [#36](https://github.com/Tiramis1234/Beatrix/issues/36) | feat(app): add the audio settings dialog | [entry](Tiramis1234/2026-11-17-36-audio-settings-dialog.md) |

@@ -454,3 +454,49 @@ TEST_CASE("set_sample_keeps_the_instrument_of_a_synth_channel")
 
     CHECK_FALSE(destroyed);
 }
+
+TEST_CASE("sample_rate_change_calls_the_handler_on_the_message_thread")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    std::vector<double> changes;
+    host.setSampleRateChangeHandler([&changes](double newSampleRate) { changes.push_back(newSampleRate); });
+
+    FakeAudioDevice device(48000.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    REQUIRE(changes.empty()); // the device may start on another thread, so the change is posted
+
+    host.dispatchPendingMessages();
+
+    REQUIRE(changes.size() == 1);
+    CHECK(changes.at(0) == 48000.0);
+}
+
+TEST_CASE("restart_at_the_same_sample_rate_does_not_call_the_handler")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+    int calls = 0;
+    host.setSampleRateChangeHandler([&calls](double /*newSampleRate*/) { ++calls; });
+
+    FakeAudioDevice device(44100.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    host.dispatchPendingMessages();
+    FakeAudioDevice smallerBlocks(44100.0, 256);
+    host.audioDeviceAboutToStart(&smallerBlocks);
+    host.dispatchPendingMessages();
+
+    CHECK(calls == 0);
+}
+
+TEST_CASE("sample_rate_change_without_a_handler_is_ignored")
+{
+    beatrix::ProjectDocument document;
+    beatrix::AudioHost host(document);
+
+    FakeAudioDevice device(48000.0, blockSize);
+    host.audioDeviceAboutToStart(&device);
+    host.dispatchPendingMessages();
+
+    CHECK(host.sampleRate() == 48000.0);
+}
