@@ -17,11 +17,17 @@ MixerTrackProcessor::MixerTrackProcessor(bool appliesPan) : panEnabled(appliesPa
 {
 }
 
-void MixerTrackProcessor::prepare(double sampleRate)
+void MixerTrackProcessor::prepare(double sampleRate, int maximumBlockSize)
 {
+    chain.prepare(sampleRate, maximumBlockSize);
     gain.reset(sampleRate, rampSeconds);
     pan.reset(sampleRate, rampSeconds);
     reset();
+}
+
+EffectChain& MixerTrackProcessor::effects()
+{
+    return chain;
 }
 
 void MixerTrackProcessor::reset()
@@ -36,6 +42,8 @@ void MixerTrackProcessor::process(juce::AudioBuffer<float>& buffer, int startSam
     jassert(buffer.getNumChannels() >= 2);
     jassert(startSample >= 0 && numSamples >= 0 && startSample + numSamples <= buffer.getNumSamples());
     // GCOVR_EXCL_BR_STOP
+
+    chain.process(buffer, startSample, numSamples);
 
     const float target = juce::Decibels::decibelsToGain(track.volumeDb, minGainDb);
     if (hasVolume)

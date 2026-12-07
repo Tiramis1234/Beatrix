@@ -58,3 +58,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0048](0048-clear-a-channels-steps.md)                  | Clearing a channel's steps from the channel menu | Accepted |
 | [0049](0049-unsaved-changes-prompt.md)                 | Unsaved changes prompt               | Accepted |
 | [0049](0049-synth-envelope-filter-and-instrument-reset.md) | Synth envelope, filter and instrument reset | Accepted |
+| [0050](0050-per-track-effect-chain-slot.md)              | Per-track effect chain slot          | Accepted |

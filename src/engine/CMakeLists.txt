@@ -1,4 +1,5 @@
 add_library(engine STATIC
+    src/EffectChain.cpp
     src/Engine.cpp
     src/EngineBridge.cpp
     src/InstrumentFactory.cpp
