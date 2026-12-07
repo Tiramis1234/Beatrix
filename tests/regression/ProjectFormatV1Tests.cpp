@@ -32,7 +32,7 @@ TEST_CASE("format_v1_fixture_loads")
     INFO(result.error);
     REQUIRE(result.project.has_value());
     CHECK(result.warnings.isEmpty());
-    const auto& project = *result.project;
+    const auto project = result.project.value_or(beatrix::Project{});
     CHECK(project.tempo() == 137.5);
     CHECK(project.master() == beatrix::MixerTrack{.volumeDb = -6.0F, .pan = 0.25F, .mute = false, .solo = false});
     REQUIRE(project.channelCount() == 2);
