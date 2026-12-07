@@ -17,6 +17,7 @@ add_executable(beatrix_tests
     unit/PeakMeterTests.cpp
     unit/ProductInfoTests.cpp
     unit/ProjectDocumentTests.cpp
+    unit/ProjectFileSaveTests.cpp
     unit/ProjectTests.cpp
     unit/RealtimeSnapshotTests.cpp
     unit/SampleLoaderTests.cpp
