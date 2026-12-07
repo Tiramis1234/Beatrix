@@ -14,7 +14,7 @@
 namespace beatrix
 {
 // The step grid: one row per channel and one cell per step of the 16-step pattern, and a button under the last row that
-// adds a channel. A right click on a channel name opens a menu that removes that channel.
+// adds a channel. A right click on a channel name opens a menu that clears or removes that channel.
 class ChannelRack final : public juce::Component, private ProjectDocument::Listener, private juce::Timer
 {
 public:
@@ -39,8 +39,10 @@ public:
     // Removes the channel through Project::removeChannel, so the channels after it move up. Ignores an invalid index
     // and the last channel left.
     void removeChannel(int channelIndex);
-    // The menu of a right click on the channel's name: Remove channel, disabled for the last channel left. Its item
-    // does nothing once the rack is gone. For GUI tests, which cannot see the menu window.
+    // Turns every step of the channel off through Pattern::clear; ignores an invalid index.
+    void clearChannelSteps(int channelIndex);
+    // The menu of a right click on the channel's name: Clear steps, then Remove channel, disabled for the last channel
+    // left. Its items do nothing once the rack is gone. For GUI tests, which cannot see the menu window.
     juce::PopupMenu channelMenu(int channel);
 
     void resized() override;
