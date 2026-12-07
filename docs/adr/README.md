@@ -51,3 +51,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0041](0041-add-and-remove-channels-in-the-rack.md)       | Adding and removing channels in the rack | Accepted |
 | [0042](0042-reload-samples-on-sample-rate-change.md)      | Reloading samples when the device sample rate changes | Accepted |
 | [0043](0043-offline-wav-export.md)                      | Offline WAV export                   | Accepted |
+| [0044](0044-btx-project-format.md)                      | The .btx project format and saving   | Accepted |

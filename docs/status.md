@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-11-29
+- **Last updated:** 2026-12-07
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -13,7 +13,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Model       | Change notifications                            | Done     | #54             | `ProjectDocument`, [ADR-0015](adr/0015-value-type-model-and-project-document.md) |
 | Model       | Channel names, instruments and parameters       | Done     | #55             | `Channel`, `InstrumentParams`, [ADR-0020](adr/0020-channel-instruments-and-naming.md) |
 | Model       | Mixer track state                               | Done     | #56             | `MixerTrack`, [ADR-0021](adr/0021-mixer-track-state.md)     |
-| Model       | Save and open `.btx` projects                   | Planned  | #45, #46        |                                                             |
+| Model       | Save `.btx` projects                            | Done     | #45             | `saveProjectJson`, Ctrl+S and Ctrl+Shift+S, see [model](modules/model.md), [app](modules/app.md) and [ADR-0044](adr/0044-btx-project-format.md) |
+| Model       | Open `.btx` projects                            | Planned  | #46             |                                                             |
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
 | Engine      | Instrument interface and engine render         | Done     | #57             | `Instrument`, `Engine`, see [engine](modules/engine.md) and [ADR-0023](adr/0023-instrument-interface.md) |
 | Engine      | Lock-free project snapshots                     | Done     | #59             | `RealtimeSnapshot`, `EngineBridge`, see [engine](modules/engine.md) and [ADR-0024](adr/0024-realtime-snapshot-handoff.md); the audio host publishes through it |
@@ -53,7 +54,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag; the transport bar has play, stop, tempo, the master meter, Audio settings and Export WAV but no file name (#45).
+- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag; the transport bar has play, stop, tempo, the master meter, Audio settings, Export WAV and the project file name (`untitled.btx` until the first save), without the full-path tooltip and mockup styling (#111).
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
+- Ctrl+S and Ctrl+Shift+S do not work while an instrument editor window or a text editor (the tempo field while typing) has focus. There is no Open (#46) and no unsaved-changes prompt (#116).
 - The synth view of the instrument editor edits the envelope, cutoff and resonance, but the synth does not apply them yet; it plays its waveform, note and gain.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.

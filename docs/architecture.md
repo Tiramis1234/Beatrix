@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: MVP target, partly implemented.** Agreed on 2026-10-11. The build, CI, test setup, the main window layout, the core project model, the engine (clock, sampler, sample file loading, synth oscillator, volume, pan, mute and solo) and playback through the audio device exist; the drum kit, the synth envelope and filter and `.btx` files are still planned; WAV export exists. See [status.md](status.md) for what is done and [modules/](README.md#modules) for the code as it is. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
+> **Status: MVP target, partly implemented.** Agreed on 2026-10-11. The build, CI, test setup, the main window layout, the core project model, the engine (clock, sampler, sample file loading, synth oscillator, volume, pan, mute and solo) and playback through the audio device exist; the synth envelope and filter and opening `.btx` files are still planned; saving `.btx` files and WAV export exist. See [status.md](status.md) for what is done and [modules/](README.md#modules) for the code as it is. Decisions are recorded in ADRs as they get implemented (see [docs/adr/](adr/README.md)).
 
 **Beatrix** is a step-sequencer DAW in the spirit of FL Studio, written in C++ with JUCE 8. It is an internal team project: private repository, no license, not distributed outside the team.
 
@@ -115,8 +115,10 @@ Note convention: MIDI 48 = C3, middle C = C4 = 60.
 
 ## Project File (`.btx`)
 
+Schema and saving: [ADR-0044](adr/0044-btx-project-format.md). Saving exists; opening is planned (#46).
+
 - JSON, read and written with `juce::JSON`.
-- Mandatory `"formatVersion": 1`. An unknown or newer version fails to load with a clear error. Every format change adds a migration with a regression test.
+- Mandatory `"formatVersion": 1`. An unknown or newer version fails to load with a clear error (#46). Every format change adds a migration with a regression test.
 - Stores tempo, the pattern per channel, instrument type and parameters, sample paths relative to the project file, and mixer state.
 - Does not store GUI layout or window positions.
 - A missing sample loads as a silent channel with a warning in the UI.
