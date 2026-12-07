@@ -223,7 +223,7 @@ public:
     // Quits once unsaved changes are saved or discarded; Cancel keeps the window open.
     void requestQuit()
     {
-        mainComponent_->requestClose([] { juce::JUCEApplication::getInstance()->quit(); });
+        mainComponent_->requestClose([] { juce::JUCEApplication::quit(); });
     }
 
 private:
