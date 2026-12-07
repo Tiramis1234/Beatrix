@@ -27,7 +27,7 @@
 | Style         | Committed `.clang-format` and `.clang-tidy`; warnings as errors in CI                   |
 | Unit tests    | Catch2 v3 via `FetchContent`, run through CTest                                         |
 | Coverage      | gcov / llvm-cov + `gcovr` (line and branch) on Linux CI                                 |
-| Mutation      | Mull on Linux CI                                                                        |
+| Mutation      | Mull on Linux CI; locally `scripts/mutation.sh` (Linux/WSL, Windows through WSL)        |
 | Naming        | Namespace `beatrix`, project file extension `.btx`                                      |
 
 ## Modules
@@ -143,11 +143,11 @@ Follows the TDD rules in [AGENTS.md](../AGENTS.md#test-driven-development).
 | E2E        | Headless golden render: build or load a project, render offline, compare with a committed golden WAV within a tolerance            | `tests/e2e/`        |
 | GUI        | Catch2 component tests in `beatrix_gui_tests` (own `main` with the JUCE GUI initialised, `xvfb-run` on headless Linux)            | `tests/gui/`        |
 | E2E (GUI)  | In-process JUCE component tests with a fake audio device: simulated clicks change the model                                        | `tests/e2e/`        |
-| Mutation   | Mull on changed code                                                                                                                | CI                  |
+| Mutation   | Mull on changed code in CI; all of `model`/`engine` locally with `scripts/mutation.sh`                                             | CI, `scripts/`      |
 
 - Golden WAVs live in `tests/e2e/golden/` and are regenerated only by a dedicated script, never by a test run.
 - No pixel or screenshot tests, and no real audio hardware in automated tests.
-- Coverage and mutation thresholds are measured on Linux; Windows runs the full suite without gates.
+- Coverage and mutation thresholds are measured on Linux; Windows runs the full suite without gates and runs mutation tests through WSL (`scripts/mutation.sh`).
 
 ## CI
 
