@@ -6,8 +6,11 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <numbers>
+#include <vector>
 
 namespace
 {
@@ -51,6 +54,46 @@ juce::AudioBuffer<float> play(int note, const Filter& filter, double rate = samp
     buffer.clear();
     synth.render(buffer, 0, length);
     return buffer;
+}
+
+// A synth that plays a sine of A4 through a filter at 1 kHz with the highest resonance, so the filter keeps a lot of
+// state, and with a flat envelope that ends right at noteOff.
+beatrix::SynthInstrument resonantSynth()
+{
+    beatrix::SynthInstrument synth;
+    synth.prepare(sampleRate, length);
+    synth.update(synthChannel(a4, {.cutoffHz = 1000.0F, .resonance = 1.0F}));
+    return synth;
+}
+
+// Renders the next count samples into a fresh buffer and returns the left channel.
+std::vector<float> renderNext(beatrix::SynthInstrument& synth, int count)
+{
+    juce::AudioBuffer<float> buffer(2, count);
+    buffer.clear();
+    synth.render(buffer, 0, count);
+    std::vector<float> values;
+    for (int i = 0; i < count; ++i)
+    {
+        values.push_back(buffer.getSample(0, i));
+    }
+    return values;
+}
+
+// The biggest difference between neighbouring samples in [start, end).
+float biggestStep(const std::vector<float>& values, int start, int end)
+{
+    float biggest = 0.0F;
+    for (auto i = static_cast<std::size_t>(start); i < static_cast<std::size_t>(end); ++i)
+    {
+        biggest = std::max(biggest, std::abs(values.at(i) - values.at(i - 1)));
+    }
+    return biggest;
+}
+
+std::vector<float> tail(const std::vector<float>& values, int from)
+{
+    return {values.begin() + from, values.end()};
 }
 
 // The peak level once the filter has settled: the biggest sample of the second half.
@@ -108,4 +151,55 @@ TEST_CASE("filter_follows_the_prepared_sample_rate")
     // At 88 kHz the cutoff is still 440 Hz: a 440 Hz tone comes out 3 dB down, as at 44 kHz.
     CHECK_THAT(settledLevel(a4, {.cutoffHz = 440.0F, .resonance = 0.0F}, 2.0 * sampleRate),
                Catch::Matchers::WithinRel(std::sqrt(0.5F), 0.01F));
+}
+
+TEST_CASE("retrigger_with_the_filter_declicks_without_jumps")
+{
+    // The settled tone is retriggered at sample 2025, near its peak. The note that fades out keeps its own filter, so
+    // it goes on smoothly next to the new note, whose filter starts from silence.
+    auto synth = resonantSynth();
+    synth.noteOn();
+    auto values = renderNext(synth, 2025);
+    synth.noteOn();
+    const auto after = renderNext(synth, 2375);
+    values.insert(values.end(), after.begin(), after.end());
+
+    // The new note alone rings at the 1 kHz of the resonance while its filter settles.
+    auto fresh = resonantSynth();
+    fresh.noteOn();
+    const auto newNote = renderNext(fresh, 500);
+
+    // Around the retrigger no step is bigger than a step of the settled tone, at most 1.24 * 2 pi / 100, plus a step
+    // of the new note. Without its own filter the old note would jump by about 1.
+    CHECK(biggestStep(values, 1900, 2400) < biggestStep(values, 4000, 4400) + biggestStep(newNote, 1, 500));
+}
+
+TEST_CASE("every_note_starts_with_a_fresh_filter")
+{
+    // After the first note, a new note sounds exactly like the first note of a fresh synth: nothing of the filter
+    // state of the earlier note is left.
+    auto fresh = resonantSynth();
+    fresh.noteOn();
+    const auto expected = renderNext(fresh, 1000);
+
+    auto synth = resonantSynth();
+    synth.noteOn();
+    static_cast<void>(renderNext(synth, 2025));
+
+    SECTION("after_silence")
+    {
+        synth.noteOff();
+        static_cast<void>(renderNext(synth, 100));
+        synth.noteOn();
+
+        CHECK(renderNext(synth, 1000) == expected);
+    }
+
+    SECTION("on_a_retrigger_once_the_old_note_has_faded_out")
+    {
+        synth.noteOn();
+
+        // The old note fades out over 220 samples.
+        CHECK(tail(renderNext(synth, 1000), 300) == tail(expected, 300));
+    }
 }

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <numbers>
 #include <tuple>
+#include <utility>
 
 namespace beatrix
 {
@@ -107,8 +108,11 @@ bool sameEnvelope(const SynthParams& a, const SynthParams& b)
 SynthInstrument::SynthInstrument() : declickSamples(declickLength(sampleRate))
 {
     envelope.setParameters(envelopeParameters(envelopeParams));
-    prepareFilter(filter, sampleRate, 0);
-    setFilter(filter, envelopeParams, sampleRate);
+    for (auto* each : {&filter, &fadeFilter})
+    {
+        prepareFilter(*each, sampleRate, 0);
+        setFilter(*each, envelopeParams, sampleRate);
+    }
 }
 
 void SynthInstrument::prepare(double newSampleRate, int maximumBlockSize)
@@ -117,6 +121,7 @@ void SynthInstrument::prepare(double newSampleRate, int maximumBlockSize)
     envelope.setSampleRate(newSampleRate);
     declickSamples = declickLength(newSampleRate);
     prepareFilter(filter, newSampleRate, maximumBlockSize);
+    prepareFilter(fadeFilter, newSampleRate, maximumBlockSize);
 }
 
 void SynthInstrument::update(const Channel& channel)
@@ -127,6 +132,7 @@ void SynthInstrument::update(const Channel& channel)
     gain = juce::Decibels::decibelsToGain(params.gainDb, minGainDb);
     filterOpen = params.cutoffHz >= openCutoffHz;
     setFilter(filter, params, sampleRate);
+    setFilter(fadeFilter, params, sampleRate);
     // Only on a change: juce::ADSR recomputes a running release from the sustain level, which with sustain 0 would cut
     // a release that started during the attack or decay.
     if (!sameEnvelope(params, envelopeParams))
@@ -145,7 +151,9 @@ void SynthInstrument::noteOn()
         fadePhase = phase;
         fadeLevel = level;
         fadeLeft = declickSamples;
+        std::swap(filter, fadeFilter); // moves the buffers of the filter state, so it does not allocate
     }
+    filter.reset();
     envelope.reset();
     envelope.noteOn();
     level = 0.0F;
@@ -185,7 +193,12 @@ void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, 
         {
             --fadeLeft;
             const double fade = static_cast<double>(fadeLevel) * fadeLeft / declickSamples;
-            value += waveValue(waveform, fadePhase, increment) * fade;
+            double faded = waveValue(waveform, fadePhase, increment);
+            if (!filterOpen)
+            {
+                faded = fadeFilter.processSample(0, faded);
+            }
+            value += faded * fade;
             advance(fadePhase, increment);
         }
         const auto sample = static_cast<float>(value) * gain;
