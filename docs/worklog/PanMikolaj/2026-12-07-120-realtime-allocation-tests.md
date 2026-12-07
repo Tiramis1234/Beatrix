@@ -3,7 +3,7 @@
 - **Date:** 2026-12-07
 - **Author:** @PanMikolaj
 - **Issue:** #120
-- **PR:** #PR_NUMBER
+- **PR:** #160
 
 ## What was done
 
