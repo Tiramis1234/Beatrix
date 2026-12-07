@@ -6,7 +6,10 @@ Runs the same checks as the pre-push hook and CI, so a branch is green before it
 
 - A working build, see [Getting started](getting-started.md).
 - `xvfb-run` and `gcovr` on Linux.
-- For mutation testing only: Mull for LLVM 18 (`mull-runner-18`, plugin at `/usr/lib/mull-ir-frontend-18`) and `xvfb-run` for the GUI run.
+- For mutation testing only, one of:
+  - Ubuntu 24.04 or WSL `Ubuntu-24.04`: nothing else; `scripts/mutation.sh` installs the build dependencies and the pinned Mull with `apt-get` (sudo) when Mull is missing.
+  - Windows (Git Bash): the WSL distribution `Ubuntu-24.04`, installed from PowerShell with `wsl --install -d Ubuntu-24.04`.
+  - Any other Linux, or for the manual commands and the GUI run: Mull for LLVM 18 (`mull-runner-18`, plugin at `/usr/lib/mull-ir-frontend-18`) and `xvfb-run`.
 
 ## Test suites
 
@@ -55,6 +58,26 @@ New test files must be added to `tests/CMakeLists.txt`; test names are `snake_ca
 
 5. **Run mutation testing** (CI runs it on pull requests).
 
+   On Ubuntu 24.04, in WSL, or from Git Bash on Windows:
+
+   ```bash
+   scripts/mutation.sh
+   ```
+
+   Expected result: a mutation score of at least 80% and exit code 0. The script installs the pinned Mull if `mull-runner-18` or its plugin is missing, builds the `linux-mutation` preset (`beatrix_tests` only) and runs Mull with the 80% threshold. From Git Bash it reruns itself in WSL `Ubuntu-24.04` in the same checkout (`/mnt/c/...`), which builds slower than the WSL filesystem. See [ADR-0044](../adr/0044-run-mutation-tests-locally-through-wsl.md).
+
+   Differences from the CI `mutation` job:
+
+   | | `scripts/mutation.sh` | CI `mutation` job |
+   | - | - | - |
+   | Mutated code | All of `src/model` and `src/engine` | Only lines changed against `main` (`gitDiffRef`, [ADR-0018](../adr/0018-mutate-files-added-by-a-pull-request.md)) |
+   | Test executables | `beatrix_tests` | `beatrix_tests` and `beatrix_gui_tests` |
+   | Mull finds no mutants | Fails | Passes |
+
+   The local score can therefore differ from the CI score; the threshold on changed code is decided by CI. The Mull version is pinned in both the script and `.github/workflows/ci.yml` ([ADR-0016](../adr/0016-install-mull-from-github-releases.md)); keep them in sync.
+
+   Manual commands, also for the GUI run (needs Mull and `xvfb-run`):
+
    ```bash
    cmake --preset linux-mutation
    cmake --build --preset linux-mutation --target beatrix_tests beatrix_gui_tests
@@ -83,6 +106,10 @@ New test files must be added to `tests/CMakeLists.txt`; test names are `snake_ca
 | GUI tests are not listed at build time               | Discovery runs when CTest runs (`PRE_TEST`), because it needs a display | Expected; run `ctest` under `xvfb-run`                  |
 | `BEATRIX_MUTATION needs Mull; ... not found`         | Mull not installed or in another location     | Install Mull 18 or pass `-DBEATRIX_MULL_PLUGIN=<path>`               |
 | The GUI mutation run lists mutants in `src/model` or `src/engine` | `MULL_CONFIG=mull-gui.yml` is missing, so the run used `mull.yml` | Set `MULL_CONFIG=mull-gui.yml` as in step 5 |
+| `WSL distribution Ubuntu-24.04 not found` (Git Bash) | WSL or the distribution is not installed | From PowerShell: `wsl --install -d Ubuntu-24.04`, then run the script again |
+| `Mull for LLVM 18 not found and apt-get is missing` | Linux other than Ubuntu (e.g. Fedora) without Mull | Run the script in WSL `Ubuntu-24.04` or in an `ubuntu:24.04` container: `podman run --rm -it -v "$PWD":/src ubuntu:24.04` |
+| `Mull found no mutants; delete build/linux-mutation ...` | The build is not instrumented, e.g. a stale `build/linux-mutation` or a changed `mull.yml` (Ninja does not track it) | Delete `build/linux-mutation` and run the script again |
+| `sudo` asks for a password in WSL | First run installs Mull and the build dependencies with `apt-get` | Enter the password of your WSL user |
 | Coverage looks stale                                 | Old `.gcda` files                             | `scripts/test.sh` deletes them; run it instead of `ctest` alone      |
 
 ## Related
@@ -91,4 +118,5 @@ New test files must be added to `tests/CMakeLists.txt`; test names are `snake_ca
 - [ADR-0011: GUI library and GUI test runner](../adr/0011-gui-library-and-gui-tests.md)
 - [ADR-0012: CI workflow](../adr/0012-ci-workflow.md)
 - [ADR-0022: Mutation testing for the GUI](../adr/0022-mutation-testing-for-the-gui.md)
+- [ADR-0044: Run mutation tests locally through WSL](../adr/0044-run-mutation-tests-locally-through-wsl.md)
 - [Regression tests](../../tests/regression/README.md)
