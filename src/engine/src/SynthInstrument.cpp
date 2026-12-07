@@ -89,7 +89,8 @@ double resonanceQ(float resonance)
 
 void prepareFilter(juce::dsp::StateVariableTPTFilter<double>& filter, double sampleRate, int maximumBlockSize)
 {
-    filter.prepare({sampleRate, static_cast<juce::uint32>(maximumBlockSize), 1});
+    filter.prepare(
+        {.sampleRate = sampleRate, .maximumBlockSize = static_cast<juce::uint32>(maximumBlockSize), .numChannels = 1});
 }
 
 void setFilter(juce::dsp::StateVariableTPTFilter<double>& filter, const SynthParams& params, double sampleRate)

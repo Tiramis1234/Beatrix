@@ -73,6 +73,7 @@ std::vector<float> renderNext(beatrix::SynthInstrument& synth, int count)
     buffer.clear();
     synth.render(buffer, 0, count);
     std::vector<float> values;
+    values.reserve(static_cast<std::size_t>(count));
     for (int i = 0; i < count; ++i)
     {
         values.push_back(buffer.getSample(0, i));
