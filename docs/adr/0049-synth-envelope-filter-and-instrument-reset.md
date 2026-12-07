@@ -35,3 +35,5 @@ The synth of [ADR-0038](0038-synth-oscillator.md) plays a plain gate, so every n
 - Each synth keeps two filters, and the oscillator of the fading voice runs for 5 ms after a retrigger.
 - With a high resonance a new note rings at the cutoff for a few milliseconds while its filter settles; this is the sound of the filter, not a click.
 - A cutoff change takes effect at the next block without smoothing, so fast automation could zipper; there is no automation yet.
+- There is one fading voice. A third `noteOn` within the 5 ms of a fade (for example a preview at the start of a block and a step later in the same block) drops the fading note at once, which can click.
+- Moving the cutoff across 20 kHz during a note switches between the plain tone and a filter that has not run, so the switch can step at the block boundary.
