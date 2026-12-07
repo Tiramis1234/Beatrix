@@ -5,6 +5,7 @@
 #include <beatrix/model/InstrumentParams.h>
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_dsp/juce_dsp.h>
 
 namespace beatrix
 {
@@ -32,6 +33,8 @@ private:
     double phase = 0.0;         // position in the current cycle, 0 to 1
     SynthParams envelopeParams; // only the envelope fields are used: what the envelope was last set to
     juce::ADSR envelope;
+    bool filterOpen = false; // the cutoff is at its highest: the tone is not filtered
+    juce::dsp::StateVariableTPTFilter<double> filter;
     float level = 0.0F; // the envelope at the last rendered sample
     // The note a retrigger cut: it fades out linearly from fadeLevel over declickSamples.
     int declickSamples;

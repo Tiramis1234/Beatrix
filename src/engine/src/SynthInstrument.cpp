@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <tuple>
@@ -72,6 +73,30 @@ juce::ADSR::Parameters envelopeParameters(const SynthParams& params)
     return {params.attackMs / 1000.0F, params.decayMs / 1000.0F, params.sustain, params.releaseMs / 1000.0F};
 }
 
+// The highest cutoff the model allows; there the filter is open.
+constexpr float openCutoffHz = 20000.0F;
+// The filter can only represent cutoffs below half the sample rate.
+constexpr double highestCutoffRatio = 0.49;
+constexpr double minResonanceQ = std::numbers::sqrt2 / 2.0;
+constexpr double maxResonanceQ = 10.0;
+
+// Q grows exponentially with the resonance, from 1 / sqrt 2 (no boost at the cutoff) to 10.
+double resonanceQ(float resonance)
+{
+    return minResonanceQ * std::pow(maxResonanceQ / minResonanceQ, static_cast<double>(resonance));
+}
+
+void prepareFilter(juce::dsp::StateVariableTPTFilter<double>& filter, double sampleRate, int maximumBlockSize)
+{
+    filter.prepare({sampleRate, static_cast<juce::uint32>(maximumBlockSize), 1});
+}
+
+void setFilter(juce::dsp::StateVariableTPTFilter<double>& filter, const SynthParams& params, double sampleRate)
+{
+    filter.setCutoffFrequency(std::min(static_cast<double>(params.cutoffHz), highestCutoffRatio * sampleRate));
+    filter.setResonance(resonanceQ(params.resonance));
+}
+
 bool sameEnvelope(const SynthParams& a, const SynthParams& b)
 {
     return std::tie(a.attackMs, a.decayMs, a.sustain, a.releaseMs) ==
@@ -82,13 +107,16 @@ bool sameEnvelope(const SynthParams& a, const SynthParams& b)
 SynthInstrument::SynthInstrument() : declickSamples(declickLength(sampleRate))
 {
     envelope.setParameters(envelopeParameters(envelopeParams));
+    prepareFilter(filter, sampleRate, 0);
+    setFilter(filter, envelopeParams, sampleRate);
 }
 
-void SynthInstrument::prepare(double newSampleRate, int /*maximumBlockSize*/)
+void SynthInstrument::prepare(double newSampleRate, int maximumBlockSize)
 {
     sampleRate = newSampleRate;
     envelope.setSampleRate(newSampleRate);
     declickSamples = declickLength(newSampleRate);
+    prepareFilter(filter, newSampleRate, maximumBlockSize);
 }
 
 void SynthInstrument::update(const Channel& channel)
@@ -97,6 +125,8 @@ void SynthInstrument::update(const Channel& channel)
     waveform = params.waveform;
     note = params.note;
     gain = juce::Decibels::decibelsToGain(params.gainDb, minGainDb);
+    filterOpen = params.cutoffHz >= openCutoffHz;
+    setFilter(filter, params, sampleRate);
     // Only on a change: juce::ADSR recomputes a running release from the sustain level, which with sustain 0 would cut
     // a release that started during the attack or decay.
     if (!sameEnvelope(params, envelopeParams))
@@ -144,7 +174,12 @@ void SynthInstrument::render(juce::AudioBuffer<float>& buffer, int startSample, 
     for (int i = startSample; i < startSample + numSamples; ++i)
     {
         level = envelope.getNextSample();
-        double value = waveValue(waveform, phase, increment) * level;
+        double value = waveValue(waveform, phase, increment);
+        if (!filterOpen)
+        {
+            value = filter.processSample(0, value);
+        }
+        value *= level;
         advance(phase, increment);
         if (fadeLeft > 0)
         {

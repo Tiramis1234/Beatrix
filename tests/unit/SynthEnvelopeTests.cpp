@@ -43,6 +43,7 @@ beatrix::Channel synthChannel(const Envelope& envelope)
     params.decayMs = envelope.decayMs;
     params.sustain = envelope.sustain;
     params.releaseMs = envelope.releaseMs;
+    params.cutoffHz = 20000.0F; // the filter is open, so the sine shows the envelope alone
     beatrix::Channel channel;
     channel.setInstrument(beatrix::InstrumentType::synth);
     channel.setSynth(params);

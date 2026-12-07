@@ -39,8 +39,9 @@ Samples read(const juce::AudioBuffer<float>& buffer, int channel, int start, int
     return values;
 }
 
-// A flat envelope (full level from the first sample, silent right after noteOff), so these tests see the plain
-// oscillator. The envelope has its own tests in SynthEnvelopeTests.cpp.
+// A flat envelope (full level from the first sample, silent right after noteOff) and an open filter, so these tests
+// see the plain oscillator. The envelope and the filter have their own tests in SynthEnvelopeTests.cpp and
+// SynthFilterTests.cpp.
 void setParams(beatrix::SynthInstrument& synth, beatrix::Waveform waveform, int note, float gainDb = 0.0F)
 {
     beatrix::SynthParams params;
@@ -48,6 +49,7 @@ void setParams(beatrix::SynthInstrument& synth, beatrix::Waveform waveform, int 
     params.decayMs = 0.0F;
     params.sustain = 1.0F;
     params.releaseMs = 0.0F;
+    params.cutoffHz = 20000.0F;
     params.waveform = waveform;
     params.note = note;
     params.gainDb = gainDb;
@@ -307,12 +309,16 @@ TEST_CASE("synth_defaults_to_a_c3_saw_at_44_1_khz")
     beatrix::SynthInstrument synth;
     synth.noteOn();
 
-    const auto values = renderNext(synth, 11);
+    // Without prepare() and update() it plays like a synth prepared for 44.1 kHz with the default SynthParams: a C3
+    // saw with the default envelope and filter.
+    beatrix::SynthInstrument configured;
+    configured.prepare(44100.0, 512);
+    beatrix::Channel channel;
+    channel.setInstrument(beatrix::InstrumentType::synth);
+    configured.update(channel);
+    configured.noteOn();
 
-    // The default attack of 5 ms is 220.5 samples, so the 11th sample has 11 / 220.5 of the full level.
-    const double increment = 440.0 * std::pow(2.0, (48.0 - 69.0) / 12.0) / 44100.0;
-    const double attackLevel = 11.0 / 220.5;
-    CHECK_THAT(
-        Samples({values.at(10)}),
-        Catch::Matchers::Approx(Samples{static_cast<float>(((20.0 * increment) - 1.0) * attackLevel)}).margin(margin));
+    CHECK(renderNext(synth, 1000) == renderNext(configured, 1000));
+    CHECK(channel.synth().note == 48);
+    CHECK(channel.synth().waveform == beatrix::Waveform::saw);
 }
