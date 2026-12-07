@@ -36,6 +36,10 @@ public:
     // Called by the Export WAV button; the button does nothing without one.
     void setExportHandler(std::function<void()> handler);
 
+    // Shows the project's file name with its extension; an empty File shows "untitled.btx".
+    void setProjectFileName(const juce::File& file);
+    [[nodiscard]] juce::String projectFileName() const; // component ID "projectFileName"
+
 private:
     // A square button with a filled background (pink when toggled on) and an icon, as in the mockup.
     class IconButton final : public juce::Button
@@ -74,6 +78,7 @@ private:
     std::function<void()> audioSettingsHandler_;
     juce::TextButton exportWav_{"Export WAV"};
     std::function<void()> exportHandler_;
+    juce::Label projectFileName_;
 
     JUCE_LEAK_DETECTOR(TransportBar)
 };

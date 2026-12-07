@@ -1,5 +1,6 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/MainComponent.h>
+#include <beatrix/model/ProjectFile.h>
 
 #include <juce_core/juce_core.h>
 
@@ -20,6 +21,11 @@ std::unique_ptr<juce::InputStream> openFile(const juce::String& path)
 {
     return juce::File(path).createInputStream();
 }
+
+constexpr const char* projectFileExtension = "btx";
+// commandModifier is Ctrl on Windows and Linux, Cmd on macOS.
+const juce::KeyPress saveKey{'s', juce::ModifierKeys::commandModifier, 0};
+const juce::KeyPress saveAsKey{'s', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0};
 
 constexpr int editorWidth = 920;
 constexpr int editorHeight = 680;
@@ -64,6 +70,8 @@ MainComponent::MainComponent()
     audioHost_.setSampleRateChangeHandler([this](double /*newSampleRate*/) { sampleManager_.reloadAll(); });
     channelRack_.setInstrumentTagHandler([this](int channel) { openInstrumentEditor(channel); });
     boundsConstrainer_.setMinimumSize(minimumWidth, minimumHeight);
+    // Keys the focused child does not use (Ctrl+S, Ctrl+Shift+S) come up to here.
+    setWantsKeyboardFocus(true);
 
     addAndMakeVisible(transportBar_);
     addAndMakeVisible(channelRack_);
@@ -129,6 +137,83 @@ void MainComponent::openInstrumentEditor(int channel)
 juce::ComponentBoundsConstrainer& MainComponent::boundsConstrainer()
 {
     return boundsConstrainer_;
+}
+
+void MainComponent::setProjectFileChooser(ProjectFileChooser chooser)
+{
+    projectFileChooser_ = std::move(chooser);
+}
+
+void MainComponent::setProjectFileWriter(ProjectFileWriter writer)
+{
+    projectFileWriter_ = std::move(writer);
+}
+
+void MainComponent::setSaveErrorHandler(SaveErrorHandler handler)
+{
+    saveErrorHandler_ = std::move(handler);
+}
+
+const juce::File& MainComponent::projectFile() const
+{
+    return projectFile_;
+}
+
+bool MainComponent::saveProject()
+{
+    if (projectFile_ == juce::File())
+    {
+        saveProjectAs();
+        return false;
+    }
+    return writeProjectTo(projectFile_);
+}
+
+void MainComponent::saveProjectAs()
+{
+    if (!projectFileChooser_)
+    {
+        return;
+    }
+    // Safe if the dialog answers after this component is gone.
+    projectFileChooser_(
+        [safeThis = juce::Component::SafePointer<MainComponent>(this)](const juce::File& chosen)
+        {
+            if (safeThis != nullptr && chosen != juce::File())
+            {
+                safeThis->writeProjectTo(chosen.withFileExtension(projectFileExtension));
+            }
+        });
+}
+
+bool MainComponent::writeProjectTo(const juce::File& file)
+{
+    if (!projectFileWriter_ || !projectFileWriter_(file, saveProjectJson(document_.project(), file)))
+    {
+        if (saveErrorHandler_)
+        {
+            saveErrorHandler_(file);
+        }
+        return false;
+    }
+    projectFile_ = file;
+    transportBar_.setProjectFileName(file);
+    return true;
+}
+
+bool MainComponent::keyPressed(const juce::KeyPress& key)
+{
+    if (key == saveKey)
+    {
+        saveProject();
+        return true;
+    }
+    if (key == saveAsKey)
+    {
+        saveProjectAs();
+        return true;
+    }
+    return false;
 }
 
 void MainComponent::resized()

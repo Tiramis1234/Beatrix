@@ -55,6 +55,7 @@ add_executable(beatrix_gui_tests
     gui/RenameChannelTests.cpp
     gui/SampleOverviewTests.cpp
     gui/SampleManagerTests.cpp
+    gui/SaveProjectTests.cpp
     gui/TransportBarTests.cpp)
 
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)

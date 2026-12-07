@@ -24,6 +24,9 @@ constexpr int exportWavWidth = 110;
 // Named so that setComponentID takes no temporary juce::String, whose removal Mull cannot test (see
 // ExportWavPanel.cpp).
 const juce::String exportWavId{"exportWav"};
+const juce::String projectFileNameId{"projectFileName"};
+const juce::String untitledFileName{"untitled.btx"};
+constexpr int projectFileNameWidth = 160;
 constexpr int masterMeterWidth = 116;
 constexpr int masterMeterHeight = 24;
 constexpr int masterCaptionWidth = 60;
@@ -155,6 +158,12 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     };
     addAndMakeVisible(exportWav_);
 
+    // Placed after the tempo; the mockup's styling and the full-path tooltip come with #111.
+    projectFileName_.setComponentID(projectFileNameId);
+    projectFileName_.setColour(juce::Label::textColourId, colours::muted);
+    setProjectFileName(juce::File());
+    addAndMakeVisible(projectFileName_);
+
     refresh();
     // The playhead moves on the audio thread; polling at about 30 Hz keeps the counter in step (architecture.md).
     startTimerHz(refreshRateHz);
@@ -187,6 +196,16 @@ void TransportBar::setAudioSettingsHandler(std::function<void()> handler)
 void TransportBar::setExportHandler(std::function<void()> handler)
 {
     exportHandler_ = std::move(handler);
+}
+
+void TransportBar::setProjectFileName(const juce::File& file)
+{
+    projectFileName_.setText(file == juce::File() ? untitledFileName : file.getFileName(), juce::dontSendNotification);
+}
+
+juce::String TransportBar::projectFileName() const
+{
+    return projectFileName_.getText();
 }
 
 void TransportBar::paint(juce::Graphics& g)
@@ -227,6 +246,9 @@ void TransportBar::resized()
     tempoUp_.setBounds(tempo.removeFromRight(tempoButtonWidth));
     bpmCaption_.setBounds(tempo.removeFromRight(bpmCaptionWidth));
     tempo_.setBounds(tempo);
+    area.removeFromLeft(gap * 2);
+
+    projectFileName_.setBounds(area.removeFromLeft(projectFileNameWidth));
 }
 
 void TransportBar::timerCallback()

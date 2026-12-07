@@ -14,6 +14,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 
 namespace beatrix
@@ -25,6 +26,12 @@ public:
     static constexpr int minimumWidth = 1024;
     static constexpr int minimumHeight = 640;
     static constexpr int transportBarHeight = 72;
+
+    // Asks the user for the file to save to and calls chosen with it; an empty File means cancelled.
+    using ProjectFileChooser = std::function<void(std::function<void(const juce::File&)> chosen)>;
+    // Writes the content to the file; false when it could not be written.
+    using ProjectFileWriter = std::function<bool(const juce::File&, const juce::String&)>;
+    using SaveErrorHandler = std::function<void(const juce::File&)>;
 
     MainComponent();
 
@@ -43,8 +50,21 @@ public:
 
     void resized() override;
 
+    // Save does nothing until a chooser and a writer are set (Main.cpp sets the real ones).
+    void setProjectFileChooser(ProjectFileChooser chooser);
+    void setProjectFileWriter(ProjectFileWriter writer);
+    void setSaveErrorHandler(SaveErrorHandler handler);
+    [[nodiscard]] const juce::File& projectFile() const; // empty until the project is saved
+    // Ctrl+S. Writes to projectFile() and returns true when it was written. An untitled project starts Save As and
+    // returns false, because the dialog answers later.
+    bool saveProject();
+    void saveProjectAs(); // Ctrl+Shift+S; adds .btx when the chosen name has another or no extension
+    bool keyPressed(const juce::KeyPress& key) override;
+
 private:
     void openInstrumentEditor(int channel); // brings an open editor to the front instead of opening another
+    // Writes the project and makes file the current one; on failure reports it and keeps the previous file.
+    bool writeProjectTo(const juce::File& file);
 
     ProjectDocument document_;
     AudioHost audioHost_;
@@ -56,6 +76,10 @@ private:
     ChannelRack channelRack_;
     MixerView mixerView_;
     juce::ComponentBoundsConstrainer boundsConstrainer_;
+    ProjectFileChooser projectFileChooser_;
+    ProjectFileWriter projectFileWriter_;
+    SaveErrorHandler saveErrorHandler_;
+    juce::File projectFile_;
     // Declared last, so the editors are destroyed before the document and the transport they use.
     std::array<std::unique_ptr<juce::DocumentWindow>, Project::maxChannels> editorWindows_;
 
