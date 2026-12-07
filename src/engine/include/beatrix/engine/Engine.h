@@ -89,6 +89,7 @@ private:
     void updateInstruments();
     void startStep(int step);
     void releaseGates();
+    void resetInstruments();
     void startPreviews(std::uint32_t requests);
     void renderPreviews(juce::AudioBuffer<float>& buffer, int numSamples, std::uint32_t requests);
     void renderPreview(int channel, int numSamples);

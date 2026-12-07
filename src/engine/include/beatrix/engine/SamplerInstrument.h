@@ -10,7 +10,7 @@
 namespace beatrix
 {
 // Plays one sample from start to end on every noteOn. There is one voice: a new noteOn cuts the previous one, and
-// noteOff is ignored. A mono sample plays on both output channels.
+// noteOff is ignored; only reset() cuts the voice before its end. A mono sample plays on both output channels.
 class SamplerInstrument final : public Instrument
 {
 public:
@@ -21,6 +21,7 @@ public:
     void update(const Channel& channel) override;
     void noteOn() override;
     void noteOff() override;
+    void reset() override;
     void render(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
 
 private:

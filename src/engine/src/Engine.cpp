@@ -134,6 +134,7 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     if (restartRequested.exchange(false))
     {
         releaseGates();
+        resetInstruments();
         clock.reset();
         // Forget the gains of the last playback, so mute, solo and volume changed while stopped apply at once.
         resetMixer();
@@ -260,6 +261,19 @@ void Engine::releaseGates()
         {
             current->instruments.at(index)->noteOff();
             gateOpen.at(index) = false;
+        }
+    }
+}
+
+// Silences every instrument of the snapshot, also those beyond the project's channels, so a tail never outlives a stop:
+// a channel added back later starts from silence too.
+void Engine::resetInstruments()
+{
+    for (const auto& instrument : current->instruments)
+    {
+        if (instrument)
+        {
+            instrument->reset();
         }
     }
 }
