@@ -47,7 +47,7 @@ void ProjectDocument::markSaved()
     setModified(false);
 }
 
-void ProjectDocument::setProject(Project newProject)
+void ProjectDocument::setProject(Project&& newProject)
 {
     current = std::move(newProject);
     listeners.call([this](Listener& listener) { listener.projectChanged(current); });

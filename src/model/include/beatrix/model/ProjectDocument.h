@@ -41,8 +41,8 @@ public:
     void removeListener(Listener* listener);
 
 private:
-    void setProject(Project newProject); // stores it and tells the listeners
-    void setModified(bool newModified);  // notifies when the flag changes
+    void setProject(Project&& newProject); // stores it and tells the listeners
+    void setModified(bool newModified);    // notifies when the flag changes
 
     Project current;
     bool modified = false;
