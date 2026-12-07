@@ -301,5 +301,29 @@ TEST_CASE("declick_lasts_5_ms_at_the_prepared_sample_rate")
     fresh.render(single, 0, 500);
 
     CHECK(std::abs(retriggered.getSample(0, 300) - single.getSample(0, 300)) > 0.1F);
-    CHECK(retriggered.getSample(0, 450) == single.getSample(0, 450));
+    // From sample 440 on nothing of the old note is left, not even on the first sample after the fade.
+    for (int i = 440; i < 500; ++i)
+    {
+        CHECK(retriggered.getSample(0, i) == single.getSample(0, i));
+    }
+}
+
+TEST_CASE("the_fade_goes_on_after_the_new_note_ends")
+{
+    // The new note ends right away (release 0), so its envelope is idle, but the old note still fades out over 5 ms
+    // (220 samples) and then the synth is silent.
+    beatrix::SynthInstrument synth;
+    synth.prepare(sampleRate, blockSize);
+    synth.update(synthChannel({.attackMs = 0.0F, .decayMs = 0.0F, .sustain = 1.0F, .releaseMs = 0.0F}));
+    synth.noteOn();
+    juce::AudioBuffer<float> buffer(2, 400);
+    buffer.clear();
+    synth.render(buffer, 0, 125);
+    buffer.clear();
+    synth.noteOn();
+    synth.noteOff();
+    synth.render(buffer, 0, 400);
+
+    CHECK(buffer.getMagnitude(0, 0, 100) > 0.5F);
+    CHECK(buffer.getMagnitude(0, 220, 180) == 0.0F);
 }
