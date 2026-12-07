@@ -7,7 +7,7 @@
 
 ## What was done
 
-- `saveProjectJson(project, projectFile)` in `model` writes the project as versioned JSON (`formatVersion: 1`). It stores the tempo, the master, and for every channel its name, instrument, 16 steps, all sampler and synth parameters and its mixer track. No GUI state is stored. The format is documented in ADR-0044.
+- `saveProjectJson(project, projectFile)` in `model` writes the project as versioned JSON (`formatVersion: 1`). It stores the tempo, the master, and for every channel its name, instrument, 16 steps, all sampler and synth parameters and its mixer track. No GUI state is stored. The format is documented in ADR-0045.
 - Sample paths are written relative to the `.btx` file, with `/` on every platform, so a project folder can be moved.
 - `MainComponent` saves with Ctrl+S (to the current file, or Save As when untitled) and Ctrl+Shift+S (always asks, adds `.btx`). The dialog, the writer and the error report are injected, so the GUI tests use fakes.
 - In the app the writer goes through a temporary file, so a failed save keeps the old file, and an alert shows the path that could not be saved.

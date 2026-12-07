@@ -21,7 +21,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns, ins
 | `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the list of channels and the `master()` track; equality comparable                    |
 | `beatrix::createDefaultProject`    | `src/model/include/beatrix/model/DefaultProject.h` | `createDefaultProject(kitDirectory)`: the mockup's channels with the drum kit files of `kitDirectory` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)) |
 | `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; notifies a nested `Listener` (`projectChanged`) |
-| `beatrix::saveProjectJson`, `projectFormatVersion` | `src/model/include/beatrix/model/ProjectFile.h` | `saveProjectJson(project, projectFile)`: the project as `.btx` JSON, format version `1` ([ADR-0044](../adr/0044-btx-project-format.md)) |
+| `beatrix::saveProjectJson`, `projectFormatVersion` | `src/model/include/beatrix/model/ProjectFile.h` | `saveProjectJson(project, projectFile)`: the project as `.btx` JSON, format version `1` ([ADR-0045](../adr/0045-btx-project-format.md)) |
 | `beatrix::productName()`           | `src/model/include/beatrix/model/ProductInfo.h` | Returns `"Beatrix"`                                                                       |
 | `beatrix::productVersion()`        | `src/model/include/beatrix/model/ProductInfo.h` | Returns the CMake `PROJECT_VERSION` (`BEATRIX_VERSION`), e.g. `0.1.0`                     |
 
@@ -42,7 +42,7 @@ Invariants a caller must know:
   - `channel(index)` asserts (`jassert`) on an invalid index;
   - `setMaster` stores a clamped track; only its volume is used in the MVP ([ADR-0021](../adr/0021-mixer-track-state.md)).
 - **`createDefaultProject`**: channels Kick, Snare, Closed hat, Open hat, Clap, Bass, Lead, Perc; the drum channels are samplers whose `samplePath` is the full path of `kick.wav`, `snare.wav`, `closed-hat.wav`, `open-hat.wav`, `clap.wav` and `perc.wav` in `kitDirectory`; Bass and Lead are synths with an empty path; steps off, tempo and mixer as in `Project()`. It only builds paths and does not check that the files exist.
-- **`saveProjectJson`** ([ADR-0044](../adr/0044-btx-project-format.md)):
+- **`saveProjectJson`** ([ADR-0045](../adr/0045-btx-project-format.md)):
   - pure: it returns the text and reads or writes no file; the caller writes it;
   - sample paths are written relative to the directory of `projectFile`, with `/`; an empty path stays `""`, a path that is already relative is written unchanged, and a path with no relative form (another drive on Windows) is written absolute;
   - enums are written by name, both instruments' parameters for every channel, the full master track, and no GUI state.

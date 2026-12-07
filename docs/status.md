@@ -13,7 +13,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Model       | Change notifications                            | Done     | #54             | `ProjectDocument`, [ADR-0015](adr/0015-value-type-model-and-project-document.md) |
 | Model       | Channel names, instruments and parameters       | Done     | #55             | `Channel`, `InstrumentParams`, [ADR-0020](adr/0020-channel-instruments-and-naming.md) |
 | Model       | Mixer track state                               | Done     | #56             | `MixerTrack`, [ADR-0021](adr/0021-mixer-track-state.md)     |
-| Model       | Save `.btx` projects                            | Done     | #45             | `saveProjectJson`, Ctrl+S and Ctrl+Shift+S, see [model](modules/model.md), [app](modules/app.md) and [ADR-0044](adr/0044-btx-project-format.md) |
+| Model       | Save `.btx` projects                            | Done     | #45             | `saveProjectJson`, Ctrl+S and Ctrl+Shift+S, see [model](modules/model.md), [app](modules/app.md) and [ADR-0045](adr/0045-btx-project-format.md) |
 | Model       | Open `.btx` projects                            | Planned  | #46             |                                                             |
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
 | Engine      | Instrument interface and engine render         | Done     | #57             | `Instrument`, `Engine`, see [engine](modules/engine.md) and [ADR-0023](adr/0023-instrument-interface.md) |

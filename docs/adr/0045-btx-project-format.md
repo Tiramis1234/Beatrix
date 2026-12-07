@@ -1,4 +1,4 @@
-# ADR-0044: The .btx project format and saving
+# ADR-0045: The .btx project format and saving
 
 - **Status:** Accepted
 - **Date:** 2026-12-07

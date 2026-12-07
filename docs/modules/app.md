@@ -131,7 +131,7 @@ On shutdown it releases the window first (which closes an open audio settings di
 
 **Export WAV** (#47, [ADR-0043](../adr/0043-offline-wav-export.md)) is the cream button at the right end of the transport bar. `Main.cpp` opens an "Export WAV" dialog with an `ExportWavPanel` and the system save dialog as its `FileChooser` (a name without `.wav` gets it). The panel locks the rate, loops and Export while the job runs and shows its progress; Cancel stops it. The result line reads `Exported beat.wav.`, plus `Silent, the sample did not load: Channel 2.` when a sample failed, `Export cancelled.` or `Could not write beat.wav.`. A cancelled or failed export leaves an existing file as it was. Closing the main window deletes the dialog, which cancels the export and waits for it.
 
-**Saving** (#45, [ADR-0044](../adr/0044-btx-project-format.md)) writes the project as `.btx` JSON from `saveProjectJson`:
+**Saving** (#45, [ADR-0045](../adr/0045-btx-project-format.md)) writes the project as `.btx` JSON from `saveProjectJson`:
 
 - `projectFile()` is the current file, empty until the first successful save.
 - `saveProject()` (Ctrl+S) writes to `projectFile()` and returns `true` when the file was written. On an untitled project it starts Save As and returns `false`, because the dialog answers asynchronously.
