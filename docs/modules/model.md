@@ -12,7 +12,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns, ins
 | Type / function                    | Header                                       | Does                                                                                         |
 | ---------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `beatrix::stepsPerPattern`         | `src/model/include/beatrix/model/Pattern.h`  | Constant `16`: one bar of 4/4 in 1/16 notes                                                  |
-| `beatrix::Pattern`                 | `src/model/include/beatrix/model/Pattern.h`  | 16 on/off steps: `isStepOn`, `setStep`, `toggleStep`; equality comparable                    |
+| `beatrix::Pattern`                 | `src/model/include/beatrix/model/Pattern.h`  | 16 on/off steps: `isStepOn`, `setStep`, `toggleStep`, `clear`; equality comparable           |
 | `beatrix::InstrumentType`, `Waveform` | `src/model/include/beatrix/model/InstrumentParams.h` | Sampler or synth; sine, saw, square or triangle                                 |
 | `beatrix::SamplerParams`, `SynthParams` | `src/model/include/beatrix/model/InstrumentParams.h` | Parameters of each instrument; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#instruments) |
 | `beatrix::MixerTrack`              | `src/model/include/beatrix/model/MixerTrack.h` | Volume, pan, mute and solo of one track; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#mixer) |
@@ -28,7 +28,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns, ins
 
 Invariants a caller must know:
 
-- **`Pattern`**: steps are indexed `0`–`15` and start off. `isStepOn` returns `false` and `setStep` / `toggleStep` do nothing for an out-of-range index.
+- **`Pattern`**: steps are indexed `0`–`15` and start off. `isStepOn` returns `false` and `setStep` / `toggleStep` do nothing for an out-of-range index. `clear` turns every step off.
 - **`Channel`** ([ADR-0020](../adr/0020-channel-instruments-and-naming.md)):
   - `setName` trims the name; it returns `false` and keeps the old name if the result is empty;
   - a channel created outside `Project` is named `Channel 1` and uses the sampler;
@@ -75,7 +75,7 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 | `tests/unit/InstrumentParamsTests.cpp` | Defaults, every range limit, path and waveform unchanged by clamping |
 | `tests/unit/MixerRulesTests.cpp`    | All channels heard by default, mute, additive solo, mute wins over solo, invalid index, master ignored, the track overload and `anyChannelSoloed` |
 | `tests/unit/MixerTrackTests.cpp`    | Defaults, volume and pan limits, equality, channel and master tracks store clamped values |
-| `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality |
+| `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality, clear |
 | `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, copies |
 | `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners, the modified flag and its notifications |
 | `tests/unit/DefaultProjectTests.cpp` | Mockup channel names, kit paths that exist in `assets/samples` (`BEATRIX_KIT_DIR`), Bass and Lead are synths |
