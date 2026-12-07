@@ -43,6 +43,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-07 | [#42](https://github.com/Tiramis1234/Beatrix/issues/42) | feat(engine): add synth envelope and filter | [entry](PanMikolaj/2026-12-07-42-synth-envelope-and-filter.md) |
 | 2026-12-02 | [#134](https://github.com/Tiramis1234/Beatrix/issues/134) | docs: fill in the work log for the previous sprint | [entry](PanMikolaj/2026-12-02-134-work-log-for-the-previous-sprint.md) |
 | 2026-11-24 | [#41](https://github.com/Tiramis1234/Beatrix/issues/41) | feat(engine): add synth oscillator | [entry](PanMikolaj/2026-11-24-41-synth-oscillator.md) |
 | 2026-11-24 | [#121](https://github.com/Tiramis1234/Beatrix/issues/121) | chore(engine): link juce_dsp and juce_audio_formats | [entry](PanMikolaj/2026-11-24-121-link-juce-dsp-and-audio-formats.md) |
