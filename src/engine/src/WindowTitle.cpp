@@ -7,4 +7,9 @@ juce::String windowTitle()
 {
     return productName() + " " + productVersion();
 }
+
+juce::String windowTitle(bool modified)
+{
+    return modified ? windowTitle() + " *" : windowTitle();
+}
 } // namespace beatrix

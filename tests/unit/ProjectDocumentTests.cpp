@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -79,6 +80,22 @@ void setTempoTo(beatrix::ProjectDocument& document, double bpm)
 {
     document.modify([bpm](beatrix::Project& project) { project.setTempo(bpm); });
 }
+
+// Records every change of the modified flag.
+class FlagListener final : public beatrix::ProjectDocument::Listener
+{
+public:
+    void projectChanged(const beatrix::Project& /*project*/) override
+    {
+    }
+
+    void modifiedChanged(bool modified) override
+    {
+        flags.push_back(modified);
+    }
+
+    std::vector<bool> flags;
+};
 
 beatrix::Project projectWithTempo(double bpm)
 {
@@ -214,4 +231,87 @@ TEST_CASE("listener_can_remove_itself_during_notification")
 
     CHECK(leaving.callCount() == 1);
     CHECK(staying.callCount() == 2);
+}
+
+TEST_CASE("new_document_is_not_modified")
+{
+    const beatrix::ProjectDocument document;
+
+    CHECK_FALSE(document.isModified());
+}
+
+TEST_CASE("change_marks_document_modified")
+{
+    beatrix::ProjectDocument document;
+
+    setTempoTo(document, 90.0);
+
+    CHECK(document.isModified());
+}
+
+TEST_CASE("edit_that_changes_nothing_keeps_the_flag")
+{
+    beatrix::ProjectDocument document;
+
+    setTempoTo(document, beatrix::Project::defaultTempo);
+
+    CHECK_FALSE(document.isModified());
+}
+
+TEST_CASE("mark_saved_clears_the_flag")
+{
+    beatrix::ProjectDocument document;
+    setTempoTo(document, 90.0);
+
+    document.markSaved();
+
+    CHECK_FALSE(document.isModified());
+}
+
+TEST_CASE("replace_clears_the_flag")
+{
+    beatrix::ProjectDocument document;
+    setTempoTo(document, 90.0);
+
+    SECTION("with_another_project")
+    {
+        document.replace(projectWithTempo(100.0));
+    }
+
+    SECTION("with_an_equal_project")
+    {
+        document.replace(projectWithTempo(90.0));
+    }
+
+    CHECK_FALSE(document.isModified());
+}
+
+TEST_CASE("listeners_hear_when_the_flag_changes")
+{
+    beatrix::ProjectDocument document;
+    FlagListener listener;
+    document.addListener(&listener);
+
+    setTempoTo(document, 90.0);
+    setTempoTo(document, 100.0); // still modified: no news
+    document.markSaved();
+    document.markSaved(); // still saved: no news
+    setTempoTo(document, 110.0);
+    document.replace(projectWithTempo(120.0));
+
+    CHECK(listener.flags == std::vector<bool>{true, false, true, false});
+    document.removeListener(&listener);
+}
+
+TEST_CASE("listeners_that_ignore_the_flag_still_hear_changes")
+{
+    beatrix::ProjectDocument document;
+    CountingListener listener;
+    document.addListener(&listener);
+
+    setTempoTo(document, 90.0);
+    document.markSaved();
+
+    CHECK(listener.callCount() == 1);
+    document.removeListener(&listener);
 }

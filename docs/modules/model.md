@@ -20,7 +20,7 @@ Holds the project state: tempo, channels with their names, 16-step patterns, ins
 | `beatrix::Channel`                 | `src/model/include/beatrix/model/Channel.h`  | One sequencer row: `pattern()`, `name()`, `instrument()`, `sampler()`, `synth()`, `mixer()` and their setters; equality comparable |
 | `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the list of channels and the `master()` track; equality comparable                    |
 | `beatrix::createDefaultProject`    | `src/model/include/beatrix/model/DefaultProject.h` | `createDefaultProject(kitDirectory)`: the mockup's channels with the drum kit files of `kitDirectory` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)) |
-| `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; notifies a nested `Listener` (`projectChanged`) |
+| `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; tracks unsaved changes: `isModified()`, `markSaved()`; notifies a nested `Listener` (`projectChanged`, `modifiedChanged`) |
 | `beatrix::saveProjectJson`, `projectFormatVersion` | `src/model/include/beatrix/model/ProjectFile.h` | `saveProjectJson(project, projectFile)`: the project as `.btx` JSON, format version `1` ([ADR-0045](../adr/0045-btx-project-format.md)) |
 | `beatrix::loadProjectJson`, `ProjectLoadResult` | `src/model/include/beatrix/model/ProjectFile.h` | `loadProjectJson(json, projectFile, fileExists)`: the project, or an error, plus a warning per missing sample ([ADR-0047](../adr/0047-opening-btx-projects.md)) |
 | `beatrix::productName()`           | `src/model/include/beatrix/model/ProductInfo.h` | Returns `"Beatrix"`                                                                       |
@@ -51,6 +51,7 @@ Invariants a caller must know:
   - `modify` and `replace` notify listeners once if the project changed, and not at all if it did not; the document already holds the new project during the callback;
   - `modify` edits a copy, so an edit that throws leaves the document unchanged;
   - a listener may remove itself during the callback;
+  - `isModified()` is set by a `modify` that changed the project and cleared by `markSaved()` and by every `replace` (an opened or a new project counts as saved); listeners get `modifiedChanged(bool)` only when the flag flips, and its default does nothing ([ADR-0049](../adr/0049-unsaved-changes-prompt.md));
   - a new model field must take part in `operator==`, or changes to it will not notify anyone;
   - message thread only.
 
@@ -76,7 +77,7 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 | `tests/unit/MixerTrackTests.cpp`    | Defaults, volume and pan limits, equality, channel and master tracks store clamped values |
 | `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality, clear |
 | `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, copies |
-| `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners |
+| `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners, the modified flag and its notifications |
 | `tests/unit/DefaultProjectTests.cpp` | Mockup channel names, kit paths that exist in `assets/samples` (`BEATRIX_KIT_DIR`), Bass and Lead are synths |
 | `tests/unit/ProjectFileSaveTests.cpp` | Format version 1, tempo and patterns, channel order and count, instrument parameters, mixer and master, relative sample paths with `/`, empty and already relative paths, the exact key set (no GUI state) |
 | `tests/unit/ProjectFileLoadTests.cpp` | Round trip, rejected versions, malformed JSON, missing or mistyped values, clamping, relative paths, missing samples |

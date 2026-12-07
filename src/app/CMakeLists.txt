@@ -34,6 +34,7 @@ add_library(gui STATIC
     src/StepCell.cpp
     src/SynthEditor.cpp
     src/TransportBar.cpp
+    src/UnsavedChanges.cpp
     src/WavExportJob.cpp
     src/WindowState.cpp)
 add_library(beatrix::gui ALIAS gui)

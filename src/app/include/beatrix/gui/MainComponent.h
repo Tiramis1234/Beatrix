@@ -9,6 +9,7 @@
 #include <beatrix/gui/MixerView.h>
 #include <beatrix/gui/SampleManager.h>
 #include <beatrix/gui/TransportBar.h>
+#include <beatrix/gui/UnsavedChanges.h>
 #include <beatrix/model/ProjectDocument.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -20,7 +21,7 @@
 
 namespace beatrix
 {
-class MainComponent final : public juce::Component
+class MainComponent final : public juce::Component, private ProjectDocument::Listener
 {
 public:
     // Large enough for the mockup layout, small enough for a 1366x768 screen and for 1920x1080 at 150% scaling.
@@ -29,7 +30,7 @@ public:
     static constexpr int transportBarHeight = 72;
 
     // Asks the user for the file to save to and calls chosen with it; an empty File means cancelled.
-    using ProjectFileChooser = std::function<void(std::function<void(const juce::File&)> chosen)>;
+    using ProjectFileChooser = std::function<void(const std::function<void(const juce::File&)>& chosen)>;
     // Writes the content to the file; false when it could not be written.
     using ProjectFileWriter = std::function<bool(const juce::File&, const juce::String&)>;
     using SaveErrorHandler = std::function<void(const juce::File&)>;
@@ -38,7 +39,15 @@ public:
     using OpenErrorHandler = std::function<void(const juce::File&, const juce::String& error)>;
     using OpenWarningHandler = std::function<void(const juce::StringArray& warnings)>;
 
+    using TitleHandler = std::function<void(const juce::String& title)>;
+
     MainComponent();
+    ~MainComponent() override;
+
+    MainComponent(const MainComponent&) = delete;
+    MainComponent& operator=(const MainComponent&) = delete;
+    MainComponent(MainComponent&&) = delete;
+    MainComponent& operator=(MainComponent&&) = delete;
 
     [[nodiscard]] ProjectDocument& document();
     [[nodiscard]] AudioHost& audioHost();
@@ -63,7 +72,9 @@ public:
     // Ctrl+S. Writes to projectFile() and returns true when it was written. An untitled project starts Save As and
     // returns false, because the dialog answers later.
     bool saveProject();
-    void saveProjectAs(); // Ctrl+Shift+S; adds .btx when the chosen name has another or no extension
+    // Ctrl+Shift+S; adds .btx when the chosen name has another or no extension. done, if given, gets whether the
+    // project was written: false for a cancelled dialog or a failed write. Without a chooser it is never called.
+    void saveProjectAs(const std::function<void(bool saved)>& done = {});
     // Open does nothing until a chooser and a reader are set.
     void setProjectOpenChooser(ProjectFileChooser chooser);
     void setProjectFileReader(ProjectFileReader reader);
@@ -73,12 +84,25 @@ public:
     void openProject();
     bool keyPressed(const juce::KeyPress& key) override;
 
+    // Asks what to do with unsaved changes before Open and before closing (ADR-0049). Without one they are dropped.
+    void setUnsavedPrompt(UnsavedPrompt prompt);
+    // Called now and whenever the project becomes modified or saved, with windowTitle(isModified()).
+    void setTitleHandler(TitleHandler handler);
+    // Calls close once unsaved changes are saved or discarded; does nothing when the user cancels.
+    void requestClose(const std::function<void()>& close);
+
 private:
     void openInstrumentEditor(int channel); // brings an open editor to the front instead of opening another
     // Writes the project and makes file the current one; on failure reports it and keeps the previous file.
     bool writeProjectTo(const juce::File& file);
     void openProjectFrom(const juce::File& file);
     void reportOpenError(const juce::File& file, const juce::String& error);
+    void chooseProjectToOpen();
+    // Saves to projectFile(), or through Save As for an untitled project, and tells done whether it was written.
+    void saveThen(const std::function<void(bool saved)>& done);
+    void confirmUnsaved(const std::function<void()>& proceed); // asks first when the project is modified
+    void projectChanged(const Project& project) override;
+    void modifiedChanged(bool modified) override;
 
     ProjectDocument document_;
     AudioHost audioHost_;
@@ -98,6 +122,8 @@ private:
     OpenErrorHandler openErrorHandler_;
     OpenWarningHandler openWarningHandler_;
     juce::File projectFile_;
+    UnsavedPrompt unsavedPrompt_;
+    TitleHandler titleHandler_;
     juce::TooltipWindow tooltipWindow_{this}; // shows the tooltips of the window's components
     // Declared last, so the editors are destroyed before the document and the transport they use.
     std::array<std::unique_ptr<juce::DocumentWindow>, Project::maxChannels> editorWindows_;
