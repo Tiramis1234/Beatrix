@@ -1,4 +1,5 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/Logo.h>
 #include <beatrix/gui/TransportBar.h>
 #include <beatrix/model/Pattern.h>
 
@@ -27,6 +28,8 @@ const juce::String exportWavId{"exportWav"};
 const juce::String projectFileNameId{"projectFileName"};
 const juce::String untitledFileName{"untitled.btx"};
 constexpr int projectFileNameWidth = 160;
+const juce::String logoId{"logo"};
+constexpr int logoSize = 30; // the mark's size in the mockup
 constexpr float projectFileNameFontHeight = 12.0F;
 constexpr int masterMeterWidth = 116;
 constexpr int masterMeterHeight = 24;
@@ -159,7 +162,14 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     };
     addAndMakeVisible(exportWav_);
 
-    // Grey monospace at the left edge, as in the mockup, where the logo (#113) will sit before it.
+    // The logo mark at the left edge, as in the mockup; the image is scaled down to fit and keeps its proportions.
+    logo_.setComponentID(logoId);
+    // Named, not a temporary, so Mull removes the call rather than the image's destructor.
+    const juce::Image logo = logoImage();
+    logo_.setImage(logo, juce::RectanglePlacement::centred);
+    addAndMakeVisible(logo_);
+
+    // Grey monospace right of the logo, as in the mockup.
     projectFileName_.setComponentID(projectFileNameId);
     projectFileName_.setColour(juce::Label::textColourId, colours::muted);
     // Named, like the texts below, so that no call takes a temporary Mull cannot remove (see ExportWavPanel.cpp).
@@ -244,6 +254,8 @@ void TransportBar::resized()
     // Stop, Play, the counter and the tempo with their gaps, the gap before the file name and the one after the tempo.
     const int controlsWidth =
         (buttonSize * 2) + gap + (gap * 2) + counterWidth + (gap * 2) + tempoPanelWidth + (gap * 2 * 2);
+    logo_.setBounds(area.removeFromLeft(logoSize).withSizeKeepingCentre(logoSize, logoSize));
+    area.removeFromLeft(gap * 2);
     const int fileNameWidth = juce::jlimit(0, projectFileNameWidth, area.getWidth() - controlsWidth);
     projectFileName_.setBounds(area.removeFromLeft(fileNameWidth));
     area.removeFromLeft(gap * 2);

@@ -64,6 +64,7 @@ private:
     Transport& transport_;
     juce::Rectangle<int> counterPanel_; // rounded boxes behind the counter and the tempo, as in the mockup
     juce::Rectangle<int> tempoPanel_;
+    juce::ImageComponent logo_;
     IconButton stop_;
     IconButton play_;
     juce::Label stepCaption_;

@@ -8,6 +8,8 @@ Target look of the Beatrix MVP GUI described in [architecture.md](../architectur
 
 Six bars are the rhythm pulse; the tallest, pink one is the accent on step 1. Shown on dark and light backgrounds, as the app icon, in the taskbar and at 16 px.
 
+The app embeds the mark alone from [`assets/images/LogoMark.png`](../../assets/images/LogoMark.png) (256×256, transparent) and uses it in the transport bar, the title bar and the taskbar (ADR-0055).
+
 `logo-banner.png`, used in the root README, is the dark panel cropped from `logo.png`.
 
 ## Main Window
@@ -22,7 +24,7 @@ One window in three areas, top to bottom: transport bar, channel rack, mixer. Th
 
 Top row stopped, bottom row playing.
 
-- Logo and the current project file name (`untitled.btx` until saved).
+- Logo and the current project file name (`untitled.btx` until saved). The app draws the 30 px mark without the "beatrix" wordmark and line, so the file name keeps its room.
 - Stop (returns to step 1) and Play; Play turns pink while playing.
 - Step counter `NN / 16`.
 - Tempo with −/+ buttons, 40–300 BPM in 0.1 BPM steps.

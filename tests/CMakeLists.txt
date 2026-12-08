@@ -56,6 +56,7 @@ add_executable(beatrix_gui_tests
     gui/InstrumentEditorTests.cpp
     gui/LevelMeterTests.cpp
     gui/LevelMonitorTests.cpp
+    gui/LogoTests.cpp
     gui/MainComponentLayoutTests.cpp
     gui/ParameterCardTests.cpp
     gui/MixerViewTests.cpp

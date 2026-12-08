@@ -43,6 +43,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-08 | [#113](https://github.com/Tiramis1234/Beatrix/issues/113) | feat(app): show the logo in the transport bar and as the window icon | [entry](PanMikolaj/2026-12-08-113-logo-in-transport-bar.md) |
 | 2026-12-07 | [#120](https://github.com/Tiramis1234/Beatrix/issues/120) | test(engine): prove the audio thread never allocates or locks | [entry](PanMikolaj/2026-12-07-120-realtime-allocation-tests.md) |
 | 2026-12-07 | [#119](https://github.com/Tiramis1234/Beatrix/issues/119) | feat(engine): reserve the per-track effect chain slot | [entry](PanMikolaj/2026-12-07-119-effect-chain-slot.md) |
 | 2026-12-07 | [#42](https://github.com/Tiramis1234/Beatrix/issues/42) | feat(engine): add synth envelope and filter | [entry](PanMikolaj/2026-12-07-42-synth-envelope-and-filter.md) |
