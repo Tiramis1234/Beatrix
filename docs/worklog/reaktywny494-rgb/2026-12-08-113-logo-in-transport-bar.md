@@ -3,7 +3,7 @@
 - **Date:** 2026-12-08
 - **Author:** @reaktywny494-rgb
 - **Issue:** #113
-- **PR:** TBD
+- **PR:** #163
 
 ## What was done
 
