@@ -25,7 +25,7 @@ beatrix::Project loadGoldenProject()
     auto loaded = loadProjectFile(goldenProject);
     INFO(loaded.error);
     REQUIRE(loaded.project.has_value());
-    return *loaded.project;
+    return loaded.project.value();
 }
 
 juce::AudioBuffer<float> constantBuffer(int channels, int samples, float level)
