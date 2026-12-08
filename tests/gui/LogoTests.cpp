@@ -64,6 +64,10 @@ TEST_CASE("transport_bar_reserves_the_logo_area")
     CHECK(fileName.getWidth() > 0);
     const auto snapshot = bar.createComponentSnapshot(bar.getLocalBounds(), true, 1.0F);
     CHECK_FALSE(drawsLineBetween(snapshot, logo.getRight(), fileName.getX(), 36));
+    // The pink bar of the mark sits 12.5 px into its 30 px box (x 20 of the mockup's 48).
+    const auto pink = snapshot.getPixelAt(logo.getX() + 12, logo.getBounds().getCentreY());
+    CHECK(pink.getRed() > 200);
+    CHECK(pink.getGreen() < 100);
 }
 
 TEST_CASE("wide_transport_bar_shows_the_whole_logo")

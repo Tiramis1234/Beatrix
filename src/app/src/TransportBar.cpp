@@ -172,7 +172,6 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
 
     logo_.setComponentID(logoId);
     logo_.setImage(logoImage(), juce::RectanglePlacement::centred);
-    logo_.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(logo_);
 
     wordmark_.setComponentID(wordmarkId);
@@ -244,6 +243,8 @@ juce::String TransportBar::projectFileName() const
 
 void TransportBar::paint(juce::Graphics& g)
 {
+    g.setColour(colours::line);
+    g.fillRect(logoSeparator_);
     for (const auto& panel : {counterPanel_, tempoPanel_})
     {
         g.setColour(colours::panel);
@@ -251,8 +252,6 @@ void TransportBar::paint(juce::Graphics& g)
         g.setColour(colours::line);
         g.drawRoundedRectangle(panel.toFloat().reduced(0.5F), cornerSize, 1.0F);
     }
-    g.setColour(colours::line);
-    g.fillRect(logoSeparator_);
 }
 
 void TransportBar::resized()
