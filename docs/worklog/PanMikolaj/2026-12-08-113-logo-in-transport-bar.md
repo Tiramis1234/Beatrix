@@ -25,7 +25,7 @@ const char* getNamedResource(const char* resourceNameUTF8, int& dataSizeInBytes)
 
 juce::Image logoImage()
 {
-    int size{};
+    int size; // NOLINT(cppcoreguidelines-init-variables): always set by getNamedResource below
     const auto* data = BeatrixBinaryData::getNamedResource(logoMarkResource, size);
     // The cache decodes the PNG once for the transport bar and the window icon.
     return juce::ImageCache::getFromMemory(data, size);
@@ -35,4 +35,5 @@ juce::Image logoImage()
 ## Notes
 
 - Only the mark is drawn, without the mockup's "beatrix" wordmark, so the file name keeps its room; at the 1024 px minimum width "untitled.btx" is still shortened.
+- Mull mutated any initial value of `size` (`= 0`, then `{}`), which `getNamedResource` always overwrites, so the variable is left uninitialised with a justified `NOLINT`. The `setImage` argument is a named image so Mull removes the call, not a temporary's destructor.
 - On Windows' light title bar the cream bars are faint at 16 px; an icon on a tile would be a follow-up.

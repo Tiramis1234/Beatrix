@@ -17,9 +17,9 @@ constexpr const char* logoMarkResource = "LogoMark_png";
 
 juce::Image logoImage()
 {
-    // Set by getNamedResource. Value-initialised rather than "= 0": Mull would change that constant in a value that is
-    // overwritten anyway, a mutant no test can kill.
-    int size{};
+    // getNamedResource sets the size on every path, found or not. Any initial value is overwritten, so Mull's change of
+    // it (cxx_init_const) is a mutant no test can kill; the variable is left uninitialised on purpose.
+    int size; // NOLINT(cppcoreguidelines-init-variables): always set by getNamedResource below
     const auto* data = BeatrixBinaryData::getNamedResource(logoMarkResource, size);
     // The cache decodes the PNG once for the transport bar and the window icon.
     return juce::ImageCache::getFromMemory(data, size);
