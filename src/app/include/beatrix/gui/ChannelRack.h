@@ -14,8 +14,12 @@
 namespace beatrix
 {
 // The step grid: one row per channel and one cell per step of the 16-step pattern, and a button under the last row that
-// adds a channel. A right click on a channel name opens a menu that clears or removes that channel.
-class ChannelRack final : public juce::Component, private ProjectDocument::Listener, private juce::Timer
+// adds a channel. A right click on a channel name opens a menu that clears or removes that channel. Dropping one audio
+// file (.wav, .aiff, .aif or .flac) on a row loads it into that channel's sampler and names the channel after it.
+class ChannelRack final : public juce::Component,
+                          public juce::FileDragAndDropTarget,
+                          private ProjectDocument::Listener,
+                          private juce::Timer
 {
 public:
     ChannelRack(ProjectDocument& document, Transport& transport);
@@ -46,7 +50,18 @@ public:
     // window.
     juce::PopupMenu channelMenu(int channel);
 
+    void paint(juce::Graphics& g) override;
     void resized() override;
+
+    // True for exactly one file with a supported audio extension, in any letter case.
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void fileDragEnter(const juce::StringArray& files, int x, int y) override; // highlights the row under the cursor
+    void fileDragMove(const juce::StringArray& files, int x, int y) override;  // moves the highlight with the cursor
+    void fileDragExit(const juce::StringArray& files) override;                // clears the highlight
+    // Sets the sample path of the channel under the point, switches it to the sampler and names it after the file,
+    // without its extension. Ignores files the rack is not interested in and points outside the rows.
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+    [[nodiscard]] int dropTargetChannel() const; // -1 when nothing is dragged over a row
 
     using InstrumentTagHandler = std::function<void(int channel)>;
 
@@ -71,6 +86,9 @@ private:
     void renameChannel(int channel);                      // writes the typed name through the document
     void showChannelMenu(int channel);                    // opens channelMenu(channel) at the channel's name
     void refreshAddButton(const Project& project);        // enabled while a channel can still be added
+    [[nodiscard]] int rowHeight() const;                  // 0 until the rack is tall enough to lay out rows
+    [[nodiscard]] int channelAt(int y) const;             // the row at the height, or -1
+    void setDropTarget(int channel);                      // repaints when the highlighted row changes
 
     ProjectDocument& document_;
     Transport& transport_;
@@ -81,6 +99,7 @@ private:
     std::array<juce::Label, stepsPerPattern> stepNumbers_;
     juce::TextButton addChannel_{"+ Add channel"};
     int highlightedStep_ = -1;
+    int dropTarget_ = -1;
 
     JUCE_LEAK_DETECTOR(ChannelRack)
 };

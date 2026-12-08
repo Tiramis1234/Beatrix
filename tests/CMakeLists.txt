@@ -48,6 +48,7 @@ add_executable(beatrix_gui_tests
     gui/AudioSettingsTests.cpp
     gui/ChannelEditTests.cpp
     gui/ChannelRackChannelsTests.cpp
+    gui/ChannelRackDropTests.cpp
     gui/ChannelRackTests.cpp
     gui/EditorTextTests.cpp
     gui/ExportWavTests.cpp

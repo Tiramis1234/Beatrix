@@ -36,6 +36,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Mixer peak meters, clip indicator               | Done     | #40             | `PeakMeter`, `LevelMeter`, `LevelMonitor`; every strip and the transport bar show a stereo meter, the master has a clip lamp, see [ADR-0040](adr/0040-peak-meters-and-clip-indicator.md) |
 | GUI         | Instrument editor, channel preview              | Done     | #43             | `InstrumentEditor`, `SamplerEditor`, `SynthEditor`, `Engine::previewChannel`, see [app](modules/app.md) and [ADR-0037](adr/0037-instrument-editor-and-channel-preview.md) |
 | GUI         | Clear a channel's steps                         | Done     | #112            | `Clear steps` in the menu of a channel name, `Pattern::clear`, see [ADR-0048](adr/0048-clear-a-channels-steps.md) |
+| GUI         | Drop a sample file on a channel row             | Done     | #114            | `ChannelRack` as a `FileDragAndDropTarget`; sets the sample path, the sampler and the name, see [ADR-0054](adr/0054-drop-a-sample-on-a-channel-row.md) |
 | GUI         | Rename channels                                 | Done     | #44             | Double-click the name in `ChannelRack`, see [ADR-0036](adr/0036-renaming-channels-in-the-rack.md) |
 | GUI         | Add and remove channels                         | Done     | #117            | `+ Add channel` under the last row, `Remove channel` in the menu of a channel name, see [app](modules/app.md) and [ADR-0041](adr/0041-add-and-remove-channels-in-the-rack.md) |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |
@@ -58,7 +59,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click and opens the instrument editor from the `SMP` / `SYN` tag; the transport bar has play, stop, tempo, the master meter, Audio settings, Export WAV and the project file name in grey monospace at its left edge (`untitled.btx` until the first save, with the file's full path as the tooltip).
+- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click, takes a sample file dropped on a row and opens the instrument editor from the `SMP` / `SYN` tag; the transport bar has play, stop, tempo, the master meter, Audio settings, Export WAV and the project file name in grey monospace at its left edge (`untitled.btx` until the first save, with the file's full path as the tooltip).
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
 - Ctrl+S and Ctrl+Shift+S do not work while an instrument editor window or a text editor (the tempo field while typing) has focus. Ctrl+O has the same limit. Closing and opening ask before dropping unsaved changes, and the window title ends with `*` while there are some (#116).
 - The synth view of the instrument editor edits the envelope, cutoff and resonance, but the synth does not apply them yet; it plays its waveform, note and gain.
