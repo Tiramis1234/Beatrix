@@ -17,7 +17,7 @@ Runs the same checks as the pre-push hook and CI, so a branch is green before it
 | -------------------- | ------------------------------------ | ------------------------------------------------------------ |
 | `beatrix_tests`      | `tests/unit/`, `tests/regression/`   | Unit and regression tests for `model` and `engine` (Catch2)  |
 | `beatrix_gui_tests`  | `tests/gui/`                         | Component tests for `beatrix_gui`; own `main` starts the JUCE GUI |
-| `beatrix_e2e_tests`  | `tests/e2e/`                         | Offline pattern render (#60); CTest label `e2e`. Golden WAV comparison is #48 |
+| `beatrix_e2e_tests`  | `tests/e2e/`                         | Offline pattern render (#60) and the golden WAV render of `golden.btx` (#48); CTest label `e2e` |
 | `beatrix_realtime_tests` | `tests/realtime/`                | No allocations on the audio thread: `Engine::render` and the `AudioHost` callback under a `RealtimeGuard`; replaces the global `operator new`, own `main` starts JUCE; CTest label `realtime` ([ADR-0052](../adr/0052-realtime-allocation-tests.md)) |
 
 New test files must be added to `tests/CMakeLists.txt`; test names are `snake_case` behaviour names.
@@ -97,6 +97,14 @@ New test files must be added to `tests/CMakeLists.txt`; test names are `snake_ca
    clang-format --dry-run --Werror <files>
    clang-tidy -p build/linux-debug <files>
    ```
+
+7. **Regenerate the golden WAV** only after a change that is meant to alter the sound (synth, mixer, exporter, kit, project format). The golden render test fails until you do, and it never writes the file itself.
+
+   ```bash
+   scripts/render-golden.sh
+   ```
+
+   Commit `tests/e2e/golden/golden.wav` with the reason in the pull request ([ADR-0053](../adr/0053-golden-wav-render-test.md)). The tolerance is in `tests/e2e/GoldenRender.h`.
 
 ## Verify
 
