@@ -302,15 +302,16 @@ void ChannelRack::filesDropped(const juce::StringArray& files, int /*x*/, int y)
     const juce::File file(files[0]);
     const auto& path = file.getFullPathName();
     const auto name = file.getFileNameWithoutExtension();
-    modifyChannel(document_, channel,
-                  [&path, &name](Channel& model)
-                  {
-                      auto sampler = model.sampler();
-                      sampler.samplePath = path;
-                      model.setSampler(sampler);
-                      model.setInstrument(InstrumentType::sampler);
-                      model.setName(name);
-                  });
+    // Named, not a temporary, so Mull removes the call rather than the function's destructor.
+    const std::function<void(Channel&)> loadSample = [&path, &name](Channel& model)
+    {
+        auto sampler = model.sampler();
+        sampler.samplePath = path;
+        model.setSampler(sampler);
+        model.setInstrument(InstrumentType::sampler);
+        model.setName(name);
+    };
+    modifyChannel(document_, channel, loadSample);
 }
 
 int ChannelRack::dropTargetChannel() const

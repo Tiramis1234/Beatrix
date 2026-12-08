@@ -284,3 +284,49 @@ TEST_CASE("a_rack_without_a_size_takes_no_drop")
     rack.filesDropped(files, 10, 60);
     CHECK(fixture.document.project() == before);
 }
+
+TEST_CASE("dropping_on_the_first_row_sets_its_sample")
+{
+    DropFixture fixture;
+    const auto path = samplePath("kick.wav");
+
+    drop(fixture.rack, juce::StringArray(path), pointOnRow(fixture.rack, 0));
+
+    CHECK(fixture.document.project().channel(0).sampler().samplePath == path);
+    CHECK(fixture.document.project().channel(0).name() == "kick");
+}
+
+TEST_CASE("the_first_row_is_highlighted_from_its_top_edge")
+{
+    DropFixture fixture;
+    auto& rack = fixture.rack;
+    const juce::StringArray files(samplePath("kick.wav"));
+    const auto x = pointOnRow(rack, 0).x;
+    const auto top = rack.channelName(0).getY(); // the first row starts right under the header
+
+    rack.fileDragEnter(files, x, top - 1);
+    CHECK(rack.dropTargetChannel() == -1);
+    rack.fileDragMove(files, x, top);
+    CHECK(rack.dropTargetChannel() == 0);
+    CHECK(pixelLeftOfRow(rack, 0).getAlpha() > 0);
+}
+
+TEST_CASE("the_highlight_fills_the_row_in_the_accent_colour")
+{
+    DropFixture fixture;
+    auto& rack = fixture.rack;
+    const auto onRow1 = pointOnRow(rack, 1);
+    rack.fileDragEnter(juce::StringArray(samplePath("kick.wav")), onRow1.x, onRow1.y);
+
+    const auto image = rack.createComponentSnapshot(rack.getLocalBounds(), false, 1.0F);
+    // Both ends of the row, outside the label column and the cells, so only the highlight paints there.
+    for (const int x : {5, rack.getWidth() - 5})
+    {
+        INFO("x " << x);
+        const auto pixel = image.getPixelAt(x, onRow1.y);
+        CHECK(pixel.getAlpha() > 0);
+        // The pink accent: red well above blue, and blue above green.
+        CHECK(pixel.getRed() > pixel.getBlue());
+        CHECK(pixel.getBlue() > pixel.getGreen());
+    }
+}
