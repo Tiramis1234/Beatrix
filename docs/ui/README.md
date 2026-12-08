@@ -10,6 +10,8 @@ Six bars are the rhythm pulse; the tallest, pink one is the accent on step 1. Sh
 
 `logo-banner.png`, used in the root README, is the dark panel cropped from `logo.png`.
 
+The app embeds the mark from [`assets/images/LogoMark.png`](../../assets/images/LogoMark.png), a 256×256 PNG with a transparent background rendered from the mark's SVG in [`transport.dc.html`](source/transport.dc.html). It is the window, taskbar and executable icon (ADR-0055).
+
 ## Main Window
 
 ![Main window](main-window.png)
@@ -22,7 +24,7 @@ One window in three areas, top to bottom: transport bar, channel rack, mixer. Th
 
 Top row stopped, bottom row playing.
 
-- Logo and the current project file name (`untitled.btx` until saved).
+- Logo and the current project file name (`untitled.btx` until saved). When the window is too narrow for both at full width, the word "beatrix" and its separator line are hidden and only the mark stays.
 - Stop (returns to step 1) and Play; Play turns pink while playing.
 - Step counter `NN / 16`.
 - Tempo with −/+ buttons, 40–300 BPM in 0.1 BPM steps.
