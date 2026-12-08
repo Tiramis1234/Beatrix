@@ -62,3 +62,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0052](0052-realtime-allocation-tests.md)                 | Real-time allocation tests           | Accepted |
 | [0053](0053-golden-wav-render-test.md)                    | The golden WAV render test           | Accepted |
 | [0054](0054-drop-a-sample-on-a-channel-row.md)            | Drop a sample file on a channel row  | Accepted |
+| [0055](0055-embedded-logo-mark.md)                        | The embedded logo mark               | Accepted |
