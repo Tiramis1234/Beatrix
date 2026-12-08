@@ -1,4 +1,5 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/Logo.h>
 #include <beatrix/gui/TransportBar.h>
 #include <beatrix/model/Pattern.h>
 
@@ -27,6 +28,16 @@ const juce::String exportWavId{"exportWav"};
 const juce::String projectFileNameId{"projectFileName"};
 const juce::String untitledFileName{"untitled.btx"};
 constexpr int projectFileNameWidth = 160;
+// The logo at the left edge, as in the mockup: the mark, "beatrix" and a line before the file name.
+const juce::String logoId{"logo"};
+const juce::String wordmarkId{"wordmark"};
+const juce::String wordmarkText{"beatrix"};
+constexpr int logoSize = 30;
+constexpr int wordmarkGap = 10;
+constexpr int wordmarkWidth = 76;
+constexpr float wordmarkFontHeight = 21.0F;
+constexpr int separatorWidth = 1;
+constexpr int separatorHeight = 28;
 constexpr float projectFileNameFontHeight = 12.0F;
 constexpr int masterMeterWidth = 116;
 constexpr int masterMeterHeight = 24;
@@ -159,7 +170,21 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     };
     addAndMakeVisible(exportWav_);
 
-    // Grey monospace at the left edge, as in the mockup, where the logo (#113) will sit before it.
+    logo_.setComponentID(logoId);
+    logo_.setImage(logoImage(), juce::RectanglePlacement::centred);
+    logo_.setInterceptsMouseClicks(false, false);
+    addAndMakeVisible(logo_);
+
+    wordmark_.setComponentID(wordmarkId);
+    wordmark_.setText(wordmarkText, juce::dontSendNotification);
+    const juce::Font wordmarkFont(
+        juce::FontOptions(BeatrixLookAndFeel::uiFontName, wordmarkFontHeight, juce::Font::bold));
+    wordmark_.setFont(wordmarkFont);
+    wordmark_.setColour(juce::Label::textColourId, colours::cream);
+    wordmark_.setBorderSize({});
+    addChildComponent(wordmark_);
+
+    // Grey monospace right of the logo, as in the mockup.
     projectFileName_.setComponentID(projectFileNameId);
     projectFileName_.setColour(juce::Label::textColourId, colours::muted);
     // Named, like the texts below, so that no call takes a temporary Mull cannot remove (see ExportWavPanel.cpp).
@@ -226,6 +251,8 @@ void TransportBar::paint(juce::Graphics& g)
         g.setColour(colours::line);
         g.drawRoundedRectangle(panel.toFloat().reduced(0.5F), cornerSize, 1.0F);
     }
+    g.setColour(colours::line);
+    g.fillRect(logoSeparator_);
 }
 
 void TransportBar::resized()
@@ -244,6 +271,20 @@ void TransportBar::resized()
     // Stop, Play, the counter and the tempo with their gaps, the gap before the file name and the one after the tempo.
     const int controlsWidth =
         (buttonSize * 2) + gap + (gap * 2) + counterWidth + (gap * 2) + tempoPanelWidth + (gap * 2 * 2);
+    // The mark always shows; "beatrix" and its line only once the file name has its full width beside them.
+    logo_.setBounds(area.removeFromLeft(logoSize).withSizeKeepingCentre(logoSize, logoSize));
+    const int wordmarkAreaWidth = wordmarkGap + wordmarkWidth + (gap * 2) + separatorWidth;
+    const bool showWordmark = area.getWidth() - (gap * 2) - controlsWidth >= wordmarkAreaWidth + projectFileNameWidth;
+    wordmark_.setVisible(showWordmark);
+    logoSeparator_ = {};
+    if (showWordmark)
+    {
+        area.removeFromLeft(wordmarkGap);
+        wordmark_.setBounds(area.removeFromLeft(wordmarkWidth));
+        area.removeFromLeft(gap * 2);
+        logoSeparator_ = area.removeFromLeft(separatorWidth).withSizeKeepingCentre(separatorWidth, separatorHeight);
+    }
+    area.removeFromLeft(gap * 2);
     const int fileNameWidth = juce::jlimit(0, projectFileNameWidth, area.getWidth() - controlsWidth);
     projectFileName_.setBounds(area.removeFromLeft(fileNameWidth));
     area.removeFromLeft(gap * 2);

@@ -64,6 +64,9 @@ private:
     Transport& transport_;
     juce::Rectangle<int> counterPanel_; // rounded boxes behind the counter and the tempo, as in the mockup
     juce::Rectangle<int> tempoPanel_;
+    juce::Rectangle<int> logoSeparator_; // the line between "beatrix" and the file name; empty while it is hidden
+    juce::ImageComponent logo_;
+    juce::Label wordmark_;
     IconButton stop_;
     IconButton play_;
     juce::Label stepCaption_;

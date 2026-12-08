@@ -2,6 +2,7 @@
 #include <beatrix/gui/AudioSettings.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ExportWavPanel.h>
+#include <beatrix/gui/Logo.h>
 #include <beatrix/gui/MainComponent.h>
 #include <beatrix/gui/UnsavedChanges.h>
 #include <beatrix/gui/WindowState.h>
@@ -160,6 +161,8 @@ public:
         auto* mainComponent = content.get();
 
         setUsingNativeTitleBar(true);
+        // The title bar and the taskbar show the logo mark; the build sets the same image as the app's file icon.
+        setIcon(logoImage());
         setContentOwned(content.release(), true);
         setConstrainer(&mainComponent->boundsConstrainer());
         setResizable(true, true);
