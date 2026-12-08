@@ -28,15 +28,16 @@ void ChannelRack::filesDropped(const juce::StringArray& files, int /*x*/, int y)
     const juce::File file(files[0]);
     const auto& path = file.getFullPathName();
     const auto name = file.getFileNameWithoutExtension();
-    modifyChannel(document_, channel,
-                  [&path, &name](Channel& model)
-                  {
-                      auto sampler = model.sampler();
-                      sampler.samplePath = path;
-                      model.setSampler(sampler);
-                      model.setInstrument(InstrumentType::sampler);
-                      model.setName(name);
-                  });
+    // Named, not a temporary, so Mull removes the call rather than the function's destructor.
+    const std::function<void(Channel&)> loadSample = [&path, &name](Channel& model)
+    {
+        auto sampler = model.sampler();
+        sampler.samplePath = path;
+        model.setSampler(sampler);
+        model.setInstrument(InstrumentType::sampler);
+        model.setName(name);
+    };
+    modifyChannel(document_, channel, loadSample);
 }
 ```
 
@@ -44,3 +45,4 @@ void ChannelRack::filesDropped(const juce::StringArray& files, int /*x*/, int y)
 
 - Renaming the channel goes beyond the issue's acceptance criteria; it was proposed in a comment on #114.
 - Mutation testing and the Linux coverage gate run in CI; locally only the Windows build and tests ran.
+- The first CI mutation run scored 87% with 8 survivors. Tests for the first row, the top edge of the rows and the highlight colour and width killed five of them (checked by applying each by hand), and naming the `std::function` passed to `modifyChannel` removes the Mull artefact seen in #104 and #112. The `<=` in `rowHeight()` is equivalent and the `repaint()` in `setDropTarget` cannot be observed without a window.
