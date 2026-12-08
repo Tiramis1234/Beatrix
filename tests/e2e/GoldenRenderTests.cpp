@@ -25,7 +25,8 @@ beatrix::Project loadGoldenProject()
     auto loaded = loadProjectFile(goldenProject);
     INFO(loaded.error);
     REQUIRE(loaded.project.has_value());
-    return loaded.project.value();
+    // The REQUIRE above has stopped the test if the project is missing; value_or keeps clang-tidy from asking again.
+    return loaded.project.value_or(beatrix::Project{});
 }
 
 juce::AudioBuffer<float> constantBuffer(int channels, int samples, float level)
