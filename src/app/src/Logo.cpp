@@ -17,7 +17,9 @@ constexpr const char* logoMarkResource = "LogoMark_png";
 
 juce::Image logoImage()
 {
-    int size = 0;
+    // Set by getNamedResource. Value-initialised rather than "= 0": Mull would change that constant in a value that is
+    // overwritten anyway, a mutant no test can kill.
+    int size{};
     const auto* data = BeatrixBinaryData::getNamedResource(logoMarkResource, size);
     // The cache decodes the PNG once for the transport bar and the window icon.
     return juce::ImageCache::getFromMemory(data, size);

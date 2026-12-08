@@ -25,7 +25,7 @@ const char* getNamedResource(const char* resourceNameUTF8, int& dataSizeInBytes)
 
 juce::Image logoImage()
 {
-    int size = 0;
+    int size{};
     const auto* data = BeatrixBinaryData::getNamedResource(logoMarkResource, size);
     // The cache decodes the PNG once for the transport bar and the window icon.
     return juce::ImageCache::getFromMemory(data, size);

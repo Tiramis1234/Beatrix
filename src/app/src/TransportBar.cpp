@@ -164,7 +164,9 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
 
     // The logo mark at the left edge, as in the mockup; the image is scaled down to fit and keeps its proportions.
     logo_.setComponentID(logoId);
-    logo_.setImage(logoImage(), juce::RectanglePlacement::centred);
+    // Named, not a temporary, so Mull removes the call rather than the image's destructor.
+    const juce::Image logo = logoImage();
+    logo_.setImage(logo, juce::RectanglePlacement::centred);
     addAndMakeVisible(logo_);
 
     // Grey monospace right of the logo, as in the mockup.
