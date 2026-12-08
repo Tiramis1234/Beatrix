@@ -88,25 +88,70 @@ juce::Colour pixelLeftOfRow(beatrix::ChannelRack& rack, int channel)
     const auto image = rack.createComponentSnapshot(rack.getLocalBounds(), false, 1.0F);
     return image.getPixelAt(5, pointOnRow(rack, channel).y);
 }
+
+void checkDropSetsThePath(const juce::String& fileName)
+{
+    INFO(fileName);
+    DropFixture fixture;
+    const auto path = samplePath(fileName);
+
+    REQUIRE(fixture.rack.isInterestedInFileDrag(juce::StringArray(path)));
+    drop(fixture.rack, juce::StringArray(path), pointOnRow(fixture.rack, 1));
+
+    const auto& project = fixture.document.project();
+    CHECK(project.channel(1).sampler().samplePath == path);
+    CHECK(project.channel(1).sampler().gainDb == -3.0F);
+    // The other channels keep their samples.
+    CHECK(project.channel(0).sampler().samplePath == "old.wav");
+    CHECK(project.channel(3).sampler().samplePath == "old.wav");
+}
+
+// Entering over row 1 highlights it, then the highlight follows the cursor to the first, the last and row 2.
+void checkHighlightFollowsTheCursor(beatrix::ChannelRack& rack, const juce::StringArray& files)
+{
+    const auto onRow1 = pointOnRow(rack, 1);
+    rack.fileDragEnter(files, onRow1.x, onRow1.y);
+    CHECK(rack.dropTargetChannel() == 1);
+    CHECK(pixelLeftOfRow(rack, 1).getAlpha() > 0);
+    CHECK(pixelLeftOfRow(rack, 0).getAlpha() == 0);
+
+    for (const int channel : {0, 3, 2})
+    {
+        const auto onRow = pointOnRow(rack, channel);
+        rack.fileDragMove(files, onRow.x, onRow.y);
+        CHECK(rack.dropTargetChannel() == channel);
+    }
+    CHECK(pixelLeftOfRow(rack, 2).getAlpha() > 0);
+    CHECK(pixelLeftOfRow(rack, 1).getAlpha() == 0);
+}
+
+void checkNoHighlightOverHeaderOrFooter(beatrix::ChannelRack& rack, const juce::StringArray& files)
+{
+    const auto x = pointOnRow(rack, 1).x;
+    rack.fileDragMove(files, x, headerY());
+    CHECK(rack.dropTargetChannel() == -1);
+    rack.fileDragMove(files, x, footerY(rack));
+    CHECK(rack.dropTargetChannel() == -1);
+}
+
+void checkExitAndDropClearTheHighlight(beatrix::ChannelRack& rack, const juce::StringArray& files)
+{
+    const auto onRow1 = pointOnRow(rack, 1);
+    rack.fileDragMove(files, onRow1.x, onRow1.y);
+    rack.fileDragExit(files);
+    CHECK(rack.dropTargetChannel() == -1);
+    CHECK(pixelLeftOfRow(rack, 1).getAlpha() == 0);
+
+    drop(rack, files, onRow1);
+    CHECK(rack.dropTargetChannel() == -1);
+}
 } // namespace
 
 TEST_CASE("dropping_a_wav_sets_the_sample_path")
 {
     for (const juce::String fileName : {"kick.wav", "pad.aiff", "hat.aif", "snare.flac", "LOUD.WAV", "Clap.Flac"})
     {
-        INFO(fileName);
-        DropFixture fixture;
-        const auto path = samplePath(fileName);
-
-        REQUIRE(fixture.rack.isInterestedInFileDrag(juce::StringArray(path)));
-        drop(fixture.rack, juce::StringArray(path), pointOnRow(fixture.rack, 1));
-
-        const auto& project = fixture.document.project();
-        CHECK(project.channel(1).sampler().samplePath == path);
-        CHECK(project.channel(1).sampler().gainDb == -3.0F);
-        // The other channels keep their samples.
-        CHECK(project.channel(0).sampler().samplePath == "old.wav");
-        CHECK(project.channel(3).sampler().samplePath == "old.wav");
+        checkDropSetsThePath(fileName);
     }
 }
 
@@ -192,37 +237,9 @@ TEST_CASE("row_under_the_drag_is_highlighted")
     CHECK(rack.dropTargetChannel() == -1);
     CHECK(pixelLeftOfRow(rack, 1).getAlpha() == 0);
 
-    const auto onRow1 = pointOnRow(rack, 1);
-    rack.fileDragEnter(files, onRow1.x, onRow1.y);
-    CHECK(rack.dropTargetChannel() == 1);
-    CHECK(pixelLeftOfRow(rack, 1).getAlpha() > 0);
-    CHECK(pixelLeftOfRow(rack, 0).getAlpha() == 0);
-
-    // The highlight follows the cursor from row to row, to the first and the last.
-    for (const int channel : {0, 3, 2})
-    {
-        const auto onRow = pointOnRow(rack, channel);
-        rack.fileDragMove(files, onRow.x, onRow.y);
-        CHECK(rack.dropTargetChannel() == channel);
-    }
-    CHECK(pixelLeftOfRow(rack, 2).getAlpha() > 0);
-    CHECK(pixelLeftOfRow(rack, 1).getAlpha() == 0);
-
-    // Over the header or the footer no row is highlighted.
-    rack.fileDragMove(files, onRow1.x, headerY());
-    CHECK(rack.dropTargetChannel() == -1);
-    rack.fileDragMove(files, onRow1.x, footerY(rack));
-    CHECK(rack.dropTargetChannel() == -1);
-
-    // Leaving the rack clears the highlight.
-    rack.fileDragMove(files, onRow1.x, onRow1.y);
-    rack.fileDragExit(files);
-    CHECK(rack.dropTargetChannel() == -1);
-    CHECK(pixelLeftOfRow(rack, 1).getAlpha() == 0);
-
-    // So does the drop.
-    drop(rack, files, onRow1);
-    CHECK(rack.dropTargetChannel() == -1);
+    checkHighlightFollowsTheCursor(rack, files);
+    checkNoHighlightOverHeaderOrFooter(rack, files);
+    checkExitAndDropClearTheHighlight(rack, files);
 }
 
 TEST_CASE("the_highlight_is_cleared_when_the_rows_are_rebuilt")

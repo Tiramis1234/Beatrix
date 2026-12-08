@@ -300,7 +300,7 @@ void ChannelRack::filesDropped(const juce::StringArray& files, int /*x*/, int y)
         return;
     }
     const juce::File file(files[0]);
-    const auto path = file.getFullPathName();
+    const auto& path = file.getFullPathName();
     const auto name = file.getFileNameWithoutExtension();
     modifyChannel(document_, channel,
                   [&path, &name](Channel& model)
