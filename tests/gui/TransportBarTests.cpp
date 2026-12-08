@@ -387,7 +387,7 @@ TEST_CASE("file_name_is_untitled_by_default")
     CHECK(bar.projectFileName() == "untitled.btx");
     CHECK(label.getText() == "untitled.btx");
     CHECK(label.getTooltip().isEmpty());
-    // As in the mockup: grey monospace, left of the Stop button where the logo will sit.
+    // As in the mockup: grey monospace, between the logo and the Stop button.
     CHECK(label.getFont().getTypefaceName() == beatrix::BeatrixLookAndFeel::monoFontName);
     CHECK(label.getFont().getHeight() == 12.0F);
     CHECK_FALSE(label.getFont().isBold());

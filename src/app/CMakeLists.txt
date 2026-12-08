@@ -7,10 +7,13 @@ set(beatrix_font_files
     ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/fonts/JetBrainsMonoRegular.ttf
     ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/fonts/JetBrainsMonoBold.ttf)
 
+# The logo mark of docs/ui, drawn in the transport bar and used as the window and app icon (ADR-0055).
+set(beatrix_logo_file ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/images/LogoMark.png)
+
 juce_add_binary_data(beatrix_binary_data
     HEADER_NAME BinaryData.h
     NAMESPACE BeatrixBinaryData
-    SOURCES ${beatrix_font_files})
+    SOURCES ${beatrix_font_files} ${beatrix_logo_file})
 
 add_library(gui STATIC
     src/AudioHost.cpp
@@ -24,6 +27,7 @@ add_library(gui STATIC
     src/InstrumentEditor.cpp
     src/LevelMeter.cpp
     src/LevelMonitor.cpp
+    src/Logo.cpp
     src/MainComponent.cpp
     src/MixerStrip.cpp
     src/MixerView.cpp
@@ -48,7 +52,9 @@ beatrix_enable_mutation(gui)
 
 juce_add_gui_app(app
     PRODUCT_NAME Beatrix
-    COMPANY_NAME Beatrix)
+    COMPANY_NAME Beatrix
+    ICON_BIG ${beatrix_logo_file}
+    ICON_SMALL ${beatrix_logo_file})
 
 target_sources(app PRIVATE Main.cpp)
 target_link_libraries(app PRIVATE beatrix::gui)
