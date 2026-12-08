@@ -82,15 +82,27 @@ beatrix_set_warnings(beatrix_gui_tests)
 # which needs a display (xvfb-run on headless Linux).
 catch_discover_tests(beatrix_gui_tests DISCOVERY_MODE PRE_TEST)
 
+# The golden render (#48): the test compares a render with tests/e2e/golden/, the tool writes those files.
+add_library(beatrix_golden STATIC e2e/GoldenRender.cpp)
+target_link_libraries(beatrix_golden PUBLIC beatrix::engine)
+beatrix_set_warnings(beatrix_golden)
+
 add_executable(beatrix_e2e_tests
+    e2e/GoldenRenderTests.cpp
     e2e/PlaybackRenderTests.cpp)
 
-target_link_libraries(beatrix_e2e_tests PRIVATE beatrix::engine Catch2::Catch2WithMain)
+target_link_libraries(beatrix_e2e_tests PRIVATE beatrix_golden beatrix::engine Catch2::Catch2WithMain)
+target_compile_definitions(beatrix_e2e_tests PRIVATE BEATRIX_E2E_DIR="${CMAKE_CURRENT_SOURCE_DIR}/e2e")
 
 beatrix_set_warnings(beatrix_e2e_tests)
 beatrix_enable_coverage(beatrix_e2e_tests)
 
 catch_discover_tests(beatrix_e2e_tests PROPERTIES LABELS e2e)
+
+# Writes the golden WAV from a project; run it through scripts/render-golden.sh, never from a test.
+add_executable(beatrix_render_golden e2e/RenderGolden.cpp)
+target_link_libraries(beatrix_render_golden PRIVATE beatrix_golden)
+beatrix_set_warnings(beatrix_render_golden)
 
 # Replaces the global operator new to count allocations on the audio thread (#120), so it is its own executable and
 # the other test binaries keep the standard allocator.

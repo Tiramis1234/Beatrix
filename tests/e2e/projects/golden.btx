@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "tempo": 150.0,
+  "master": { "volumeDb": -3.0, "pan": 0.0, "mute": false, "solo": false },
+  "channels": [
+    {
+      "name": "Kick",
+      "instrument": "sampler",
+      "steps": [true, false, false, false, true, false, false, false,
+                true, false, false, true, true, false, false, false],
+      "sampler": { "samplePath": "../../../assets/samples/kick.wav", "gainDb": 0.0 },
+      "synth": { "waveform": "saw", "attackMs": 5.0, "decayMs": 200.0, "sustain": 0.699999988079071,
+                 "releaseMs": 100.0, "cutoffHz": 5000.0, "resonance": 0.2000000029802322, "gainDb": 0.0, "note": 48 },
+      "mixer": { "volumeDb": 0.0, "pan": 0.0, "mute": false, "solo": false }
+    },
+    {
+      "name": "Snare",
+      "instrument": "sampler",
+      "steps": [false, false, false, false, true, false, false, false,
+                false, false, false, false, true, false, false, true],
+      "sampler": { "samplePath": "../../../assets/samples/snare.wav", "gainDb": -2.0 },
+      "synth": { "waveform": "saw", "attackMs": 5.0, "decayMs": 200.0, "sustain": 0.699999988079071,
+                 "releaseMs": 100.0, "cutoffHz": 5000.0, "resonance": 0.2000000029802322, "gainDb": 0.0, "note": 48 },
+      "mixer": { "volumeDb": -2.0, "pan": 0.25, "mute": false, "solo": false }
+    },
+    {
+      "name": "Closed hat",
+      "instrument": "sampler",
+      "steps": [true, false, true, false, true, false, true, false,
+                true, false, true, false, true, false, true, false],
+      "sampler": { "samplePath": "../../../assets/samples/closed-hat.wav", "gainDb": -4.0 },
+      "synth": { "waveform": "saw", "attackMs": 5.0, "decayMs": 200.0, "sustain": 0.699999988079071,
+                 "releaseMs": 100.0, "cutoffHz": 5000.0, "resonance": 0.2000000029802322, "gainDb": 0.0, "note": 48 },
+      "mixer": { "volumeDb": -4.0, "pan": -0.5, "mute": false, "solo": false }
+    },
+    {
+      "name": "Bass",
+      "instrument": "synth",
+      "steps": [true, false, false, false, false, false, true, false,
+                true, false, false, false, false, false, false, false],
+      "sampler": { "samplePath": "", "gainDb": 0.0 },
+      "synth": { "waveform": "square", "attackMs": 5.0, "decayMs": 250.0, "sustain": 0.4000000059604645,
+                 "releaseMs": 300.0, "cutoffHz": 900.0, "resonance": 0.30000001192092896, "gainDb": -6.0, "note": 36 },
+      "mixer": { "volumeDb": 0.0, "pan": 0.0, "mute": false, "solo": false }
+    },
+    {
+      "name": "Lead",
+      "instrument": "synth",
+      "steps": [false, false, true, false, false, false, false, true,
+                false, false, true, false, false, true, false, false],
+      "sampler": { "samplePath": "", "gainDb": 0.0 },
+      "synth": { "waveform": "saw", "attackMs": 10.0, "decayMs": 150.0, "sustain": 0.5,
+                 "releaseMs": 200.0, "cutoffHz": 3000.0, "resonance": 0.20000000298023224, "gainDb": -9.0, "note": 60 },
+      "mixer": { "volumeDb": -3.0, "pan": 0.5, "mute": false, "solo": false }
+    }
+  ]
+}
