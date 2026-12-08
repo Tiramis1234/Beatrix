@@ -1,5 +1,7 @@
 #include <beatrix/gui/BeatrixLookAndFeel.h>
+#include <beatrix/gui/ChannelEdit.h>
 #include <beatrix/gui/ChannelRack.h>
+#include <beatrix/model/Channel.h>
 
 #include <functional>
 #include <memory>
@@ -32,6 +34,9 @@ constexpr float tagCornerSize = 4.0F;
 constexpr float titleFontHeight = 14.0F;
 constexpr float patternFontHeight = 11.0F;
 constexpr int refreshRateHz = 30;
+constexpr float dropHighlightAlpha = 0.15F;
+// The audio files a channel's sampler loads (SampleLoader); hasFileExtension ignores the letter case.
+constexpr const char* supportedSampleExtensions = "wav;aiff;aif;flac";
 
 // The playhead moves on the audio thread, so the GUI polls it. Anything outside the pattern is no highlight.
 int highlightedStepOf(const Transport& transport)
@@ -254,6 +259,98 @@ juce::PopupMenu ChannelRack::channelMenu(int channel)
     return menu;
 }
 
+void ChannelRack::paint(juce::Graphics& g)
+{
+    if (dropTarget_ < 0)
+    {
+        return;
+    }
+    // The whole row, from edge to edge, so the label column and the cells read as one target.
+    const auto height = rowHeight();
+    g.setColour(colours::accent.withAlpha(dropHighlightAlpha));
+    g.fillRect(0, headerHeight + (dropTarget_ * height), getWidth(), height);
+}
+
+bool ChannelRack::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    return files.size() == 1 && juce::File(files[0]).hasFileExtension(supportedSampleExtensions);
+}
+
+void ChannelRack::fileDragEnter(const juce::StringArray& files, int /*x*/, int y)
+{
+    setDropTarget(isInterestedInFileDrag(files) ? channelAt(y) : -1);
+}
+
+void ChannelRack::fileDragMove(const juce::StringArray& files, int x, int y)
+{
+    fileDragEnter(files, x, y);
+}
+
+void ChannelRack::fileDragExit(const juce::StringArray& /*files*/)
+{
+    setDropTarget(-1);
+}
+
+void ChannelRack::filesDropped(const juce::StringArray& files, int /*x*/, int y)
+{
+    setDropTarget(-1);
+    const int channel = isInterestedInFileDrag(files) ? channelAt(y) : -1;
+    if (channel < 0)
+    {
+        return;
+    }
+    const juce::File file(files[0]);
+    const auto path = file.getFullPathName();
+    const auto name = file.getFileNameWithoutExtension();
+    modifyChannel(document_, channel,
+                  [&path, &name](Channel& model)
+                  {
+                      auto sampler = model.sampler();
+                      sampler.samplePath = path;
+                      model.setSampler(sampler);
+                      model.setInstrument(InstrumentType::sampler);
+                      model.setName(name);
+                  });
+}
+
+int ChannelRack::dropTargetChannel() const
+{
+    return dropTarget_;
+}
+
+int ChannelRack::rowHeight() const
+{
+    // At construction the rack has no size yet; the layout follows with the first resize.
+    if (getHeight() <= headerHeight + footerHeight)
+    {
+        return 0;
+    }
+    const auto rows = static_cast<int>(rows_.size());
+    jassert(rows > 0); // a Project always has a channel, but the division relies on it
+    return (getHeight() - headerHeight - footerHeight) / rows;
+}
+
+int ChannelRack::channelAt(int y) const
+{
+    const auto height = rowHeight();
+    if (height == 0 || y < headerHeight)
+    {
+        return -1;
+    }
+    const auto channel = (y - headerHeight) / height;
+    return channel < static_cast<int>(rows_.size()) ? channel : -1;
+}
+
+void ChannelRack::setDropTarget(int channel)
+{
+    if (channel == dropTarget_)
+    {
+        return;
+    }
+    dropTarget_ = channel;
+    repaint();
+}
+
 void ChannelRack::resized()
 {
     auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
@@ -261,16 +358,14 @@ void ChannelRack::resized()
     title_.setBounds(labelColumn.withHeight(patternRowHeight));      // on one line with the pattern label
     patternLabel_.setBounds(stepsArea.withHeight(patternRowHeight)); // over the step numbers, ending with the grid
 
-    // At construction the rack has no size yet; the layout follows with the first resize.
-    if (getHeight() <= headerHeight + footerHeight)
+    const auto height = rowHeight();
+    if (height == 0)
     {
         return;
     }
 
     const auto rows = static_cast<int>(rows_.size());
-    jassert(rows > 0); // a Project always has a channel, but the division below relies on it
     const auto available = stepsArea.getWidth() - gapsWidth();
-    const auto rowHeight = (getHeight() - headerHeight - footerHeight) / rows;
 
     // Share the width available to the cells across the 16 columns, so the last cell ends at the padding.
     std::array<int, stepsPerPattern> lefts{};
@@ -295,10 +390,10 @@ void ChannelRack::resized()
 
     for (int channel = 0; channel < rows; ++channel)
     {
-        const auto rowTop = headerHeight + (channel * rowHeight);
+        const auto rowTop = headerHeight + (channel * height);
         auto& row = rows_[static_cast<std::size_t>(channel)];
 
-        auto labels = labelColumn.withY(rowTop).withHeight(rowHeight);
+        auto labels = labelColumn.withY(rowTop).withHeight(height);
         row.number->setBounds(labels.removeFromLeft(numberWidth));
         labels.removeFromLeft(numberGap);
         row.tag->setBounds(labels.removeFromRight(tagWidth).withSizeKeepingCentre(tagWidth, tagHeight));
@@ -309,12 +404,12 @@ void ChannelRack::resized()
         {
             const auto index = static_cast<std::size_t>(step);
             row.cells.at(index)->setBounds(lefts.at(index), rowTop + cellMarginY, widths.at(index),
-                                           rowHeight - (cellMarginY * 2));
+                                           height - (cellMarginY * 2));
         }
     }
 
     // The button sits under the last row, at the left of the label column, in the space the rows leave.
-    const auto rowsBottom = headerHeight + (rows * rowHeight);
+    const auto rowsBottom = headerHeight + (rows * height);
     auto footer = labelColumn.withY(rowsBottom).withHeight(getHeight() - rowsBottom);
     addChannel_.setBounds(footer.removeFromLeft(addButtonWidth).withSizeKeepingCentre(addButtonWidth, addButtonHeight));
 }
@@ -407,6 +502,7 @@ void ChannelRack::refreshAddButton(const Project& project)
 
 void ChannelRack::rebuildRows(const Project& project)
 {
+    setDropTarget(-1); // the highlighted row may be gone
     rows_.clear();
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
