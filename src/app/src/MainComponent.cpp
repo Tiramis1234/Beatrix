@@ -79,15 +79,12 @@ MainComponent::MainComponent()
 
     commandManager_.registerAllCommandsForTarget(this);
     commandManager_.setFirstCommandTarget(this);
+    // The menu is built afresh each time it opens, so the menu bar does not need to watch the manager.
     addKeyListener(commandManager_.getKeyMappings());
-    setApplicationCommandManagerToWatch(&commandManager_);
 }
 
 MainComponent::~MainComponent()
 {
-    setApplicationCommandManagerToWatch(nullptr);
-    removeKeyListener(commandManager_.getKeyMappings());
-    commandManager_.setFirstCommandTarget(nullptr);
     document_.removeListener(this);
 }
 
