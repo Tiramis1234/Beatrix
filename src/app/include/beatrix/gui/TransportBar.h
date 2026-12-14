@@ -31,11 +31,6 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
 
-    // Called by the Audio settings button; the button does nothing without one.
-    void setAudioSettingsHandler(std::function<void()> handler);
-    // Called by the Export WAV button; the button does nothing without one.
-    void setExportHandler(std::function<void()> handler);
-
     // Shows the project's file name with its extension and its full path as the tooltip; an empty File shows
     // "untitled.btx" without a tooltip.
     void setProjectFileName(const juce::File& file);
@@ -76,10 +71,6 @@ private:
     LevelMeter masterMeter_{LevelMeter::Orientation::horizontal, colours::accent};
     juce::Label masterCaption_;
     LevelMonitor* levelMonitor_ = nullptr;
-    juce::TextButton audioSettings_{"Audio settings"};
-    std::function<void()> audioSettingsHandler_;
-    juce::TextButton exportWav_{"Export WAV"};
-    std::function<void()> exportHandler_;
     juce::Label projectFileName_;
 
     JUCE_LEAK_DETECTOR(TransportBar)

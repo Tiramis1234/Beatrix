@@ -94,13 +94,19 @@ struct OpenFixture
 };
 
 const juce::KeyPress ctrlO{'o', juce::ModifierKeys::commandModifier, 0};
+
+// A key press as the main component's key mappings receive it from the window.
+bool press(beatrix::MainComponent& main, const juce::KeyPress& key)
+{
+    return main.commandManager().getKeyMappings()->keyPressed(key, &main);
+}
 } // namespace
 
 TEST_CASE("ctrl_o_opens_the_chosen_project")
 {
     OpenFixture fixture;
 
-    CHECK(fixture.main.keyPressed(ctrlO));
+    CHECK(press(fixture.main, ctrlO));
     CHECK(fixture.dialogs == 1);
     fixture.answer(songFile());
 

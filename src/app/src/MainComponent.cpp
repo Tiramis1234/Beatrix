@@ -24,10 +24,7 @@ std::unique_ptr<juce::InputStream> openFile(const juce::String& path)
 }
 
 constexpr const char* projectFileExtension = "btx";
-// commandModifier is Ctrl on Windows and Linux, Cmd on macOS.
-const juce::KeyPress saveKey{'s', juce::ModifierKeys::commandModifier, 0};
-const juce::KeyPress openKey{'o', juce::ModifierKeys::commandModifier, 0};
-const juce::KeyPress saveAsKey{'s', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0};
+const juce::StringArray menuNames{"File", "Edit", "View", "Help"};
 
 constexpr int editorWidth = 920;
 constexpr int editorHeight = 680;
@@ -79,10 +76,18 @@ MainComponent::MainComponent()
     addAndMakeVisible(channelRack_);
     addAndMakeVisible(mixerView_);
     document_.addListener(this);
+
+    commandManager_.registerAllCommandsForTarget(this);
+    commandManager_.setFirstCommandTarget(this);
+    addKeyListener(commandManager_.getKeyMappings());
+    setApplicationCommandManagerToWatch(&commandManager_);
 }
 
 MainComponent::~MainComponent()
 {
+    setApplicationCommandManagerToWatch(nullptr);
+    removeKeyListener(commandManager_.getKeyMappings());
+    commandManager_.setFirstCommandTarget(nullptr);
     document_.removeListener(this);
 }
 
@@ -136,6 +141,7 @@ void MainComponent::openInstrumentEditor(int channel)
         auto editor = std::make_unique<InstrumentEditor>(document_, channel, engineTransport_);
         editor->setSize(editorWidth, editorHeight);
         window->setContentOwned(editor.release(), true);
+        window->addKeyListener(commandManager_.getKeyMappings()); // the shortcuts work in the editor too
         window->centreWithSize(window->getWidth(), window->getHeight());
         window->setVisible(true);
     }
@@ -289,16 +295,7 @@ void MainComponent::openProjectFrom(const juce::File& file)
         return;
     }
 
-    // The editors belong to channels of the old project.
-    for (auto& window : editorWindows_)
-    {
-        window.reset();
-    }
-    document_.replace(std::move(*loaded.project));
-    // A path the old project also had would otherwise keep the audio read before.
-    sampleManager_.reloadAll();
-    projectFile_ = file;
-    transportBar_.setProjectFileName(file);
+    useProject(std::move(*loaded.project), file);
 
     if (!loaded.warnings.isEmpty() && openWarningHandler_)
     {
@@ -314,24 +311,143 @@ void MainComponent::reportOpenError(const juce::File& file, const juce::String& 
     }
 }
 
-bool MainComponent::keyPressed(const juce::KeyPress& key)
+void MainComponent::useProject(Project&& project, const juce::File& file)
 {
-    if (key == openKey)
+    // The editors belong to channels of the old project.
+    for (auto& window : editorWindows_)
     {
+        window.reset();
+    }
+    document_.replace(std::move(project));
+    // A path the old project also had would otherwise keep the audio read before.
+    sampleManager_.reloadAll();
+    projectFile_ = file;
+    transportBar_.setProjectFileName(file);
+}
+
+void MainComponent::newProject()
+{
+    if (!newProjectFactory_)
+    {
+        return;
+    }
+    const juce::Component::SafePointer<MainComponent> safeThis(this);
+    const std::function<void()> start = [safeThis]
+    {
+        if (safeThis != nullptr)
+        {
+            const juce::File untitled;
+            safeThis->useProject(safeThis->newProjectFactory_(), untitled);
+        }
+    };
+    confirmUnsaved(start);
+}
+
+juce::ApplicationCommandManager& MainComponent::commandManager()
+{
+    return commandManager_;
+}
+
+void MainComponent::setNewProjectFactory(const ProjectFactory& factory)
+{
+    newProjectFactory_ = factory;
+}
+
+void MainComponent::setExportHandler(const std::function<void()>& handler)
+{
+    exportHandler_ = handler;
+}
+
+void MainComponent::setAudioSettingsHandler(const std::function<void()>& handler)
+{
+    audioSettingsHandler_ = handler;
+}
+
+void MainComponent::setQuitHandler(const std::function<void()>& handler)
+{
+    quitHandler_ = handler;
+}
+
+void MainComponent::callIfSet(const std::function<void()>& handler)
+{
+    if (handler)
+    {
+        handler();
+    }
+}
+
+juce::ApplicationCommandTarget* MainComponent::getNextCommandTarget()
+{
+    return nullptr;
+}
+
+void MainComponent::getAllCommands(juce::Array<juce::CommandID>& commands)
+{
+    commands.addArray(fileCommands());
+}
+
+void MainComponent::getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& result)
+{
+    describeFileCommand(commandID, result);
+}
+
+bool MainComponent::perform(const InvocationInfo& info)
+{
+    switch (info.commandID)
+    {
+    case CommandId::newProject:
+        newProject();
+        return true;
+    case CommandId::openProject:
         openProject();
         return true;
-    }
-    if (key == saveKey)
-    {
+    case CommandId::saveProject:
         saveProject();
         return true;
-    }
-    if (key == saveAsKey)
-    {
+    case CommandId::saveProjectAs:
         saveProjectAs();
         return true;
+    case CommandId::exportWav:
+        callIfSet(exportHandler_);
+        return true;
+    case CommandId::audioSettings:
+        callIfSet(audioSettingsHandler_);
+        return true;
+    case CommandId::quit:
+        callIfSet(quitHandler_);
+        return true;
+    default:
+        return false;
     }
-    return false;
+}
+
+juce::StringArray MainComponent::getMenuBarNames()
+{
+    return menuNames;
+}
+
+juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex, const juce::String& /*menuName*/)
+{
+    juce::PopupMenu menu;
+    if (topLevelMenuIndex != 0)
+    {
+        return menu; // Edit, View and Help get their items in their own issues
+    }
+    menu.addCommandItem(&commandManager_, CommandId::newProject);
+    menu.addCommandItem(&commandManager_, CommandId::openProject);
+    menu.addCommandItem(&commandManager_, CommandId::saveProject);
+    menu.addCommandItem(&commandManager_, CommandId::saveProjectAs);
+    menu.addSeparator();
+    menu.addCommandItem(&commandManager_, CommandId::exportWav);
+    menu.addCommandItem(&commandManager_, CommandId::audioSettings);
+    menu.addSeparator();
+    menu.addCommandItem(&commandManager_, CommandId::quit);
+    return menu;
+}
+
+void MainComponent::menuItemSelected(int /*menuItemID*/, int /*topLevelMenuIndex*/)
+{
+    // Every item is a command item, which the command manager invokes itself.
 }
 
 void MainComponent::resized()
