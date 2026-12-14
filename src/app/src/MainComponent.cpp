@@ -334,7 +334,8 @@ void MainComponent::newProject()
         if (safeThis != nullptr)
         {
             const juce::File untitled;
-            safeThis->useProject(safeThis->newProjectFactory_(), untitled);
+            auto project = safeThis->newProjectFactory_();
+            safeThis->useProject(std::move(project), untitled);
         }
     };
     confirmUnsaved(start);
@@ -430,15 +431,16 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex, const juce
     {
         return menu; // Edit, View and Help get their items in their own issues
     }
-    menu.addCommandItem(&commandManager_, CommandId::newProject);
-    menu.addCommandItem(&commandManager_, CommandId::openProject);
-    menu.addCommandItem(&commandManager_, CommandId::saveProject);
-    menu.addCommandItem(&commandManager_, CommandId::saveProjectAs);
-    menu.addSeparator();
-    menu.addCommandItem(&commandManager_, CommandId::exportWav);
-    menu.addCommandItem(&commandManager_, CommandId::audioSettings);
-    menu.addSeparator();
-    menu.addCommandItem(&commandManager_, CommandId::quit);
+    const juce::String noDisplayName; // the command's own name; named for Mull (see ExportWavPanel.cpp)
+    for (const auto id : fileCommands())
+    {
+        // Export and Quit start the second and the third group.
+        if (id == CommandId::exportWav || id == CommandId::quit)
+        {
+            menu.addSeparator();
+        }
+        menu.addCommandItem(&commandManager_, id, noDisplayName);
+    }
     return menu;
 }
 

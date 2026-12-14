@@ -2,7 +2,6 @@
 #include <beatrix/engine/WavExporter.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ExportWavPanel.h>
-#include <beatrix/gui/TransportBar.h>
 #include <beatrix/gui/WavExportJob.h>
 #include <beatrix/model/InstrumentParams.h>
 #include <beatrix/model/Project.h>
@@ -16,7 +15,6 @@
 #include <memory>
 #include <thread>
 
-#include "support/FakeTransport.h"
 #include "support/InMemoryFiles.h"
 
 namespace

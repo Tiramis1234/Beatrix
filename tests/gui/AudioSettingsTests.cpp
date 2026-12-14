@@ -10,7 +10,6 @@
 #include <memory>
 
 #include "support/FakeAudioDeviceType.h"
-#include "support/FakeTransport.h"
 
 namespace
 {

@@ -296,6 +296,19 @@ TEST_CASE("commands_without_handlers_do_nothing")
     CHECK_FALSE(main.document().isModified());
 }
 
+TEST_CASE("commands_of_later_issues_are_not_described_or_performed")
+{
+    beatrix::MainComponent main;
+    juce::ApplicationCommandInfo info(CommandId::undo);
+    const juce::ApplicationCommandTarget::InvocationInfo invocation(CommandId::undo);
+
+    main.getCommandInfo(CommandId::undo, info);
+
+    CHECK(info.shortName.isEmpty());
+    CHECK(info.defaultKeypresses.isEmpty());
+    CHECK_FALSE(main.perform(invocation));
+}
+
 TEST_CASE("open_and_save_commands_use_the_dialogs")
 {
     beatrix::MainComponent main;
