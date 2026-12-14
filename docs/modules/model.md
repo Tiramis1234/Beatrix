@@ -46,7 +46,8 @@ Invariants a caller must know:
 - **`saveProjectJson`** ([ADR-0045](../adr/0045-btx-project-format.md)):
   - pure: it returns the text and reads or writes no file; the caller writes it;
   - sample paths are written relative to the directory of `projectFile`, with `/`; an empty path stays `""`, a path that is already relative is written unchanged, and a path with no relative form (another drive on Windows) is written absolute;
-  - enums are written by name, both instruments' parameters for every channel, the full master track, and no GUI state.
+  - enums are written by name, both instruments' parameters for every channel, the full master track, and no GUI state;
+  - the sampler's `pitchSemitones` is written as `"pitch"`; `loadProjectJson` reads a sampler without it (a file saved before #179) as pitch 0 ([ADR-0056](../adr/0056-sampler-pitch.md)).
 - **`ProjectDocument`** ([ADR-0015](../adr/0015-value-type-model-and-project-document.md)):
   - `modify` and `replace` notify listeners once if the project changed, and not at all if it did not; the document already holds the new project during the callback;
   - `modify` edits a copy, so an edit that throws leaves the document unchanged;
@@ -72,7 +73,7 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 | Test file                           | Covers                                                                     |
 | ----------------------------------- | -------------------------------------------------------------------------- |
 | `tests/unit/ChannelTests.cpp`       | Name rules, default instrument, switching keeps both parameter sets, setters clamp, equality |
-| `tests/unit/InstrumentParamsTests.cpp` | Defaults, every range limit, path and waveform unchanged by clamping |
+| `tests/unit/InstrumentParamsTests.cpp` | Defaults, every range limit (the sampler pitch too), path and waveform unchanged by clamping |
 | `tests/unit/MixerRulesTests.cpp`    | All channels heard by default, mute, additive solo, mute wins over solo, invalid index, master ignored, the track overload and `anyChannelSoloed` |
 | `tests/unit/MixerTrackTests.cpp`    | Defaults, volume and pan limits, equality, channel and master tracks store clamped values |
 | `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality, clear |
@@ -80,7 +81,7 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 | `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners, the modified flag and its notifications |
 | `tests/unit/DefaultProjectTests.cpp` | Mockup channel names, kit paths that exist in `assets/samples` (`BEATRIX_KIT_DIR`), Bass and Lead are synths |
 | `tests/unit/ProjectFileSaveTests.cpp` | Format version 1, tempo and patterns, channel order and count, instrument parameters, mixer and master, relative sample paths with `/`, empty and already relative paths, the exact key set (no GUI state) |
-| `tests/unit/ProjectFileLoadTests.cpp` | Round trip, rejected versions, malformed JSON, missing or mistyped values, clamping, relative paths, missing samples |
+| `tests/unit/ProjectFileLoadTests.cpp` | Round trip, the pitch round trip, a missing `"pitch"` loading as 0, rejected versions, malformed JSON, missing or mistyped values, clamping, relative paths, missing samples |
 | `tests/regression/ProjectFormatV1Tests.cpp` | The version 1 fixture keeps loading |
 | `tests/unit/ProductInfoTests.cpp`   | Product name, semantic version                                             |
 

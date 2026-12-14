@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-12-07
+- **Last updated:** 2026-12-14
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -20,6 +20,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Engine      | Lock-free project snapshots                     | Done     | #59             | `RealtimeSnapshot`, `EngineBridge`, see [engine](modules/engine.md) and [ADR-0024](adr/0024-realtime-snapshot-handoff.md); the audio host publishes through it |
 | Engine      | Sampler: load files                             | Done     | #32             | `SampleLoader`, see [engine](modules/engine.md) and [ADR-0030](adr/0030-sample-loader.md); called by the app's `SampleManager` (#34) |
 | Engine      | Sampler: play one-shots                         | Done     | #58             | `SamplerInstrument`, `createInstrument`, see [engine](modules/engine.md) and [ADR-0026](adr/0026-sampler-instrument.md); plays the shipped kit (#34) |
+| Engine      | Sampler: pitch ±24 semitones                    | Done     | #179            | `SamplerParams::pitchSemitones`, `"pitch"` in `.btx`, resampled in `SamplerInstrument`, the Pitch card in `SamplerEditor`, see [ADR-0056](adr/0056-sampler-pitch.md) |
 | Engine      | Synth: oscillator                               | Done     | #41             | `SynthInstrument`, polyBLEP on saw and square, see [engine](modules/engine.md) and [ADR-0038](adr/0038-synth-oscillator.md) |
 | Engine      | Synth: envelope, filter                         | Done     | #42             | ADSR, low-pass SVF, 5 ms declick, `Instrument::reset` on stop, see [engine](modules/engine.md) and [ADR-0049](adr/0049-synth-envelope-filter-and-instrument-reset.md) |
 | Engine      | Channel and master volume                       | Done     | #37             | `MixerTrackProcessor`, smoothed over 20 ms, see [engine](modules/engine.md) and [ADR-0025](adr/0025-track-and-master-volume.md) |
