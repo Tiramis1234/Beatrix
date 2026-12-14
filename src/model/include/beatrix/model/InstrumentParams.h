@@ -22,11 +22,14 @@ enum class Waveform : std::uint8_t
 
 inline constexpr float minGainDb = -60.0F; // treated as silence (−∞)
 inline constexpr float maxGainDb = 6.0F;
+inline constexpr float minPitchSemitones = -24.0F;
+inline constexpr float maxPitchSemitones = 24.0F;
 
 struct SamplerParams
 {
     juce::String samplePath;
     float gainDb = 0.0F;
+    float pitchSemitones = 0.0F; // the sample plays 2^(pitchSemitones / 12) times as fast
     bool operator==(const SamplerParams&) const = default;
 };
 
