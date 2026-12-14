@@ -60,10 +60,11 @@ juce::String samplePath(const juce::String& fileName)
     return juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(fileName).getFullPathName();
 }
 
-// A point in the middle of the channel's row, at its first step cell.
+// A point in the middle of the channel's row, at its first step cell, in the rack's coordinates (the rows sit in the
+// rack's viewport).
 juce::Point<int> pointOnRow(beatrix::ChannelRack& rack, int channel)
 {
-    return rack.stepCell(channel, 0).getBounds().getCentre();
+    return rack.getLocalArea(&rack.stepCell(channel, 0), rack.stepCell(channel, 0).getLocalBounds()).getCentre();
 }
 
 int headerY()
@@ -302,7 +303,8 @@ TEST_CASE("the_first_row_is_highlighted_from_its_top_edge")
     auto& rack = fixture.rack;
     const juce::StringArray files(samplePath("kick.wav"));
     const auto x = pointOnRow(rack, 0).x;
-    const auto top = rack.channelName(0).getY(); // the first row starts right under the header
+    const auto top =
+        rack.getLocalArea(&rack.channelName(0), rack.channelName(0).getLocalBounds()).getY(); // right under the header
 
     rack.fileDragEnter(files, x, top - 1);
     CHECK(rack.dropTargetChannel() == -1);

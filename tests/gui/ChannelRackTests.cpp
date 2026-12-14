@@ -37,8 +37,8 @@ constexpr int rowHeight = 29;      // (307 - 44 - 28) / 8
 constexpr int rackCellHeight = 13; // a row without the 8 px margin above and below its cell
 constexpr int cellHeight = 16;     // the size the tests give a cell of their own
 
-// One row holds a number label, a name label, an instrument tag and 16 cells; the rack adds 16 step numbers, the
-// title, the pattern label and the Add channel button.
+// One row holds a number label, a name label, an instrument tag and 16 cells, and sits in the rows viewport with the
+// Add channel button; the rack itself holds 16 step numbers, the title, the pattern label and the viewport.
 constexpr int componentsPerRow = 3 + stepCount;
 constexpr int rackComponents = stepCount + 3;
 
@@ -170,9 +170,22 @@ juce::Component& cellAt(beatrix::ChannelRack& rack, int channel, int step)
     return rack.stepCell(channel, step);
 }
 
+// The component's bounds in the rack's coordinates: the rows sit in the rack's scrolling viewport, under the header.
+juce::Rectangle<int> inRack(const beatrix::ChannelRack& rack, const juce::Component& component)
+{
+    return rack.getLocalArea(&component, component.getLocalBounds());
+}
+
+// What the viewport scrolls: the rows and the Add channel button.
+juce::Component& rowsContentOf(beatrix::ChannelRack& rack)
+{
+    return *rack.rowsViewport().getViewedComponent();
+}
+
 juce::Label& numberLabelOf(beatrix::ChannelRack& rack, int channel)
 {
-    auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("channelNumber" + juce::String(channel)));
+    auto* label =
+        dynamic_cast<juce::Label*>(rowsContentOf(rack).findChildWithID("channelNumber" + juce::String(channel)));
     REQUIRE(label != nullptr);
     return *label;
 }
@@ -288,7 +301,7 @@ void checkCellIsInTheGrid(beatrix::ChannelRack& rack, int channel, int step)
     CHECK(dynamic_cast<beatrix::StepCell*>(&cell) != nullptr);
     CHECK(cell.isVisible());
     CHECK(rack.isParentOf(&cell));
-    CHECK(rack.getLocalBounds().contains(cell.getBounds()));
+    CHECK(rack.getLocalBounds().contains(inRack(rack, cell)));
 }
 
 void checkCellBounds(beatrix::ChannelRack& rack, int channel, int step)
@@ -297,7 +310,7 @@ void checkCellBounds(beatrix::ChannelRack& rack, int channel, int step)
     auto& cell = cellAt(rack, channel, step);
     CHECK(cell.getX() == expectedCellX(step));
     CHECK(cell.getWidth() == cellWidth);
-    CHECK(cell.getY() == firstCellY + (channel * rowHeight));
+    CHECK(inRack(rack, cell).getY() == firstCellY + (channel * rowHeight));
     CHECK(cell.getHeight() == rackCellHeight);
 }
 
@@ -341,7 +354,7 @@ void checkTag(beatrix::ChannelRack& rack, int channel, const juce::String& expec
     CHECK(tag.findColour(juce::TextButton::textColourOffId) == beatrix::colours::muted);
     CHECK(tag.isVisible());
     CHECK(rack.isParentOf(&tag));
-    CHECK(rack.getLocalBounds().contains(tag.getBounds()));
+    CHECK(rack.getLocalBounds().contains(inRack(rack, tag)));
 }
 
 // Number, name and tag sit in the label column, in that order, left of the first cell.
@@ -395,7 +408,7 @@ void checkStepNumberIsOverTheColumn(beatrix::ChannelRack& rack, int step)
     const auto& cell = cellAt(rack, 0, step);
     CHECK(label.getX() == cell.getX());
     CHECK(label.getWidth() == cell.getWidth());
-    CHECK(label.getBottom() <= cell.getY());
+    CHECK(label.getBottom() <= inRack(rack, cell).getY());
 }
 
 // Every channel except `edited` still has all of its steps off.
@@ -465,7 +478,7 @@ void checkAllCellsInside(beatrix::ChannelRack& rack, int channels)
     {
         for (int step = 0; step < stepCount; ++step)
         {
-            CHECK(rack.getLocalBounds().contains(cellAt(rack, channel, step).getBounds()));
+            CHECK(rack.getLocalBounds().contains(inRack(rack, cellAt(rack, channel, step))));
         }
     }
 }
@@ -490,7 +503,8 @@ void checkChangedLabelsShowTheModel(beatrix::ChannelRack& rack)
 void checkRowsWereRebuilt(beatrix::ChannelRack& rack, const beatrix::ProjectDocument& document)
 {
     REQUIRE(document.project().channelCount() == channelCount - 1);
-    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + rackComponents);
+    CHECK(rack.getNumChildComponents() == rackComponents);
+    CHECK(rowsContentOf(rack).getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + 1);
     CHECK(rack.channelName(6).getText() == "Channel 7");
     CHECK(dynamic_cast<beatrix::StepCell&>(cellAt(rack, 5, 9)).isStepOn()); // the state survives the rebuild
 }
@@ -693,7 +707,7 @@ void checkRowFillsTheWidth(beatrix::ChannelRack& rack, int channel, const std::a
         INFO("channel " << channel << ", step " << step);
         const auto& cell = *cells.at(step);
         checkCellMatchesColumn(cell, columns.at(step));
-        CHECK(rack.getLocalBounds().contains(cell.getBounds()));
+        CHECK(rack.getLocalBounds().contains(inRack(rack, cell)));
         checkCellGap(cells, step);
         narrowest = std::min(narrowest, cell.getWidth());
         widest = std::max(widest, cell.getWidth());
@@ -728,7 +742,7 @@ void checkStepNumberMatchesColumn(beatrix::ChannelRack& rack, int step, const Co
     CHECK(label.getWidth() == column.width);
     CHECK(label.getX() == cell.getX());
     CHECK(label.getWidth() == cell.getWidth());
-    CHECK(label.getBottom() <= cell.getY());
+    CHECK(label.getBottom() <= inRack(rack, cell).getY());
 }
 
 void checkStepNumbersOverColumns(beatrix::ChannelRack& rack, const std::array<Column, stepCount>& columns)
@@ -799,7 +813,7 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
 
     CHECK_FALSE(cell.isStepOn());
     CHECK_FALSE(button.getClickingTogglesState());
-    clickAt(rack, cell.getBounds().getCentre());
+    clickAt(rack, inRack(rack, cell).getCentre());
 
     CHECK(document.project().channel(2).pattern().isStepOn(1));
     CHECK(counter.changes == 1); // one write per click, and the repaint does not write back
@@ -808,7 +822,7 @@ TEST_CASE("clicking_a_cell_toggles_the_step_in_the_model")
     checkOtherChannelsAreOff(document.project(), 2);
     CHECK(centrePixelOf(cell) == beatrix::colours::accent); // an active step is pink
 
-    clickAt(rack, cell.getBounds().getCentre());
+    clickAt(rack, inRack(rack, cell).getCentre());
 
     CHECK_FALSE(document.project().channel(2).pattern().isStepOn(1));
     CHECK(counter.changes == 2);
@@ -828,15 +842,15 @@ TEST_CASE("mouse_click_at_a_cell_position_toggles_the_step")
     rack.setSize(beatrix::MainComponent::minimumWidth, rackHeight);
 
     auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(4, 7));
-    REQUIRE(componentAt(rack, cell.getBounds().getCentre()) == &cell);
+    REQUIRE(componentAt(rack, inRack(rack, cell).getCentre()) == &cell);
 
-    clickAt(rack, cell.getBounds().getCentre());
+    clickAt(rack, inRack(rack, cell).getCentre());
 
     CHECK(document.project().channel(4).pattern().isStepOn(7));
     CHECK(cell.isStepOn());
     CHECK(stepsOnIn(document.project(), 4) == 1);
 
-    clickAt(rack, cell.getBounds().getCentre());
+    clickAt(rack, inRack(rack, cell).getCentre());
 
     CHECK_FALSE(document.project().channel(4).pattern().isStepOn(7));
     CHECK_FALSE(cell.isStepOn());
@@ -853,8 +867,8 @@ TEST_CASE("disabled_cell_ignores_a_mouse_click")
 
     auto& cell = dynamic_cast<beatrix::StepCell&>(rack.stepCell(3, 2));
     cell.setEnabled(false);
-    REQUIRE(componentAt(rack, cell.getBounds().getCentre()) == &cell); // the click really reaches the disabled cell
-    clickAt(rack, cell.getBounds().getCentre());
+    REQUIRE(componentAt(rack, inRack(rack, cell).getCentre()) == &cell); // the click really reaches the disabled cell
+    clickAt(rack, inRack(rack, cell).getCentre());
 
     CHECK_FALSE(document.project().channel(3).pattern().isStepOn(2));
     CHECK(counter.changes == 0);
@@ -1115,7 +1129,7 @@ TEST_CASE("model_change_repaints_the_grid")
     checkAllCellsInside(rack, channelCount - 1);
 
     // With 7 rows the row height grows to 33 px, so the second row starts at 44 + 33 + 8.
-    CHECK(cellAt(rack, 1, 0).getY() == 85);
+    CHECK(inRack(rack, cellAt(rack, 1, 0)).getY() == 85);
     CHECK(cellAt(rack, 1, 0).getHeight() == 17);
 
     document.removeListener(&counter);
@@ -1310,7 +1324,8 @@ TEST_CASE("highlight_survives_a_channel_count_change")
 
     // The rows are rebuilt without an extra component for the highlight.
     REQUIRE(document.project().channelCount() == channelCount - 1);
-    CHECK(rack.getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + rackComponents);
+    CHECK(rack.getNumChildComponents() == rackComponents);
+    CHECK(rowsContentOf(rack).getNumChildComponents() == ((channelCount - 1) * componentsPerRow) + 1);
     CHECK(rack.highlightedStep() == 9);
     checkColumnIsHighlighted(rack, 9, channelCount - 1);
     checkColumnIsNotHighlighted(rack, 8, channelCount - 1);
