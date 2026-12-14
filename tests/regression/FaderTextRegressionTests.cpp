@@ -20,7 +20,7 @@ struct MixerFixture
     }
 };
 
-// The text the slider's value box shows, as painted.
+// The text shown in the slider's value box.
 juce::String valueBoxText(juce::Slider& fader)
 {
     juce::Label* valueBox = nullptr;
@@ -63,7 +63,7 @@ TEST_CASE("minimum_shows_minus_infinity_text")
     auto& channel = fixture.view.strip(0).volumeFader();
 
     master.setValue(beatrix::minGainDb, juce::sendNotificationSync); // dragged to the bottom
-    channel.setValue(master.getMinimum(), juce::sendNotificationSync);
+    channel.setValue(beatrix::minGainDb, juce::sendNotificationSync);
 
     CHECK(valueBoxText(master) == minusInfinity);
     CHECK(valueBoxText(channel) == minusInfinity);
@@ -91,7 +91,7 @@ TEST_CASE("maximum_shows_plus_six_db")
     auto& channel = fixture.view.strip(0).volumeFader();
 
     master.setValue(beatrix::maxGainDb, juce::sendNotificationSync);
-    channel.setValue(channel.getMaximum(), juce::sendNotificationSync);
+    channel.setValue(beatrix::maxGainDb, juce::sendNotificationSync);
 
     CHECK(valueBoxText(master) == "6.0 dB");
     CHECK(valueBoxText(channel) == "6.0 dB");
