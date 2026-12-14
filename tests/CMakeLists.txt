@@ -68,7 +68,8 @@ add_executable(beatrix_gui_tests
     gui/SaveProjectTests.cpp
     gui/TransportBarTests.cpp
     gui/UnsavedChangesTests.cpp
-    gui/WindowStateTests.cpp)
+    gui/WindowStateTests.cpp
+    regression/FaderTextRegressionTests.cpp)
 
 target_link_libraries(beatrix_gui_tests PRIVATE beatrix::gui Catch2::Catch2)
 # The main component test plays the shipped kit.

@@ -61,9 +61,9 @@ MixerStrip::MixerStrip(ProjectDocument& document, int channelIndex)
 
     fader_.setSliderStyle(juce::Slider::LinearVertical);
     fader_.setTextBoxStyle(juce::Slider::TextBoxBelow, true, 80, valueBoxHeight);
+    fader_.textFromValueFunction = decibelText; // before setRange, which fills the value box (#175)
     fader_.setRange(minGainDb, maxGainDb);
     fader_.setDoubleClickReturnValue(true, 0.0);
-    fader_.textFromValueFunction = decibelText;
     fader_.onValueChange = [this]
     { edit([value = static_cast<float>(fader_.getValue())](MixerTrack& track) { track.volumeDb = value; }); };
     addAndMakeVisible(fader_);
