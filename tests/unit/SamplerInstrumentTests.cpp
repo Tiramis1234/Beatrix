@@ -382,8 +382,7 @@ TEST_CASE("octave_down_doubles_the_length")
     sampler.render(buffer, 3, 7);
 
     // Each frame, then the point halfway to the next one; past the last frame the sample fades towards silence.
-    CHECK(read(buffer, 0, 0, 10) ==
-          Samples{0.125F, 0.1875F, 0.25F, 0.3125F, 0.375F, 0.4375F, 0.5F, 0.25F, 0.0F, 0.0F});
+    CHECK(read(buffer, 0, 0, 10) == Samples{0.125F, 0.1875F, 0.25F, 0.3125F, 0.375F, 0.4375F, 0.5F, 0.25F, 0.0F, 0.0F});
     CHECK(read(buffer, 1, 0, 8) == Samples{-0.125F, -0.1875F, -0.25F, -0.3125F, -0.375F, -0.4375F, -0.5F, -0.25F});
     CHECK(soundingLength(buffer) == 8);
 }

@@ -15,7 +15,8 @@
 namespace beatrix
 {
 // The sampler view of the instrument editor: the sample's path and format, Load sample, Preview, the waveform, the
-// gain and the pitch in whole semitones. It only writes samplePath; SampleManager loads the file for the engine. Message thread only.
+// gain and the pitch in whole semitones. It only writes samplePath; SampleManager loads the file for the engine.
+// Message thread only.
 class SamplerEditor final : public juce::Component, private ProjectDocument::Listener
 {
 public:
