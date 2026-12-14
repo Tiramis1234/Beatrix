@@ -27,6 +27,12 @@ juce::String gain(float decibels)
     return (decibels > 0.0F ? "+" : "") + juce::String(decibels, 1) + " dB";
 }
 
+juce::String pitch(float semitones)
+{
+    const int whole = juce::roundToInt(semitones);
+    return (whole > 0 ? "+" : "") + juce::String(whole) + " st";
+}
+
 juce::String duration(float milliseconds)
 {
     if (milliseconds < millisecondsPerSecond)

@@ -80,12 +80,13 @@ app  ──▶  engine  ──▶  model
 
 **Parameters**
 
-Each channel keeps the parameters of both instruments, so switching the type keeps the other instrument's settings. The model clamps values to these ranges. Sample pitch is not in the model yet.
+Each channel keeps the parameters of both instruments, so switching the type keeps the other instrument's settings. The model clamps values to these ranges.
 
 | Parameter            | Range                          | Default        |
 | -------------------- | ------------------------------ | -------------- |
 | Sampler `samplePath` | any path, relative or absolute | empty (silent) |
 | Sampler `gainDb`     | −60 (= −∞) … +6 dB             | 0              |
+| Sampler `pitchSemitones` | −24 … +24 semitones        | 0              |
 | Synth `waveform`     | sine, saw, square, triangle    | saw            |
 | Synth `attackMs`     | 0–2000                         | 5              |
 | Synth `decayMs`      | 0–5000                         | 200            |

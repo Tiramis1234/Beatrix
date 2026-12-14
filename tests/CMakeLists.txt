@@ -64,6 +64,7 @@ add_executable(beatrix_gui_tests
     gui/RenameChannelTests.cpp
     gui/SampleOverviewTests.cpp
     gui/SampleManagerTests.cpp
+    gui/SamplerEditorTests.cpp
     gui/SaveProjectTests.cpp
     gui/TransportBarTests.cpp
     gui/UnsavedChangesTests.cpp

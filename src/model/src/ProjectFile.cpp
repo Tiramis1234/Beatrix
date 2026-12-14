@@ -65,8 +65,9 @@ juce::String portableSamplePath(const juce::String& samplePath, const juce::File
 // partly built property list, taken only when an allocation throws, which no test can cause
 juce::var samplerToVar(const SamplerParams& sampler, const juce::File& projectFile)
 {
-    return makeObject(
-        {{"samplePath", portableSamplePath(sampler.samplePath, projectFile)}, {"gainDb", sampler.gainDb}});
+    return makeObject({{"samplePath", portableSamplePath(sampler.samplePath, projectFile)},
+                       {"gainDb", sampler.gainDb},
+                       {"pitch", sampler.pitchSemitones}});
 }
 
 juce::var synthToVar(const SynthParams& synth)
@@ -233,10 +234,12 @@ juce::String resolvedSamplePath(const juce::String& samplePath, const juce::File
     return projectFile.getParentDirectory().getChildFile(samplePath).getFullPathName();
 }
 
+// Files saved before the pitch existed (#179) have no "pitch" and play the sample unpitched.
 SamplerParams readSampler(const Node& node, const juce::File& projectFile)
 {
     return {.samplePath = resolvedSamplePath(readString(member(node, "samplePath")), projectFile),
-            .gainDb = readFloat(member(node, "gainDb"))};
+            .gainDb = readFloat(member(node, "gainDb")),
+            .pitchSemitones = node.value.hasProperty("pitch") ? readFloat(member(node, "pitch")) : 0.0F};
 }
 
 SynthParams readSynth(const Node& node)

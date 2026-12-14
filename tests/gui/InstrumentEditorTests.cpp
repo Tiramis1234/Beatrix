@@ -616,13 +616,14 @@ TEST_CASE("sampler_editor_places_every_part_at_its_mockup_position")
     SamplerFixture fixture;
     auto& editor = fixture.editor;
 
-    // 900 x 500 with 20 px padding: a 36 px top row, the waveform, and the gain card on the left half at the bottom.
+    // 900 x 500 with 20 px padding: a 36 px top row, the waveform, and the gain and pitch cards at the bottom.
     CHECK(editor.previewButton().getBounds() == juce::Rectangle<int>(788, 20, 92, 36));
     CHECK(editor.loadButton().getBounds() == juce::Rectangle<int>(666, 20, 110, 36));
     CHECK(editor.infoLabel().getBounds() == juce::Rectangle<int>(454, 20, 200, 36));
     CHECK(editor.pathLabel().getBounds() == juce::Rectangle<int>(20, 20, 434, 36));
     CHECK(editor.overview().getBounds() == juce::Rectangle<int>(20, 68, 860, 304));
-    CHECK(editor.gainCard().getBounds() == juce::Rectangle<int>(20, 384, 430, 96));
+    CHECK(editor.gainCard().getBounds() == juce::Rectangle<int>(20, 384, 424, 96));
+    CHECK(editor.pitchCard().getBounds() == juce::Rectangle<int>(456, 384, 424, 96));
 }
 
 TEST_CASE("sampler_editor_stops_listening_when_destroyed")

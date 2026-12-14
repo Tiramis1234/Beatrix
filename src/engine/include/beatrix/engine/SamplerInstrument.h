@@ -10,7 +10,8 @@
 namespace beatrix
 {
 // Plays one sample from start to end on every noteOn. There is one voice: a new noteOn cuts the previous one, and
-// noteOff is ignored; only reset() cuts the voice before its end. A mono sample plays on both output channels.
+// noteOff is ignored; only reset() cuts the voice before its end. A mono sample plays on both output channels. The
+// pitch plays the sample 2^(semitones / 12) times as fast, with linear interpolation between its frames.
 class SamplerInstrument final : public Instrument
 {
 public:
@@ -27,7 +28,8 @@ public:
 private:
     std::shared_ptr<const juce::AudioBuffer<float>> sample;
     float gain = 1.0F;
-    int position = 0;
+    double rate = 1.0;     // sample frames per output frame
+    double position = 0.0; // in sample frames, between two frames when pitched
     bool voiceActive = false;
 };
 } // namespace beatrix

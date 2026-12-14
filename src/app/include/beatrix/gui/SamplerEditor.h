@@ -14,8 +14,9 @@
 
 namespace beatrix
 {
-// The sampler view of the instrument editor: the sample's path and format, Load sample, Preview, the waveform and
-// the gain. It only writes samplePath; SampleManager loads the file for the engine. Message thread only.
+// The sampler view of the instrument editor: the sample's path and format, Load sample, Preview, the waveform, the
+// gain and the pitch in whole semitones. It only writes samplePath; SampleManager loads the file for the engine.
+// Message thread only.
 class SamplerEditor final : public juce::Component, private ProjectDocument::Listener
 {
 public:
@@ -39,6 +40,7 @@ public:
     juce::Button& previewButton();
     SampleOverview& overview();
     ParameterCard& gainCard();
+    ParameterCard& pitchCard();
 
     void resized() override;
 
@@ -47,6 +49,7 @@ private:
     void refresh(const Project& project); // shows the channel without writing back
     void setSamplePath(const juce::String& path);
     void setGain(float decibels);
+    void setPitch(float semitones);
     void chooseWithDialog(const std::function<void(const juce::String& path)>& chosen);
 
     ProjectDocument& document_;
@@ -62,6 +65,7 @@ private:
     juce::TextButton previewButton_{"Preview"};
     SampleOverview overview_;
     ParameterCard gain_;
+    ParameterCard pitch_;
 
     JUCE_LEAK_DETECTOR(SamplerEditor)
 };

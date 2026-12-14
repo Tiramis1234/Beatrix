@@ -85,7 +85,7 @@ beatrix::Project distinctProject()
         channel.pattern().setStep(index, true);
         channel.pattern().setStep(15 - index, true);
         const auto sample = projectDirectory().getChildFile("kit").getChildFile(juce::String(index) + ".wav");
-        channel.setSampler({.samplePath = sample.getFullPathName(), .gainDb = -9.1F});
+        channel.setSampler({.samplePath = sample.getFullPathName(), .gainDb = -9.1F, .pitchSemitones = -11.5F});
         channel.setSynth({.waveform = waveforms.at(static_cast<std::size_t>(index)),
                           .attackMs = 12.3F,
                           .decayMs = 340.7F,
@@ -112,6 +112,48 @@ TEST_CASE("save_then_load_round_trips")
     CHECK(result.project.value_or(beatrix::Project{}) == project);
     CHECK(result.error.isEmpty());
     CHECK(result.warnings.isEmpty());
+}
+
+TEST_CASE("pitch_round_trips_through_btx")
+{
+    beatrix::Project project;
+    project.channel(0).setSampler({.samplePath = "", .gainDb = 0.0F, .pitchSemitones = 7.25F});
+    project.channel(1).setSampler({.samplePath = "", .gainDb = 0.0F, .pitchSemitones = beatrix::minPitchSemitones});
+    project.channel(2).setSampler({.samplePath = "", .gainDb = 0.0F, .pitchSemitones = beatrix::maxPitchSemitones});
+
+    const auto result = load(beatrix::saveProjectJson(project, projectFile()));
+
+    INFO(result.error);
+    REQUIRE(result.project.has_value());
+    const auto loaded = result.project.value_or(beatrix::Project{});
+    CHECK(loaded.channel(0).sampler().pitchSemitones == 7.25F);
+    CHECK(loaded.channel(1).sampler().pitchSemitones == beatrix::minPitchSemitones);
+    CHECK(loaded.channel(2).sampler().pitchSemitones == beatrix::maxPitchSemitones);
+}
+
+TEST_CASE("missing_pitch_key_loads_as_zero")
+{
+    beatrix::Project project;
+    project.channel(0).setSampler({.samplePath = "", .gainDb = -2.0F, .pitchSemitones = 5.0F});
+    const auto saved = beatrix::saveProjectJson(project, projectFile());
+    juce::var root = juce::JSON::parse(saved);
+    REQUIRE(root.getDynamicObject() != nullptr);
+    child(firstChannel(*root.getDynamicObject()), "sampler").removeProperty("pitch");
+
+    const auto result = load(juce::JSON::toString(root));
+
+    INFO(result.error);
+    REQUIRE(result.project.has_value());
+    const auto sampler = result.project.value_or(beatrix::Project{}).channel(0).sampler();
+    CHECK(sampler.pitchSemitones == 0.0F);
+    CHECK(sampler.gainDb == -2.0F);
+}
+
+TEST_CASE("mistyped_pitch_is_rejected")
+{
+    checkRejected(
+        edited([](juce::DynamicObject& root) { child(firstChannel(root), "sampler").setProperty("pitch", "+3"); }),
+        "channels[0].sampler.pitch");
 }
 
 TEST_CASE("newer_format_version_is_rejected")
@@ -235,6 +277,7 @@ TEST_CASE("out_of_range_values_are_clamped")
             synth.setProperty("gainDb", -1.0e300);
             synth.setProperty("cutoffHz", juce::int64{5000000000});
             synth.setProperty("attackMs", 3); // a whole number is a valid number
+            child(firstChannel(root), "sampler").setProperty("pitch", -100);
         });
 
     const auto result = load(json);
@@ -247,6 +290,7 @@ TEST_CASE("out_of_range_values_are_clamped")
     CHECK(project.channel(0).synth().gainDb == beatrix::minGainDb);
     CHECK(project.channel(0).synth().attackMs == 3.0F);
     CHECK(project.channel(0).synth().cutoffHz == 20000.0F);
+    CHECK(project.channel(0).sampler().pitchSemitones == beatrix::minPitchSemitones);
 }
 
 TEST_CASE("relative_sample_paths_resolve_against_the_project_file")

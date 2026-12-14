@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cmath>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -64,6 +65,29 @@ void setGain(beatrix::SamplerInstrument& sampler, float gainDb)
     params.gainDb = gainDb;
     channel.setSampler(params);
     sampler.update(channel);
+}
+
+void setPitch(beatrix::SamplerInstrument& sampler, float semitones)
+{
+    beatrix::Channel channel;
+    beatrix::SamplerParams params;
+    params.pitchSemitones = semitones;
+    channel.setSampler(params);
+    sampler.update(channel);
+}
+
+// The number of frames from the first one up to the last that is not silent.
+int soundingLength(const juce::AudioBuffer<float>& buffer)
+{
+    int length = 0;
+    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    {
+        if (buffer.getSample(0, i) != 0.0F)
+        {
+            length = i + 1;
+        }
+    }
+    return length;
 }
 } // namespace
 
@@ -329,4 +353,85 @@ TEST_CASE("setting_no_sample_silences_the_instrument")
     sampler.render(buffer, 0, 4);
 
     CHECK(read(buffer, 0, 0, 4) == Samples{0.0F, 0.0F, 0.0F, 0.0F});
+}
+
+TEST_CASE("octave_up_halves_the_length")
+{
+    auto sampler = makeSampler(rampSample(8));
+    setPitch(sampler, 12.0F);
+    sampler.noteOn();
+    auto buffer = outputBuffer(8);
+
+    sampler.render(buffer, 0, 8);
+
+    // Every second frame of the sample.
+    CHECK(read(buffer, 0, 0, 8) == Samples{0.125F, 0.375F, 0.625F, 0.875F, 0.0F, 0.0F, 0.0F, 0.0F});
+    CHECK(read(buffer, 1, 0, 4) == Samples{-0.125F, -0.375F, -0.625F, -0.875F});
+    CHECK(soundingLength(buffer) == 4);
+}
+
+TEST_CASE("octave_down_doubles_the_length")
+{
+    auto sampler = makeSampler(rampSample(4));
+    setPitch(sampler, -12.0F);
+    sampler.noteOn();
+    auto buffer = outputBuffer(10);
+
+    // Two blocks, so the position between two frames carries over the block end.
+    sampler.render(buffer, 0, 3);
+    sampler.render(buffer, 3, 7);
+
+    // Each frame, then the point halfway to the next one; past the last frame the sample fades towards silence.
+    CHECK(read(buffer, 0, 0, 10) == Samples{0.125F, 0.1875F, 0.25F, 0.3125F, 0.375F, 0.4375F, 0.5F, 0.25F, 0.0F, 0.0F});
+    CHECK(read(buffer, 1, 0, 8) == Samples{-0.125F, -0.1875F, -0.25F, -0.3125F, -0.375F, -0.4375F, -0.5F, -0.25F});
+    CHECK(soundingLength(buffer) == 8);
+}
+
+TEST_CASE("pitch_plays_at_two_to_the_semitones_over_twelve")
+{
+    constexpr int length = 1000;
+    auto sampler = makeSampler(rampSample(length));
+    setPitch(sampler, 7.0F);
+    sampler.noteOn();
+    auto buffer = outputBuffer(length);
+
+    sampler.render(buffer, 0, length);
+
+    // A fifth up: the frames k * 2^(7/12) below 1000 are k = 0 ... 667.
+    const double rate = std::exp2(7.0 / 12.0);
+    CHECK(soundingLength(buffer) == 668);
+    for (const int frame : {1, 2, 100, 666})
+    {
+        INFO("frame " << frame);
+        CHECK(buffer.getSample(0, frame) == Catch::Approx(((frame * rate) + 1.0) / 8.0).epsilon(1e-5));
+    }
+    // Past the last frame (999): its value faded by how far beyond it the position is.
+    const double beyond = (667 * rate) - 999.0;
+    CHECK(buffer.getSample(0, 667) == Catch::Approx((1.0 - beyond) * 1000.0 / 8.0).epsilon(1e-5));
+}
+
+TEST_CASE("pitch_follows_the_latest_update")
+{
+    auto sampler = makeSampler(rampSample(4));
+    setPitch(sampler, 12.0F);
+    setPitch(sampler, 0.0F);
+    sampler.noteOn();
+    auto buffer = outputBuffer(4);
+
+    sampler.render(buffer, 0, 4);
+
+    CHECK(read(buffer, 0, 0, 4) == Samples{0.125F, 0.25F, 0.375F, 0.5F});
+}
+
+TEST_CASE("pitched_mono_sample_plays_on_both_channels")
+{
+    auto sampler = makeSampler(rampSample(2, 1));
+    setPitch(sampler, -12.0F);
+    sampler.noteOn();
+    auto buffer = outputBuffer(4);
+
+    sampler.render(buffer, 0, 4);
+
+    CHECK(read(buffer, 0, 0, 4) == Samples{0.125F, 0.1875F, 0.25F, 0.125F});
+    CHECK(read(buffer, 1, 0, 4) == Samples{0.125F, 0.1875F, 0.25F, 0.125F});
 }

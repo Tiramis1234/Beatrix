@@ -7,6 +7,7 @@ namespace beatrix
 SamplerParams clamped(SamplerParams params)
 {
     params.gainDb = std::clamp(params.gainDb, minGainDb, maxGainDb);
+    params.pitchSemitones = std::clamp(params.pitchSemitones, minPitchSemitones, maxPitchSemitones);
     return params;
 }
 

@@ -11,6 +11,13 @@ beatrix::SamplerParams samplerWithGain(float gainDb)
     return params;
 }
 
+beatrix::SamplerParams samplerWithPitch(float semitones)
+{
+    beatrix::SamplerParams params;
+    params.pitchSemitones = semitones;
+    return params;
+}
+
 template <typename Field, typename Value>
 beatrix::SynthParams clampedSynth(Field field, Value value)
 {
@@ -25,6 +32,7 @@ TEST_CASE("parameter_defaults_match_the_table")
     const beatrix::SamplerParams sampler;
     CHECK(sampler.samplePath.isEmpty());
     CHECK(sampler.gainDb == 0.0F);
+    CHECK(sampler.pitchSemitones == 0.0F);
 
     const beatrix::SynthParams synth;
     CHECK(synth.waveform == beatrix::Waveform::saw);
@@ -51,6 +59,17 @@ TEST_CASE("sampler_gain_is_clamped")
     CHECK(beatrix::clamped(samplerWithGain(-60.0F)).gainDb == -60.0F);
     CHECK(beatrix::clamped(samplerWithGain(6.0F)).gainDb == 6.0F);
     CHECK(beatrix::clamped(samplerWithGain(6.5F)).gainDb == 6.0F);
+}
+
+TEST_CASE("pitch_is_clamped_to_24_semitones")
+{
+    CHECK(beatrix::minPitchSemitones == -24.0F);
+    CHECK(beatrix::maxPitchSemitones == 24.0F);
+    CHECK(beatrix::clamped(samplerWithPitch(-24.5F)).pitchSemitones == -24.0F);
+    CHECK(beatrix::clamped(samplerWithPitch(-24.0F)).pitchSemitones == -24.0F);
+    CHECK(beatrix::clamped(samplerWithPitch(7.5F)).pitchSemitones == 7.5F);
+    CHECK(beatrix::clamped(samplerWithPitch(24.0F)).pitchSemitones == 24.0F);
+    CHECK(beatrix::clamped(samplerWithPitch(24.5F)).pitchSemitones == 24.0F);
 }
 
 TEST_CASE("clamping_keeps_the_sample_path")
@@ -122,6 +141,7 @@ TEST_CASE("changing_any_parameter_makes_params_differ")
     otherPath.samplePath = "samples/kick.wav";
     CHECK_FALSE(otherPath == sampler);
     CHECK_FALSE(samplerWithGain(-1.0F) == sampler);
+    CHECK_FALSE(samplerWithPitch(1.0F) == sampler);
 }
 
 TEST_CASE("clamping_keeps_the_waveform")

@@ -55,7 +55,7 @@ Top row stopped, bottom row playing.
 
 - File path with sample rate, channels and length; **Load sample** and **Preview**.
 - Waveform of the loaded sample with a time ruler.
-- **Gain** (−∞ to +6 dB) and **Pitch** (±24 semitones; pitch is a should-have for sprint 3).
+- **Gain** (−∞ to +6 dB) and **Pitch** (±24 semitones, whole steps in the editor). The middle `0` label under the pitch slider is not drawn.
 
 ### Synth
 
