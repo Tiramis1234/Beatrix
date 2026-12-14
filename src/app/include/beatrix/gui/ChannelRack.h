@@ -14,8 +14,10 @@
 namespace beatrix
 {
 // The step grid: one row per channel and one cell per step of the 16-step pattern, and a button under the last row that
-// adds a channel. A right click on a channel name opens a menu that clears or removes that channel. Dropping one audio
-// file (.wav, .aiff, .aif or .flac) on a row loads it into that channel's sampler and names the channel after it.
+// adds a channel. The title and the step numbers stay at the top; the rows and the button scroll in a viewport when
+// the rack is too short for the rows at their minimum height. A right click on a channel name opens a menu that clears
+// or removes that channel. Dropping one audio file (.wav, .aiff, .aif or .flac) on a row loads it into that channel's
+// sampler and names the channel after it.
 class ChannelRack final : public juce::Component,
                           public juce::FileDragAndDropTarget,
                           private ProjectDocument::Listener,
@@ -37,6 +39,10 @@ public:
     [[nodiscard]] const juce::Label& title() const;   // component ID "rackTitle"
     // "Pattern 1 · 1/16 · N / 8 channels", N being the channel count; component ID "patternLabel".
     [[nodiscard]] const juce::Label& patternLabel() const;
+
+    // Holds the channel rows and the Add channel button under the fixed title and step numbers; component ID
+    // "rackRows". It shows a vertical scrollbar only when the rows at their minimum height do not fit.
+    juce::Viewport& rowsViewport();
 
     // Adds a sampler channel through Project::addChannel; disabled while the project has the most channels.
     juce::Button& addChannelButton();
@@ -87,7 +93,8 @@ private:
     void showChannelMenu(int channel);                    // opens channelMenu(channel) at the channel's name
     void refreshAddButton(const Project& project);        // enabled while a channel can still be added
     [[nodiscard]] int rowHeight() const;                  // 0 until the rack is tall enough to lay out rows
-    [[nodiscard]] int channelAt(int y) const;             // the row at the height, or -1
+    [[nodiscard]] int contentHeight() const;              // the rows and the footer, never less than the viewport
+    [[nodiscard]] int channelAt(int y) const;             // the row at the rack's height y, scrolled, or -1
     void setDropTarget(int channel);                      // repaints when the highlighted row changes
 
     ProjectDocument& document_;
@@ -98,6 +105,8 @@ private:
     std::vector<Row> rows_;
     std::array<juce::Label, stepsPerPattern> stepNumbers_;
     juce::TextButton addChannel_{"+ Add channel"};
+    juce::Component rowsContent_; // the rows and the button, as tall as the rows need; scrolled by rowsViewport_
+    juce::Viewport rowsViewport_;
     int highlightedStep_ = -1;
     int dropTarget_ = -1;
 

@@ -3,6 +3,7 @@
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/model/Channel.h>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -16,6 +17,10 @@ constexpr int labelColumnWidth = 250;
 constexpr int headerHeight = 44;
 constexpr int patternRowHeight = headerHeight / 2; // the pattern label above the step numbers
 constexpr int footerHeight = 28;                   // under the rows, for the Add channel button
+// A row is never shorter than this; a rack that cannot give every row this much scrolls. The main window's minimum
+// size gives the rows 29 px, so the default view does not scroll.
+constexpr int minRowHeight = 28;
+constexpr int scrollBarThickness = 10;
 constexpr int addButtonWidth = 130;
 constexpr int addButtonHeight = 22;
 constexpr int cellGap = 4;
@@ -164,7 +169,17 @@ ChannelRack::ChannelRack(ProjectDocument& document, Transport& transport)
     }
     addChannel_.setComponentID("addChannel");
     addChannel_.onClick = [this] { document_.modify([](Project& project) { project.addChannel(); }); };
-    addAndMakeVisible(addChannel_);
+    rowsContent_.addAndMakeVisible(addChannel_);
+
+    // A vertical scrollbar only while the rows overflow; the arrow keys stay free for the main window.
+    const juce::String viewportId("rackRows");
+    rowsViewport_.setComponentID(viewportId);
+    rowsViewport_.setViewedComponent(&rowsContent_, false);
+    rowsViewport_.setScrollBarsShown(true, false);
+    rowsViewport_.setScrollBarThickness(scrollBarThickness);
+    rowsViewport_.setWantsKeyboardFocus(false);
+    rowsViewport_.getVerticalScrollBar().setColour(juce::ScrollBar::thumbColourId, colours::muted);
+    addAndMakeVisible(rowsViewport_);
     rebuildRows(document_.project());
     refreshAddButton(document_.project());
     document_.addListener(this);
@@ -216,6 +231,11 @@ juce::Label& ChannelRack::channelName(int channel)
     return *rows_.at(static_cast<std::size_t>(channel)).name;
 }
 
+juce::Viewport& ChannelRack::rowsViewport()
+{
+    return rowsViewport_;
+}
+
 juce::Button& ChannelRack::addChannelButton()
 {
     return addChannel_;
@@ -265,10 +285,12 @@ void ChannelRack::paint(juce::Graphics& g)
     {
         return;
     }
-    // The whole row, from edge to edge, so the label column and the cells read as one target.
+    // The whole row, from edge to edge, so the label column and the cells read as one target. A scrolled row may be
+    // partly above the viewport, and the highlight must not reach into the header.
     const auto height = rowHeight();
+    g.reduceClipRegion(rowsViewport_.getBounds());
     g.setColour(colours::accent.withAlpha(dropHighlightAlpha));
-    g.fillRect(0, headerHeight + (dropTarget_ * height), getWidth(), height);
+    g.fillRect(0, headerHeight + (dropTarget_ * height) - rowsViewport_.getViewPositionY(), getWidth(), height);
 }
 
 bool ChannelRack::isInterestedInFileDrag(const juce::StringArray& files)
@@ -328,7 +350,14 @@ int ChannelRack::rowHeight() const
     }
     const auto rows = static_cast<int>(rows_.size());
     jassert(rows > 0); // a Project always has a channel, but the division relies on it
-    return (getHeight() - headerHeight - footerHeight) / rows;
+    // The rows share the viewport between them, but a short rack does not squeeze them below the minimum.
+    return std::max(minRowHeight, (getHeight() - headerHeight - footerHeight) / rows);
+}
+
+int ChannelRack::contentHeight() const
+{
+    // The rows that share the viewport leave the remainder to the footer; rows at the minimum overflow it.
+    return std::max(getHeight() - headerHeight, (static_cast<int>(rows_.size()) * rowHeight()) + footerHeight);
 }
 
 int ChannelRack::channelAt(int y) const
@@ -338,7 +367,7 @@ int ChannelRack::channelAt(int y) const
     {
         return -1;
     }
-    const auto channel = (y - headerHeight) / height;
+    const auto channel = (y - headerHeight + rowsViewport_.getViewPositionY()) / height;
     return channel < static_cast<int>(rows_.size()) ? channel : -1;
 }
 
@@ -354,12 +383,23 @@ void ChannelRack::setDropTarget(int channel)
 
 void ChannelRack::resized()
 {
-    auto stepsArea = getLocalBounds().reduced(sidePadding, 0);
+    const auto height = rowHeight();
+    rowsViewport_.setBounds(0, headerHeight, getWidth(), std::max(0, getHeight() - headerHeight));
+    // The scrollbar, when the rows overflow, takes width from the rows; the header uses the same width, so the step
+    // numbers stay over their columns.
+    auto contentWidth = getWidth();
+    if (height > 0)
+    {
+        rowsContent_.setSize(contentWidth, contentHeight());
+        contentWidth = rowsViewport_.getMaximumVisibleWidth();
+        rowsContent_.setSize(contentWidth, contentHeight());
+    }
+
+    auto stepsArea = juce::Rectangle<int>(0, 0, contentWidth, getHeight()).reduced(sidePadding, 0);
     auto labelColumn = stepsArea.removeFromLeft(labelColumnWidth);
     title_.setBounds(labelColumn.withHeight(patternRowHeight));      // on one line with the pattern label
     patternLabel_.setBounds(stepsArea.withHeight(patternRowHeight)); // over the step numbers, ending with the grid
 
-    const auto height = rowHeight();
     if (height == 0)
     {
         return;
@@ -391,7 +431,7 @@ void ChannelRack::resized()
 
     for (int channel = 0; channel < rows; ++channel)
     {
-        const auto rowTop = headerHeight + (channel * height);
+        const auto rowTop = channel * height; // in the scrolled content, which starts under the header
         auto& row = rows_[static_cast<std::size_t>(channel)];
 
         auto labels = labelColumn.withY(rowTop).withHeight(height);
@@ -410,8 +450,8 @@ void ChannelRack::resized()
     }
 
     // The button sits under the last row, at the left of the label column, in the space the rows leave.
-    const auto rowsBottom = headerHeight + (rows * height);
-    auto footer = labelColumn.withY(rowsBottom).withHeight(getHeight() - rowsBottom);
+    const auto rowsBottom = rows * height;
+    auto footer = labelColumn.withY(rowsBottom).withHeight(contentHeight() - rowsBottom);
     addChannel_.setBounds(footer.removeFromLeft(addButtonWidth).withSizeKeepingCentre(addButtonWidth, addButtonHeight));
 }
 
@@ -543,12 +583,12 @@ void ChannelRack::rebuildRows(const Project& project)
             row.cells.at(index)->onClick = [this, channel, step] { toggleStep(channel, step); };
         }
 
-        addAndMakeVisible(*row.number);
-        addAndMakeVisible(*row.name);
-        addAndMakeVisible(*row.tag);
+        rowsContent_.addAndMakeVisible(*row.number);
+        rowsContent_.addAndMakeVisible(*row.name);
+        rowsContent_.addAndMakeVisible(*row.tag);
         for (const auto& cell : row.cells)
         {
-            addAndMakeVisible(*cell);
+            rowsContent_.addAndMakeVisible(*cell);
         }
         rows_.push_back(std::move(row));
     }
