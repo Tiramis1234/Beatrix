@@ -229,6 +229,33 @@ TEST_CASE("engine_render_does_not_allocate", "[realtime]")
     CHECK(allocations == 0);
 }
 
+TEST_CASE("pitched_playback_does_not_allocate", "[realtime]")
+{
+    const auto sample = drumSample();
+    auto project = busyProject();
+    const std::array pitches{beatrix::minPitchSemitones, -7.5F, 7.0F, beatrix::maxPitchSemitones};
+    for (int index = 0; index < project.channelCount() - synthChannels; ++index)
+    {
+        auto sampler = project.channel(index).sampler();
+        sampler.pitchSemitones = pitches.at(static_cast<std::size_t>(index) % pitches.size());
+        project.channel(index).setSampler(sampler);
+    }
+    beatrix::Engine engine;
+    engine.prepare(sampleRate, blockSize);
+    engine.setProject(project);
+    setInstruments(engine, project, sample);
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    int allocations = 0;
+
+    engine.play();
+    allocations += allocationsWhileRendering(engine, buffer, twoPatterns);
+    project.channel(0).setSampler({.samplePath = "", .gainDb = 0.0F, .pitchSemitones = 12.0F});
+    engine.setProject(project); // a pitch change while the sample plays
+    allocations += allocationsWhileRendering(engine, buffer, twoPatterns);
+
+    CHECK(allocations == 0);
+}
+
 TEST_CASE("audio_callback_does_not_allocate", "[realtime]")
 {
     const auto sample = drumSample();
