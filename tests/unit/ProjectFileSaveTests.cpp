@@ -210,7 +210,7 @@ TEST_CASE("saved_json_contains_instrument_parameters")
         channel.setInstrument(beatrix::InstrumentType::synth);
         channel.setSynth(distinctSynth(waveforms.at(index)));
     }
-    project.channel(4).setSampler({.samplePath = "", .gainDb = -9.0F});
+    project.channel(4).setSampler({.samplePath = "", .gainDb = -9.0F, .pitchSemitones = -7.5F});
 
     const auto json = savedJson(project);
 
@@ -225,9 +225,11 @@ TEST_CASE("saved_json_contains_instrument_parameters")
     const auto sampler = channelJson(json, 4);
     CHECK(field(sampler, "instrument").toString() == "sampler");
     CHECK(static_cast<double>(field(field(sampler, "sampler"), "gainDb")) == -9.0);
+    CHECK(static_cast<double>(field(field(sampler, "sampler"), "pitch")) == -7.5);
     // The inactive instrument's parameters are kept too, so switching back restores them.
     CHECK(field(field(sampler, "synth"), "waveform").toString() == "saw");
     CHECK(static_cast<double>(field(field(channelJson(json, 0), "sampler"), "gainDb")) == 0.0);
+    CHECK(static_cast<double>(field(field(channelJson(json, 0), "sampler"), "pitch")) == 0.0);
 }
 
 TEST_CASE("saved_json_contains_mixer_and_master")
@@ -302,7 +304,7 @@ TEST_CASE("saved_json_has_no_gui_state")
     CHECK(keysOf(json) == sortedKeys({"formatVersion", "tempo", "master", "channels"}));
     const auto channel = channelJson(json, 0);
     CHECK(keysOf(channel) == sortedKeys({"name", "instrument", "steps", "sampler", "synth", "mixer"}));
-    CHECK(keysOf(field(channel, "sampler")) == sortedKeys({"samplePath", "gainDb"}));
+    CHECK(keysOf(field(channel, "sampler")) == sortedKeys({"samplePath", "gainDb", "pitch"}));
     CHECK(keysOf(field(channel, "synth")) == sortedKeys({"waveform", "attackMs", "decayMs", "sustain", "releaseMs",
                                                          "cutoffHz", "resonance", "gainDb", "note"}));
     CHECK(keysOf(field(channel, "mixer")) == sortedKeys({"volumeDb", "pan", "mute", "solo"}));
