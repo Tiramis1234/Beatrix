@@ -4,7 +4,7 @@
 
 namespace beatrix
 {
-// Every command of the app, registered in MainComponent's juce::ApplicationCommandManager (ADR-0050). The menu bar and
+// Every command of the app, registered in MainComponent's juce::ApplicationCommandManager (ADR-0058). The menu bar and
 // the shortcuts both invoke them. The later items get their behaviour in their own issues (#167 to #170, #174).
 enum CommandId : int
 {

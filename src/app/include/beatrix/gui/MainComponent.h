@@ -22,7 +22,7 @@
 
 namespace beatrix
 {
-// The main window's content. It is also the target of every command and the model of the menu bar (ADR-0050).
+// The main window's content. It is also the target of every command and the model of the menu bar (ADR-0058).
 class MainComponent final : public juce::Component,
                             public juce::ApplicationCommandTarget,
                             public juce::MenuBarModel,
