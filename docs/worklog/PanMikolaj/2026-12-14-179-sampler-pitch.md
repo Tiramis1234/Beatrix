@@ -3,7 +3,7 @@
 - **Date:** 2026-12-14
 - **Author:** @PanMikolaj
 - **Issue:** #179
-- **PR:** TBD
+- **PR:** #183
 
 ## What was done
 
