@@ -14,6 +14,18 @@ TEST_CASE("gain_text_shows_one_decimal_and_minus_infinity_at_the_bottom")
     CHECK(gain(beatrix::minGainDb) == juce::String::fromUTF8("-\xe2\x88\x9e dB"));
 }
 
+TEST_CASE("pitch_text_shows_whole_semitones_with_a_sign")
+{
+    CHECK(pitch(3.0F) == "+3 st");
+    CHECK(pitch(0.0F) == "0 st");
+    CHECK(pitch(-12.0F) == "-12 st");
+    CHECK(pitch(beatrix::maxPitchSemitones) == "+24 st");
+    CHECK(pitch(beatrix::minPitchSemitones) == "-24 st");
+    CHECK(pitch(2.6F) == "+3 st");
+    CHECK(pitch(0.4F) == "0 st");
+    CHECK(pitch(-0.4F) == "0 st");
+}
+
 TEST_CASE("duration_text_switches_from_milliseconds_to_seconds")
 {
     CHECK(duration(0.0F) == "0 ms");

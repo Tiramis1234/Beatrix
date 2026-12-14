@@ -26,13 +26,20 @@ juce::String gainText(double decibels)
 {
     return editorText::gain(static_cast<float>(decibels));
 }
+
+juce::String pitchText(double semitones)
+{
+    return editorText::pitch(static_cast<float>(semitones));
+}
 } // namespace
 
 SamplerEditor::SamplerEditor(ProjectDocument& document, int channelIndex, Transport& preview, StreamOpener opener)
     : document_(document), channelIndex_(channelIndex), preview_(preview),
       chooseFile_([this](const auto& chosen) { chooseWithDialog(chosen); }),
       onChosen_([this](const juce::String& path) { setSamplePath(path); }), overview_(std::move(opener)),
-      gain_("Gain", {minGainDb, maxGainDb}, gainText, juce::String::fromUTF8("-\xe2\x88\x9e"), "+6 dB")
+      gain_("Gain", {minGainDb, maxGainDb}, gainText, juce::String::fromUTF8("-\xe2\x88\x9e"), "+6 dB"),
+      pitch_("Pitch", {minPitchSemitones, maxPitchSemitones}, pitchText, pitchText(minPitchSemitones),
+             pitchText(maxPitchSemitones))
 {
     const juce::Font mono(juce::FontOptions(BeatrixLookAndFeel::monoFontName, pathFontHeight, juce::Font::plain));
     path_.setFont(mono);
@@ -46,10 +53,13 @@ SamplerEditor::SamplerEditor(ProjectDocument& document, int channelIndex, Transp
     previewButton_.setColour(juce::TextButton::buttonColourId, colours::cream);
     previewButton_.setColour(juce::TextButton::textColourOffId, colours::graphite);
     gain_.setChangeHandler([this](double decibels) { setGain(static_cast<float>(decibels)); });
+    pitch_.slider().setRange(minPitchSemitones, maxPitchSemitones, 1.0); // whole semitones
+    pitch_.setChangeHandler([this](double semitones) { setPitch(static_cast<float>(semitones)); });
 
     for (auto* child : {static_cast<juce::Component*>(&path_), static_cast<juce::Component*>(&info_),
                         static_cast<juce::Component*>(&load_), static_cast<juce::Component*>(&previewButton_),
-                        static_cast<juce::Component*>(&overview_), static_cast<juce::Component*>(&gain_)})
+                        static_cast<juce::Component*>(&overview_), static_cast<juce::Component*>(&gain_),
+                        static_cast<juce::Component*>(&pitch_)})
     {
         addAndMakeVisible(child);
     }
@@ -97,6 +107,11 @@ ParameterCard& SamplerEditor::gainCard()
     return gain_;
 }
 
+ParameterCard& SamplerEditor::pitchCard()
+{
+    return pitch_;
+}
+
 void SamplerEditor::resized()
 {
     auto area = getLocalBounds().reduced(padding);
@@ -108,7 +123,10 @@ void SamplerEditor::resized()
     info_.setBounds(top.removeFromRight(infoWidth));
     path_.setBounds(top);
     area.removeFromTop(gap);
-    gain_.setBounds(area.removeFromBottom(cardHeight).withWidth(area.getWidth() / 2));
+    auto cards = area.removeFromBottom(cardHeight);
+    const int cardWidth = (cards.getWidth() - gap) / 2;
+    gain_.setBounds(cards.removeFromLeft(cardWidth));
+    pitch_.setBounds(cards.removeFromRight(cardWidth));
     area.removeFromBottom(gap);
     overview_.setBounds(area);
 }
@@ -139,6 +157,7 @@ void SamplerEditor::refresh(const Project& project)
         info_.setText(info, juce::dontSendNotification);
     }
     gain_.setValue(sampler.gainDb);
+    pitch_.setValue(sampler.pitchSemitones);
 }
 
 void SamplerEditor::setSamplePath(const juce::String& path)
@@ -159,6 +178,17 @@ void SamplerEditor::setGain(float decibels)
                   {
                       SamplerParams sampler = channel.sampler();
                       sampler.gainDb = decibels;
+                      channel.setSampler(sampler);
+                  });
+}
+
+void SamplerEditor::setPitch(float semitones)
+{
+    modifyChannel(document_, channelIndex_,
+                  [semitones](Channel& channel)
+                  {
+                      SamplerParams sampler = channel.sampler();
+                      sampler.pitchSemitones = semitones;
                       channel.setSampler(sampler);
                   });
 }
