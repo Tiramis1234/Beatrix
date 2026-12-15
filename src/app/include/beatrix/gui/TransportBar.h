@@ -8,7 +8,6 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-
 namespace beatrix
 {
 class TransportBar final : public juce::Component, private juce::Timer, private LevelMonitor::Listener
