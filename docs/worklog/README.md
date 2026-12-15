@@ -102,6 +102,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-15 | [#166](https://github.com/Tiramis1234/Beatrix/issues/166) | feat(app): add the menu bar with file commands | [entry](HeGz12/2026-12-15-166-menu-bar.md) |
 | 2026-12-07 | [#116](https://github.com/Tiramis1234/Beatrix/issues/116) | feat(app): mark unsaved changes and ask before closing | [entry](HeGz12/2026-12-07-116-unsaved-changes.md) |
 | 2026-12-01 | [#47](https://github.com/Tiramis1234/Beatrix/issues/47) | feat(engine): export to wav | [entry](HeGz12/2026-12-01-47-export-to-wav.md) |
 | 2026-12-01 | [#137](https://github.com/Tiramis1234/Beatrix/issues/137) | docs: fill in the work log for the previous sprint | [entry](HeGz12/2026-12-01-137-work-log-for-the-previous-sprint.md) |

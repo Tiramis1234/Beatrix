@@ -1,6 +1,7 @@
 #pragma once
 
 #include <beatrix/engine/SampleLoader.h>
+#include <beatrix/gui/AppCommands.h>
 #include <beatrix/gui/AudioHost.h>
 #include <beatrix/gui/ChannelRack.h>
 #include <beatrix/gui/EngineTransport.h>
@@ -21,7 +22,11 @@
 
 namespace beatrix
 {
-class MainComponent final : public juce::Component, private ProjectDocument::Listener
+// The main window's content. It is also the target of every command and the model of the menu bar (ADR-0058).
+class MainComponent final : public juce::Component,
+                            public juce::ApplicationCommandTarget,
+                            public juce::MenuBarModel,
+                            private ProjectDocument::Listener
 {
 public:
     // Large enough for the mockup layout, small enough for a 1366x768 screen and for 1920x1080 at 150% scaling.
@@ -40,6 +45,7 @@ public:
     using OpenWarningHandler = std::function<void(const juce::StringArray& warnings)>;
 
     using TitleHandler = std::function<void(const juce::String& title)>;
+    using ProjectFactory = std::function<Project()>;
 
     MainComponent();
     ~MainComponent() override;
@@ -82,7 +88,27 @@ public:
     void setOpenWarningHandler(OpenWarningHandler handler);
     // Ctrl+O. Replaces the project with the chosen file's; a file that cannot be loaded changes nothing.
     void openProject();
-    bool keyPressed(const juce::KeyPress& key) override;
+
+    // The one command manager. Its key mappings listen on this component and on every instrument editor window, so the
+    // shortcuts work whichever of them has the focus.
+    [[nodiscard]] juce::ApplicationCommandManager& commandManager();
+    // File > New (Ctrl+N) asks about unsaved changes and loads the factory's project, untitled. Without a factory New
+    // does nothing; Main.cpp gives createDefaultProject over the shipped kit.
+    void setNewProjectFactory(const ProjectFactory& factory);
+    void setExportHandler(const std::function<void()>& handler);        // File > Export WAV (Ctrl+E)
+    void setAudioSettingsHandler(const std::function<void()>& handler); // File > Audio settings
+    void setQuitHandler(const std::function<void()>& handler);          // File > Quit
+
+    // juce::ApplicationCommandTarget
+    juce::ApplicationCommandTarget* getNextCommandTarget() override;
+    void getAllCommands(juce::Array<juce::CommandID>& commands) override;
+    void getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& result) override;
+    bool perform(const InvocationInfo& info) override;
+
+    // juce::MenuBarModel: File, Edit, View and Help (the last three get their items in their own issues)
+    juce::StringArray getMenuBarNames() override;
+    juce::PopupMenu getMenuForIndex(int topLevelMenuIndex, const juce::String& menuName) override;
+    void menuItemSelected(int menuItemID, int topLevelMenuIndex) override;
 
     // Asks what to do with unsaved changes before Open and before closing (ADR-0049). Without one they are dropped.
     void setUnsavedPrompt(UnsavedPrompt prompt);
@@ -98,6 +124,10 @@ private:
     void openProjectFrom(const juce::File& file);
     void reportOpenError(const juce::File& file, const juce::String& error);
     void chooseProjectToOpen();
+    void newProject();
+    // Closes the editors, shows the project and reloads its samples; file is the project's file, or empty.
+    void useProject(Project&& project, const juce::File& file);
+    static void callIfSet(const std::function<void()>& handler);
     // Saves to projectFile(), or through Save As for an untitled project, and tells done whether it was written.
     void saveThen(const std::function<void(bool saved)>& done);
     void confirmUnsaved(const std::function<void()>& proceed); // asks first when the project is modified
@@ -124,7 +154,12 @@ private:
     juce::File projectFile_;
     UnsavedPrompt unsavedPrompt_;
     TitleHandler titleHandler_;
-    juce::TooltipWindow tooltipWindow_{this}; // shows the tooltips of the window's components
+    ProjectFactory newProjectFactory_;
+    std::function<void()> exportHandler_;
+    std::function<void()> audioSettingsHandler_;
+    std::function<void()> quitHandler_;
+    juce::ApplicationCommandManager commandManager_; // before the editor windows, whose key listener it owns
+    juce::TooltipWindow tooltipWindow_{this};        // shows the tooltips of the window's components
     // Declared last, so the editors are destroyed before the document and the transport they use.
     std::array<std::unique_ptr<juce::DocumentWindow>, Project::maxChannels> editorWindows_;
 

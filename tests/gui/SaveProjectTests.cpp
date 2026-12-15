@@ -94,6 +94,12 @@ struct SaveFixture
 
 const juce::KeyPress ctrlS{'s', juce::ModifierKeys::commandModifier, 0};
 const juce::KeyPress ctrlShiftS{'s', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0};
+
+// A key press as the main component's key mappings receive it from the window.
+bool press(beatrix::MainComponent& main, const juce::KeyPress& key)
+{
+    return main.commandManager().getKeyMappings()->keyPressed(key, &main);
+}
 } // namespace
 
 TEST_CASE("save_without_a_file_asks_for_one")
@@ -176,24 +182,21 @@ TEST_CASE("ctrl_s_and_ctrl_shift_s_trigger_save_and_save_as")
 {
     SaveFixture fixture;
     const auto file = projectDirectory().getChildFile("keys.btx");
-    // Keys reach the main component only when it can take the focus that its children pass up.
-    CHECK(fixture.main.getWantsKeyboardFocus());
-
-    CHECK(fixture.main.keyPressed(ctrlS)); // untitled: asks for a file
+    CHECK(press(fixture.main, ctrlS)); // untitled: asks for a file
     CHECK(fixture.chooser.calls == 1);
     fixture.chooser.answer(file);
     REQUIRE(fixture.writer.writes.size() == 1);
 
-    CHECK(fixture.main.keyPressed(ctrlS)); // titled: writes without asking
+    CHECK(press(fixture.main, ctrlS)); // titled: writes without asking
     CHECK(fixture.chooser.calls == 1);
     CHECK(fixture.writer.writes.size() == 2);
 
-    CHECK(fixture.main.keyPressed(ctrlShiftS)); // always asks
+    CHECK(press(fixture.main, ctrlShiftS)); // always asks
     CHECK(fixture.chooser.calls == 2);
     CHECK(fixture.writer.writes.size() == 2);
 
-    CHECK_FALSE(fixture.main.keyPressed(juce::KeyPress('s')));
-    CHECK_FALSE(fixture.main.keyPressed(juce::KeyPress('a', juce::ModifierKeys::commandModifier, 0)));
+    CHECK_FALSE(press(fixture.main, juce::KeyPress('s')));
+    CHECK_FALSE(press(fixture.main, juce::KeyPress('a', juce::ModifierKeys::commandModifier, 0)));
     CHECK(fixture.chooser.calls == 2);
     CHECK(fixture.writer.writes.size() == 2);
 }

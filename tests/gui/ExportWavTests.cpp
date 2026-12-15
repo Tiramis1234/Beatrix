@@ -2,7 +2,6 @@
 #include <beatrix/engine/WavExporter.h>
 #include <beatrix/gui/BeatrixLookAndFeel.h>
 #include <beatrix/gui/ExportWavPanel.h>
-#include <beatrix/gui/TransportBar.h>
 #include <beatrix/gui/WavExportJob.h>
 #include <beatrix/model/InstrumentParams.h>
 #include <beatrix/model/Project.h>
@@ -16,7 +15,6 @@
 #include <memory>
 #include <thread>
 
-#include "support/FakeTransport.h"
 #include "support/InMemoryFiles.h"
 
 namespace
@@ -147,49 +145,6 @@ struct TargetDirectory
     juce::File target = directory.getChildFile("beat.wav");
 };
 } // namespace
-
-TEST_CASE("export_wav_button_calls_its_handler")
-{
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::TransportBar bar(document, transport);
-    bar.setSize(1024, 72);
-    int calls = 0;
-    bar.setExportHandler([&calls] { ++calls; });
-
-    auto& button = child<juce::Button>(bar, "exportWav");
-    CHECK(button.getButtonText() == "Export WAV");
-    CHECK(button.isVisible());
-    CHECK(button.getRight() == 1024 - 16); // right edge, inside the bar's padding, as in the mockup
-    CHECK(child<juce::Button>(bar, "audioSettings").getRight() < button.getX());
-
-    click(button);
-
-    CHECK(calls == 1);
-}
-
-TEST_CASE("export_wav_button_is_cream_with_dark_text")
-{
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::TransportBar bar(document, transport);
-
-    // The mockup's one light button.
-    const auto& button = child<juce::Button>(bar, "exportWav");
-    CHECK(button.findColour(juce::TextButton::buttonColourId) == beatrix::colours::cream);
-    CHECK(button.findColour(juce::TextButton::textColourOffId) == beatrix::colours::graphite);
-}
-
-TEST_CASE("export_wav_button_without_a_handler_does_nothing")
-{
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::TransportBar bar(document, transport);
-
-    click(child<juce::Button>(bar, "exportWav"));
-
-    CHECK_FALSE(transport.isPlaying());
-}
 
 TEST_CASE("export_job_writes_the_wav_file")
 {

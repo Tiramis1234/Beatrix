@@ -65,3 +65,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0055](0055-embedded-logo-mark.md)                        | The embedded logo mark               | Accepted |
 | [0056](0056-sampler-pitch.md)                             | Sampler pitch by resampling on playback | Accepted |
 | [0057](0057-scroll-the-channel-rack.md)                   | Scrolling the channel rack           | Accepted |
+| [0058](0058-menu-bar-and-command-manager.md)              | Menu bar and one command manager     | Accepted |

@@ -204,38 +204,6 @@ TEST_CASE("tempo_field_shows_tempo_changes_from_outside_the_editor")
     CHECK(waitForTimer([&] { return tempo.getText() == "90.0"; }));
 }
 
-TEST_CASE("audio_settings_button_calls_its_handler")
-{
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::TransportBar bar(document, transport);
-    bar.setSize(1024, 72);
-    int calls = 0;
-    bar.setAudioSettingsHandler([&calls] { ++calls; });
-
-    auto& button = child<juce::Button>(bar, "audioSettings");
-    CHECK(button.getButtonText() == "Audio settings");
-    CHECK(button.isVisible());
-    CHECK(bar.getLocalBounds().contains(button.getBounds()));
-    CHECK(button.getRight() + 8 ==
-          child<juce::Button>(bar, "exportWav").getX()); // left of Export WAV, as in the mockup
-
-    click(button);
-
-    CHECK(calls == 1);
-}
-
-TEST_CASE("audio_settings_button_without_a_handler_does_nothing")
-{
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::TransportBar bar(document, transport);
-
-    click(child<juce::Button>(bar, "audioSettings"));
-
-    CHECK_FALSE(transport.isPlaying());
-}
-
 namespace
 {
 using beatrix::test::FakeInstrument;
@@ -275,7 +243,7 @@ juce::Component& clipLampOf(beatrix::TransportBar& bar)
 }
 } // namespace
 
-TEST_CASE("master_meter_sits_between_the_tempo_and_the_audio_settings")
+TEST_CASE("master_meter_sits_right_of_the_tempo")
 {
     beatrix::ProjectDocument document;
     beatrix::test::FakeTransport transport;
@@ -288,7 +256,7 @@ TEST_CASE("master_meter_sits_between_the_tempo_and_the_audio_settings")
     CHECK(bar.getLocalBounds().contains(meter.getBounds()));
     CHECK(meter.getX() > child<juce::Button>(bar, "tempoUp").getRight());
     CHECK(caption.getX() >= meter.getRight());
-    CHECK(child<juce::Button>(bar, "audioSettings").getX() >= caption.getRight());
+    CHECK(caption.getRight() == bar.getWidth() - 16); // the right edge, inside the bar's padding
     CHECK(caption.getText() == "MASTER");
     CHECK(meter.getWidth() > meter.getHeight()); // horizontal bars
     CHECK(clipLampOf(bar).isVisible());
@@ -395,12 +363,12 @@ TEST_CASE("file_name_is_untitled_by_default")
     CHECK(label.isVisible());
     CHECK(label.getWidth() > 0);
     CHECK(child<juce::Button>(bar, "stop").getX() == label.getRight() + 16);
-    CHECK(child<juce::Button>(bar, "tempoUp").getRight() + 16 == bar.masterMeter().getX());
-
-    // A narrow bar gives the name only the space the controls leave; a wide one its full 160 px.
-    CHECK(label.getWidth() < 160);
-    bar.setSize(1600, 72);
     CHECK(label.getWidth() == 160);
+
+    // A narrow bar gives the name only the space the controls leave, so the tempo keeps its gap to the meter.
+    bar.setSize(760, 72);
+    CHECK(label.getWidth() < 160);
+    CHECK(child<juce::Button>(bar, "tempoUp").getRight() + 16 == bar.masterMeter().getX());
 }
 
 TEST_CASE("file_name_shows_the_saved_file")

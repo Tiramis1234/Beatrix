@@ -43,6 +43,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Add and remove channels                         | Done     | #117            | `+ Add channel` under the last row, `Remove channel` in the menu of a channel name, see [app](modules/app.md) and [ADR-0041](adr/0041-add-and-remove-channels-in-the-rack.md) |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |
 | GUI         | Audio settings dialog                           | Done     | #36             | `AudioSettingsStore`, `showAudioSettingsDialog`, stored in user settings, see [app](modules/app.md) and [ADR-0033](adr/0033-audio-settings-in-user-settings.md) |
+| GUI         | Menu bar with the file commands                 | Done     | #166            | File: New, Open, Save, Save As, Export WAV, Audio settings, Quit; one `ApplicationCommandManager`, shortcuts in every window, see [app](modules/app.md) and [ADR-0058](adr/0058-menu-bar-and-command-manager.md) |
 | GUI         | Remember the window size and position          | Done     | #118            | `restoreWindowState`, stored in user settings, see [app](modules/app.md) and [ADR-0046](adr/0046-remember-the-window-state.md) |
 | Assets      | CC0 drum kit, default project                   | Done     | #34             | `assets/samples/`, `createDefaultProject`, `SampleManager`, see [ADR-0031](adr/0031-default-project-and-sample-loading.md) |
 
@@ -61,9 +62,8 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 ## Known gaps
 
 - [architecture.md](architecture.md) describes the MVP target; most of it is planned (see the tables above).
-- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click, takes a sample file dropped on a row and opens the instrument editor from the `SMP` / `SYN` tag; the transport bar has play, stop, tempo, the master meter, Audio settings, Export WAV and the project file name in grey monospace at its left edge (`untitled.btx` until the first save, with the file's full path as the tooltip).
+- The channel rack shows the grid and highlights the playing column, and renames channels on a double-click, takes a sample file dropped on a row and opens the instrument editor from the `SMP` / `SYN` tag; the transport bar has play, stop, tempo, the master meter and the project file name in grey monospace at its left edge (`untitled.btx` until the first save, with the file's full path as the tooltip).
+- The Edit, View and Help menus are empty until #167, #168, #169 and #174 add their items.
 - Samples are not reloaded when the audio device changes its sample rate. No issue yet.
-- Ctrl+S and Ctrl+Shift+S do not work while an instrument editor window or a text editor (the tempo field while typing) has focus. Ctrl+O has the same limit. Closing and opening ask before dropping unsaved changes, and the window title ends with `*` while there are some (#116).
 - The synth view of the instrument editor edits the envelope, cutoff and resonance, but the synth does not apply them yet; it plays its waveform, note and gain.
-- Ctrl+S and Ctrl+Shift+S do not work while an instrument editor window or a text editor (the tempo field while typing) has focus. Ctrl+O has the same limit. There is no unsaved-changes prompt (#116), so opening discards unsaved changes.
 - `tests/regression/` has no tests yet; no bugs with regression tests have been fixed in `model` or `engine`.

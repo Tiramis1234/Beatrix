@@ -20,11 +20,6 @@ constexpr float counterHeight = 22.0F;
 constexpr int tempoButtonWidth = 34;
 constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
-constexpr int audioSettingsWidth = 130;
-constexpr int exportWavWidth = 110;
-// Named so that setComponentID takes no temporary juce::String, whose removal Mull cannot test (see
-// ExportWavPanel.cpp).
-const juce::String exportWavId{"exportWav"};
 const juce::String projectFileNameId{"projectFileName"};
 const juce::String untitledFileName{"untitled.btx"};
 constexpr int projectFileNameWidth = 160;
@@ -139,29 +134,6 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     masterCaption_.setColour(juce::Label::textColourId, colours::muted);
     addAndMakeVisible(masterCaption_);
 
-    audioSettings_.setComponentID("audioSettings");
-    audioSettings_.onClick = [this]
-    {
-        if (audioSettingsHandler_)
-        {
-            audioSettingsHandler_();
-        }
-    };
-    addAndMakeVisible(audioSettings_);
-
-    // The mockup's one light button: cream with dark text.
-    exportWav_.setComponentID(exportWavId);
-    exportWav_.setColour(juce::TextButton::buttonColourId, colours::cream);
-    exportWav_.setColour(juce::TextButton::textColourOffId, colours::graphite);
-    exportWav_.onClick = [this]
-    {
-        if (exportHandler_)
-        {
-            exportHandler_();
-        }
-    };
-    addAndMakeVisible(exportWav_);
-
     // The logo mark at the left edge, as in the mockup; the image is scaled down to fit and keeps its proportions.
     logo_.setComponentID(logoId);
     // Named, not a temporary, so Mull removes the call rather than the image's destructor.
@@ -203,16 +175,6 @@ LevelMeter& TransportBar::masterMeter()
     return masterMeter_;
 }
 
-void TransportBar::setAudioSettingsHandler(std::function<void()> handler)
-{
-    audioSettingsHandler_ = std::move(handler);
-}
-
-void TransportBar::setExportHandler(std::function<void()> handler)
-{
-    exportHandler_ = std::move(handler);
-}
-
 void TransportBar::setProjectFileName(const juce::File& file)
 {
     const bool untitled = file == juce::File();
@@ -241,10 +203,6 @@ void TransportBar::paint(juce::Graphics& g)
 void TransportBar::resized()
 {
     auto area = getLocalBounds().reduced(padding, (getHeight() - buttonSize) / 2);
-    exportWav_.setBounds(area.removeFromRight(exportWavWidth));
-    area.removeFromRight(gap);
-    audioSettings_.setBounds(area.removeFromRight(audioSettingsWidth));
-    area.removeFromRight(gap * 2);
     masterCaption_.setBounds(area.removeFromRight(masterCaptionWidth));
     masterMeter_.setBounds(
         area.removeFromRight(masterMeterWidth).withSizeKeepingCentre(masterMeterWidth, masterMeterHeight));

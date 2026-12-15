@@ -1,5 +1,6 @@
+#include <beatrix/gui/AppCommands.h>
 #include <beatrix/gui/AudioSettings.h>
-#include <beatrix/gui/TransportBar.h>
+#include <beatrix/gui/MainComponent.h>
 #include <beatrix/model/ProjectDocument.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,7 +10,6 @@
 #include <memory>
 
 #include "support/FakeAudioDeviceType.h"
-#include "support/FakeTransport.h"
 
 namespace
 {
@@ -107,21 +107,17 @@ TEST_CASE("saved_device_setup_is_restored")
     CHECK(usesSecondOutput(deviceManager));
 }
 
-TEST_CASE("settings_button_opens_the_dialog")
+TEST_CASE("audio_settings_command_opens_the_dialog")
 {
     SettingsFile file;
     beatrix::AudioSettingsStore store(file.settings);
     juce::AudioDeviceManager deviceManager;
     FakeAudioDeviceType::addTo(deviceManager);
     store.restore(deviceManager);
-    beatrix::ProjectDocument document;
-    beatrix::test::FakeTransport transport;
-    beatrix::TransportBar bar(document, transport);
-    bar.setAudioSettingsHandler([&deviceManager, &store] { beatrix::showAudioSettingsDialog(deviceManager, store); });
+    beatrix::MainComponent main;
+    main.setAudioSettingsHandler([&deviceManager, &store] { beatrix::showAudioSettingsDialog(deviceManager, store); });
 
-    auto* button = dynamic_cast<juce::Button*>(bar.findChildWithID("audioSettings"));
-    REQUIRE(button != nullptr);
-    button->onClick();
+    REQUIRE(main.commandManager().invokeDirectly(beatrix::CommandId::audioSettings, false));
 
     const auto dialog = takeAudioSettingsDialog();
     REQUIRE(dialog != nullptr);

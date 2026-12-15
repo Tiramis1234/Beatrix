@@ -164,6 +164,8 @@ public:
         // The logo mark in the title bar and the taskbar; the build gives the executable the same icon.
         setIcon(logoImage());
         setContentOwned(content.release(), true);
+        // File, Edit, View and Help above the content (on macOS too, so the window looks the same everywhere).
+        setMenuBar(mainComponent);
         setConstrainer(&mainComponent->boundsConstrainer());
         setResizable(true, true);
         // Where the user left the window, or centred at the minimum size on the first start.
@@ -175,15 +177,17 @@ public:
         // The stored output, or the default one (WASAPI shared on Windows) on the first start.
         auto& deviceManager = mainComponent->audioHost().deviceManager();
         audioSettings_.restore(deviceManager);
-        mainComponent->transportBar().setAudioSettingsHandler(
-            [this, &deviceManager] { showAudioSettingsDialog(deviceManager, audioSettings_); });
-        mainComponent->transportBar().setExportHandler([this, mainComponent]
-                                                       { showExportDialog(mainComponent->document(), exportLoader_); });
+        mainComponent->setAudioSettingsHandler([this, &deviceManager]
+                                               { showAudioSettingsDialog(deviceManager, audioSettings_); });
+        mainComponent->setExportHandler([this, mainComponent]
+                                        { showExportDialog(mainComponent->document(), exportLoader_); });
+        mainComponent->setQuitHandler([] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
         // After the device has started, so the kit is loaded at its sample rate. The build copies the kit next to
         // the binary.
         const auto kitDirectory =
             juce::File::getSpecialLocation(juce::File::currentExecutableFile).getSiblingFile("samples");
         mainComponent->document().replace(createDefaultProject(kitDirectory));
+        mainComponent->setNewProjectFactory([kitDirectory] { return createDefaultProject(kitDirectory); });
         mainComponent->setProjectFileChooser([mainComponent](const std::function<void(const juce::File&)>& chosen)
                                              { chooseProjectFile(mainComponent->projectFile(), chosen); });
         mainComponent->setProjectFileWriter(writeProjectFile);
@@ -197,8 +201,10 @@ public:
         // The title ends with " *" while the project has unsaved changes.
         mainComponent->setTitleHandler([this](const juce::String& title) { setName(title); });
         mainComponent_ = mainComponent;
+        // The shortcuts also work when the window itself has the focus, for example after the menu bar was used.
+        addKeyListener(mainComponent->commandManager().getKeyMappings());
         setVisible(true);
-        // Ctrl+O, Ctrl+S and Ctrl+Shift+S reach the main component through the focus.
+        // The shortcuts reach the main component's key mappings through the focus.
         mainComponent->grabKeyboardFocus();
     }
 
@@ -210,6 +216,9 @@ public:
     ~MainWindow() override
     {
         saveWindowState(userSettings_, getWindowStateAsString());
+        // The menu bar and the key listener belong to the content, which goes with this window.
+        removeKeyListener(mainComponent_->commandManager().getKeyMappings());
+        setMenuBar(nullptr);
         // An open audio settings or export dialog uses the device manager, the store, the document or the loader,
         // which go with this window.
         for (int index = juce::TopLevelWindow::getNumTopLevelWindows() - 1; index >= 0; --index)
