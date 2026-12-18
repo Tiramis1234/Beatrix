@@ -4,6 +4,7 @@
 #include <beatrix/model/Pattern.h>
 #include <beatrix/model/Project.h>
 
+#include <functional>
 #include <utility>
 
 namespace beatrix
@@ -23,6 +24,12 @@ constexpr int coarseTempoButtonWidth = 34; // narrower ones show "..." instead o
 constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
 constexpr int tempoSliderWidth = 88; // leaves the file name its full width in the smallest window
+// Named, so that no call takes a temporary Mull cannot remove (see ExportWavPanel.cpp).
+const juce::String tempoDownCoarseId{"tempoDownCoarse"};
+const juce::String tempoDownFineId{"tempoDownFine"};
+const juce::String tempoUpFineId{"tempoUpFine"};
+const juce::String tempoUpCoarseId{"tempoUpCoarse"};
+const juce::String tempoSliderId{"tempoSlider"};
 const juce::String projectFileNameId{"projectFileName"};
 const juce::String untitledFileName{"untitled.btx"};
 constexpr int projectFileNameWidth = 160;
@@ -100,8 +107,8 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     stepCounter_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
     addAndMakeVisible(stepCounter_);
 
-    addTempoButton(tempoDownCoarse_, "tempoDownCoarse", -coarseTempoStep);
-    addTempoButton(tempoDownFine_, "tempoDownFine", -fineTempoStep);
+    addTempoButton(tempoDownCoarse_, tempoDownCoarseId, -coarseTempoStep);
+    addTempoButton(tempoDownFine_, tempoDownFineId, -fineTempoStep);
 
     tempo_.setComponentID("tempo");
     tempo_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
@@ -115,15 +122,15 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     bpmCaption_.setColour(juce::Label::textColourId, colours::muted);
     addAndMakeVisible(bpmCaption_);
 
-    addTempoButton(tempoUpFine_, "tempoUpFine", fineTempoStep);
-    addTempoButton(tempoUpCoarse_, "tempoUpCoarse", coarseTempoStep);
+    addTempoButton(tempoUpFine_, tempoUpFineId, fineTempoStep);
+    addTempoButton(tempoUpCoarse_, tempoUpCoarseId, coarseTempoStep);
     // Adjoining buttons join up, which also leaves more room for the arrows.
     tempoDownCoarse_.setConnectedEdges(juce::Button::ConnectedOnRight);
     tempoDownFine_.setConnectedEdges(juce::Button::ConnectedOnLeft);
     tempoUpFine_.setConnectedEdges(juce::Button::ConnectedOnRight);
     tempoUpCoarse_.setConnectedEdges(juce::Button::ConnectedOnLeft);
 
-    tempoSlider_.setComponentID("tempoSlider");
+    tempoSlider_.setComponentID(tempoSliderId);
     tempoSlider_.setRange(Project::minTempo, Project::maxTempo, fineTempoStep);
     tempoSlider_.onValueChange = [this] { setTempo(tempoSlider_.getValue()); };
     addAndMakeVisible(tempoSlider_);
@@ -292,7 +299,9 @@ void TransportBar::addTempoButton(juce::TextButton& button, const juce::String& 
 void TransportBar::setTempo(double bpm)
 {
     // Project::setTempo clamps to 40-300 BPM and rounds to 0.1 BPM.
-    document_.modify([bpm](Project& project) { project.setTempo(bpm); });
+    // Named, not a temporary, so Mull removes the call rather than the function's destructor.
+    const std::function<void(Project&)> edit = [bpm](Project& project) { project.setTempo(bpm); };
+    document_.modify(edit);
     refresh();
 }
 
