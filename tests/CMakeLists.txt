@@ -68,6 +68,7 @@ add_executable(beatrix_gui_tests
     gui/SampleManagerTests.cpp
     gui/SamplerEditorTests.cpp
     gui/SaveProjectTests.cpp
+    gui/TransportBarTempoTests.cpp
     gui/TransportBarTests.cpp
     gui/UnsavedChangesTests.cpp
     gui/WindowStateTests.cpp

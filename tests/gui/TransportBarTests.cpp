@@ -79,24 +79,6 @@ TEST_CASE("stop_button_stops_and_counter_shows_step_one")
     CHECK(counter.getText() == "01 / 16");
 }
 
-TEST_CASE("plus_and_minus_change_tempo_by_a_tenth")
-{
-    beatrix::ProjectDocument document; // default tempo 120 BPM
-    beatrix::test::FakeTransport transport;
-    beatrix::TransportBar bar(document, transport);
-    auto& tempo = child<juce::Label>(bar, "tempo");
-    REQUIRE(tempo.getText() == "120.0");
-
-    click(child<juce::Button>(bar, "tempoUp"));
-    CHECK(document.project().tempo() == Catch::Approx(120.1));
-    CHECK(tempo.getText() == "120.1");
-
-    click(child<juce::Button>(bar, "tempoDown"));
-    click(child<juce::Button>(bar, "tempoDown"));
-    CHECK(document.project().tempo() == Catch::Approx(119.9));
-    CHECK(tempo.getText() == "119.9");
-}
-
 TEST_CASE("tempo_field_is_limited_to_40_and_300_bpm")
 {
     beatrix::ProjectDocument document;
@@ -112,13 +94,13 @@ TEST_CASE("tempo_field_is_limited_to_40_and_300_bpm")
     tempo.setText("500", juce::sendNotificationSync);
     CHECK(document.project().tempo() == Catch::Approx(300.0));
     CHECK(tempo.getText() == "300.0");
-    click(child<juce::Button>(bar, "tempoUp"));
+    click(child<juce::Button>(bar, "tempoUpFine"));
     CHECK(document.project().tempo() == Catch::Approx(300.0));
 
     tempo.setText("10", juce::sendNotificationSync);
     CHECK(document.project().tempo() == Catch::Approx(40.0));
     CHECK(tempo.getText() == "40.0");
-    click(child<juce::Button>(bar, "tempoDown"));
+    click(child<juce::Button>(bar, "tempoDownFine"));
     CHECK(document.project().tempo() == Catch::Approx(40.0));
 
     tempo.setText("fast", juce::sendNotificationSync); // not a number: keeps the tempo
@@ -254,7 +236,7 @@ TEST_CASE("master_meter_sits_right_of_the_tempo")
 
     CHECK(meter.isVisible());
     CHECK(bar.getLocalBounds().contains(meter.getBounds()));
-    CHECK(meter.getX() > child<juce::Button>(bar, "tempoUp").getRight());
+    CHECK(meter.getX() > child<juce::Slider>(bar, "tempoSlider").getRight());
     CHECK(caption.getX() >= meter.getRight());
     CHECK(caption.getRight() == bar.getWidth() - 16); // the right edge, inside the bar's padding
     CHECK(caption.getText() == "MASTER");
@@ -366,9 +348,9 @@ TEST_CASE("file_name_is_untitled_by_default")
     CHECK(label.getWidth() == 160);
 
     // A narrow bar gives the name only the space the controls leave, so the tempo keeps its gap to the meter.
-    bar.setSize(760, 72);
+    bar.setSize(900, 72);
     CHECK(label.getWidth() < 160);
-    CHECK(child<juce::Button>(bar, "tempoUp").getRight() + 16 == bar.masterMeter().getX());
+    CHECK(child<juce::Slider>(bar, "tempoSlider").getRight() + 16 == bar.masterMeter().getX());
 }
 
 TEST_CASE("file_name_shows_the_saved_file")

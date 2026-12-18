@@ -50,7 +50,8 @@ private:
     void timerCallback() override;
     void levelsChanged(const Levels& levels) override;
     void refresh();
-    void nudgeTempo(double delta);
+    void addTempoButton(juce::TextButton& button, const juce::String& id, double delta);
+    void setTempo(double bpm);
     void applyTypedTempo();
 
     ProjectDocument& document_;
@@ -62,10 +63,13 @@ private:
     IconButton play_;
     juce::Label stepCaption_;
     juce::Label stepCounter_;
-    juce::TextButton tempoDown_{"-"};
+    juce::TextButton tempoDownCoarse_{"<<"};
+    juce::TextButton tempoDownFine_{"<"};
     juce::Label tempo_;
     juce::Label bpmCaption_;
-    juce::TextButton tempoUp_{"+"};
+    juce::TextButton tempoUpFine_{">"};
+    juce::TextButton tempoUpCoarse_{">>"};
+    juce::Slider tempoSlider_{juce::Slider::LinearHorizontal, juce::Slider::NoTextBox};
     LevelMeter masterMeter_{LevelMeter::Orientation::horizontal, colours::accent};
     juce::Label masterCaption_;
     LevelMonitor* levelMonitor_ = nullptr;
