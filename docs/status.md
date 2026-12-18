@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-12-14
+- **Last updated:** 2026-12-18
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -32,7 +32,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Look and feel, embedded fonts                   | Done     | #70             | [ADR-0013](adr/0013-embedded-fonts-and-look-and-feel.md)    |
 | GUI         | Channel rack step grid                          | Done     | #29             | `ChannelRack`, `StepCell`, see [app](modules/app.md) and [ADR-0029](adr/0029-channel-rack-step-grid.md) |
 | GUI         | Channel rack: playing step highlight            | Done     | #35             | The playing column in `accentPlaying` / `linePlaying`, [ADR-0032](adr/0032-playhead-highlight-in-the-channel-rack.md) |
-| GUI         | Play, stop and tempo controls                   | Done     | #31             | `TransportBar` over `EngineTransport`, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
+| GUI         | Play, stop and tempo controls                   | Done     | #31, #176       | `TransportBar` over `EngineTransport`, see [ADR-0019](adr/0019-transport-interface-for-the-gui.md) |
 | GUI         | Mixer strips: volume, pan, mute, solo           | Done     | #61             | `MixerView`, `MixerStrip`; the engine applies the volume (#37), mute and solo (#39) and pan (#38), see [ADR-0027](adr/0027-mixer-strips-in-the-gui.md) |
 | GUI         | Mixer peak meters, clip indicator               | Done     | #40             | `PeakMeter`, `LevelMeter`, `LevelMonitor`; every strip and the transport bar show a stereo meter, the master has a clip lamp, see [ADR-0040](adr/0040-peak-meters-and-clip-indicator.md) |
 | GUI         | Instrument editor, channel preview              | Done     | #43             | `InstrumentEditor`, `SamplerEditor`, `SynthEditor`, `Engine::previewChannel`, see [app](modules/app.md) and [ADR-0037](adr/0037-instrument-editor-and-channel-preview.md) |

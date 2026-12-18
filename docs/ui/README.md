@@ -27,7 +27,7 @@ Top row stopped, bottom row playing.
 - Logo and the current project file name (`untitled.btx` until saved). The app draws the 30 px mark without the "beatrix" wordmark and line, so the file name keeps its room.
 - Stop (returns to step 1) and Play; Play turns pink while playing.
 - Step counter `NN / 16`.
-- Tempo with −/+ buttons, 40–300 BPM in 0.1 BPM steps.
+- Tempo 40–300 BPM in 0.1 BPM steps: `<` / `>` change it by 0.1 BPM, `<<` / `>>` by 1 BPM, with a slider right of them (the mockup still shows −/+ and no slider).
 - Master L/R level meter.
 - **Audio settings** opens the device dialog (JUCE `AudioDeviceSelectorComponent`, not mocked).
 - **Export WAV** starts the offline render.
