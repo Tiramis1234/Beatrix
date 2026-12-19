@@ -18,7 +18,7 @@ namespace
 {
 // The rack is 307 px tall in the main window at its minimum size (640 - 72 transport = 568, split 450:830).
 constexpr int rackHeight = 307;
-constexpr int stepCount = beatrix::stepsPerPattern;
+constexpr int stepCount = beatrix::Project::defaultStepCount;
 constexpr int channelCount = 8;
 
 // The grid geometry with the rack at that size: 20 px side padding, a 250 px label column, 4 px between
@@ -38,9 +38,10 @@ constexpr int rackCellHeight = 13; // a row without the 8 px margin above and be
 constexpr int cellHeight = 16;     // the size the tests give a cell of their own
 
 // One row holds a number label, a name label, an instrument tag and 16 cells, and sits in the rows viewport with the
-// Add channel button; the rack itself holds 16 step numbers, the title, the pattern label and the viewport.
+// Add channel button; the rack itself holds the strip of step numbers, the title, the pattern label, the Steps selector
+// and the viewport.
 constexpr int componentsPerRow = 3 + stepCount;
-constexpr int rackComponents = stepCount + 3;
+constexpr int rackComponents = 5;
 
 // The playhead moves on the audio thread, so the rack polls it from a timer. This lets that timer fire
 // without running the message loop and gives up after a second.
@@ -192,7 +193,9 @@ juce::Label& numberLabelOf(beatrix::ChannelRack& rack, int channel)
 
 juce::Label& stepNumberLabelOf(beatrix::ChannelRack& rack, int step)
 {
-    auto* label = dynamic_cast<juce::Label*>(rack.findChildWithID("stepNumber" + juce::String(step)));
+    auto* strip = rack.findChildWithID("stepNumbers");
+    REQUIRE(strip != nullptr);
+    auto* label = dynamic_cast<juce::Label*>(strip->findChildWithID("stepNumber" + juce::String(step)));
     REQUIRE(label != nullptr);
     return *label;
 }

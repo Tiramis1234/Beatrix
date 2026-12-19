@@ -8,7 +8,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 
 | Area        | Feature                                         | Status   | Issue / PR      | Notes                                                       |
 | ----------- | ----------------------------------------------- | -------- | --------------- | ----------------------------------------------------------- |
-| Model       | Tempo and 16-step patterns, up to 8 channels    | Done     | #53             | `Project`, `Channel`, `Pattern`, see [model](modules/model.md) |
+| Model       | Tempo and patterns, up to 8 channels            | Done     | #53             | `Project`, `Channel`, `Pattern`, see [model](modules/model.md) |
 | Model       | Project data model                              | Planned  | #27             |                                                             |
 | Model       | Change notifications                            | Done     | #54             | `ProjectDocument`, [ADR-0015](adr/0015-value-type-model-and-project-document.md) |
 | Model       | Channel names, instruments and parameters       | Done     | #55             | `Channel`, `InstrumentParams`, [ADR-0020](adr/0020-channel-instruments-and-naming.md) |
@@ -39,6 +39,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | GUI         | Clear a channel's steps                         | Done     | #112            | `Clear steps` in the menu of a channel name, `Pattern::clear`, see [ADR-0048](adr/0048-clear-a-channels-steps.md) |
 | GUI         | Drop a sample file on a channel row             | Done     | #114            | `ChannelRack` as a `FileDragAndDropTarget`; sets the sample path, the sampler and the name, see [ADR-0054](adr/0054-drop-a-sample-on-a-channel-row.md) |
 | GUI         | Rename channels                                 | Done     | #44             | Double-click the name in `ChannelRack`, see [ADR-0036](adr/0036-renaming-channels-in-the-rack.md) |
+| GUI         | Pattern length of 16, 24, 32 or 64 steps         | Done     | #172            | `Project::stepCount()`, `.btx` v2, `StepClock::setStepCount`, the Steps selector, see [model](modules/model.md) and [ADR-0059](adr/0059-pattern-length.md) |
 | GUI         | Scroll the channel rack                         | Done     | #171            | `ChannelRack::rowsViewport()`, rows keep 28 px and scroll, see [app](modules/app.md) and [ADR-0057](adr/0057-scroll-the-channel-rack.md) |
 | GUI         | Add and remove channels                         | Done     | #117            | `+ Add channel` under the last row, `Remove channel` in the menu of a channel name, see [app](modules/app.md) and [ADR-0041](adr/0041-add-and-remove-channels-in-the-rack.md) |
 | GUI         | Playback through the audio device               | Done     | #60             | `AudioHost`, `EngineTransport`, see [app](modules/app.md) and [ADR-0028](adr/0028-audio-host.md) |

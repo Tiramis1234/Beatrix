@@ -658,3 +658,75 @@ TEST_CASE("replacing_an_instrument_uses_the_new_one")
         CHECK(removedDestroyed);
     }
 }
+
+TEST_CASE("pattern_wraps_at_the_projects_step_count")
+{
+    // 120 BPM at 48 kHz: a step is 6000 samples, so a 24 step loop is 144000 samples.
+    beatrix::Project project;
+    REQUIRE(project.setStepCount(24));
+    project.channel(0).pattern().setStep(0, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+
+    renderBlocks(engine, 282); // 144384 samples
+
+    CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{0, 144000});
+}
+
+TEST_CASE("steps_beyond_the_step_count_are_not_played")
+{
+    beatrix::Project project;
+    project.setStepCount(64);
+    project.channel(0).pattern().setStep(0, true);
+    project.channel(0).pattern().setStep(20, true);
+    project.channel(0).pattern().setStep(63, true);
+    REQUIRE(project.setStepCount(16));
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+
+    renderBlocks(engine, 190); // 97280 samples: two loops of 96000
+
+    CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{0, 96000});
+}
+
+TEST_CASE("steps_beyond_the_old_step_count_play_when_the_pattern_gets_longer")
+{
+    beatrix::Project project;
+    project.channel(0).pattern().setStep(40, true);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    FakeInstrument& fake = addFake(engine, 0);
+    engine.play();
+    renderBlocks(engine, 190);
+    REQUIRE(fake.noteOnSamples().empty());
+
+    project.setStepCount(64);
+    engine.setProject(project);
+    renderBlocks(engine, 470); // 337920 samples in all
+
+    // The second 16 step loop started at 96000; the clock goes on to step 40, which starts 40 steps after it.
+    CHECK(fake.noteOnSamples() == std::vector<std::int64_t>{336000});
+}
+
+TEST_CASE("playhead_follows_the_step_count")
+{
+    beatrix::Project project;
+    project.setStepCount(24);
+    beatrix::Engine engine;
+    engine.prepare(48000.0, 512);
+    engine.setProject(project);
+    engine.play();
+
+    renderBlocks(engine, 270); // 138240 samples: step 23 started at 138000
+    CHECK(engine.playheadStep() == 23);
+
+    renderBlocks(engine, 12); // 144384 samples: the loop starts again at 144000
+    CHECK(engine.playheadStep() == 0);
+}

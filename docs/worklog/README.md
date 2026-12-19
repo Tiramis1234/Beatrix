@@ -86,6 +86,7 @@ To add an entry, copy [template.md](template.md) to `<github-login>/YYYY-MM-DD-<
 
 | Date | Issue | Task | Entry |
 | ---- | ----- | ---- | ----- |
+| 2026-12-19 | [#172](https://github.com/Tiramis1234/Beatrix/issues/172) | feat: choose the pattern length of 16, 24, 32 or 64 steps | [entry](spyoox/2026-12-19-172-pattern-length.md) |
 | 2026-12-15 | [#171](https://github.com/Tiramis1234/Beatrix/issues/171) | feat(app): scroll the channel rack when rows do not fit | [entry](spyoox/2026-12-15-171-scroll-the-channel-rack.md) |
 | 2026-12-08 | [#48](https://github.com/Tiramis1234/Beatrix/issues/48) | test(e2e): add golden wav render test | [entry](spyoox/2026-12-08-48-golden-wav-render-test.md) |
 | 2026-12-07 | [#118](https://github.com/Tiramis1234/Beatrix/issues/118) | feat(app): remember the window size and position | [entry](spyoox/2026-12-07-118-remember-the-window-state.md) |

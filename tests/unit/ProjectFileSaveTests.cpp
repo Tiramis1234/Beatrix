@@ -124,8 +124,8 @@ void checkMixer(const juce::var& mixer, const beatrix::MixerTrack& expected)
 void checkSteps(const juce::var& channel, std::initializer_list<int> stepsOn)
 {
     const auto steps = field(channel, "steps");
-    REQUIRE(sizeOf(steps) == beatrix::stepsPerPattern);
-    for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+    REQUIRE(sizeOf(steps) == beatrix::maxStepsPerPattern); // every step is saved, those beyond the length too
+    for (int step = 0; step < beatrix::maxStepsPerPattern; ++step)
     {
         INFO("step " << step);
         const auto value = item(steps, step);
@@ -155,13 +155,40 @@ juce::StringArray sortedKeys(std::initializer_list<const char*> names)
 }
 } // namespace
 
-TEST_CASE("saved_json_has_format_version_1")
+TEST_CASE("saved_json_has_format_version_2")
 {
     const auto json = savedJson(beatrix::Project{});
 
-    CHECK(beatrix::projectFormatVersion == 1);
+    CHECK(beatrix::projectFormatVersion == 2);
     CHECK(field(json, "formatVersion").isInt());
-    CHECK(static_cast<int>(field(json, "formatVersion")) == 1);
+    CHECK(static_cast<int>(field(json, "formatVersion")) == 2);
+}
+
+TEST_CASE("save_writes_step_count")
+{
+    beatrix::Project project;
+    CHECK(static_cast<int>(field(savedJson(project), "stepCount")) == 16);
+
+    for (const int steps : beatrix::Project::allowedStepCounts)
+    {
+        INFO("steps " << steps);
+        project.setStepCount(steps);
+        const auto json = savedJson(project);
+        CHECK(field(json, "stepCount").isInt());
+        CHECK(static_cast<int>(field(json, "stepCount")) == steps);
+    }
+}
+
+TEST_CASE("save_keeps_the_steps_beyond_the_step_count")
+{
+    beatrix::Project project;
+    project.setStepCount(64);
+    project.channel(0).pattern().setStep(2, true);
+    project.channel(0).pattern().setStep(40, true);
+    project.channel(0).pattern().setStep(63, true);
+    project.setStepCount(16);
+
+    checkSteps(channelJson(savedJson(project), 0), {2, 40, 63});
 }
 
 TEST_CASE("saved_json_contains_tempo_and_patterns")
@@ -301,7 +328,7 @@ TEST_CASE("saved_json_has_no_gui_state")
     // Exact key sets: no window positions, sizes, open editors or selection may slip in.
     const auto json = savedJson(beatrix::Project{});
 
-    CHECK(keysOf(json) == sortedKeys({"formatVersion", "tempo", "master", "channels"}));
+    CHECK(keysOf(json) == sortedKeys({"formatVersion", "stepCount", "tempo", "master", "channels"}));
     const auto channel = channelJson(json, 0);
     CHECK(keysOf(channel) == sortedKeys({"name", "instrument", "steps", "sampler", "synth", "mixer"}));
     CHECK(keysOf(field(channel, "sampler")) == sortedKeys({"samplePath", "gainDb", "pitch"}));

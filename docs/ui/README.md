@@ -26,7 +26,7 @@ Top row stopped, bottom row playing.
 
 - Logo and the current project file name (`untitled.btx` until saved). The app draws the 30 px mark without the "beatrix" wordmark and line, so the file name keeps its room.
 - Stop (returns to step 1) and Play; Play turns pink while playing.
-- Step counter `NN / 16`.
+- Step counter `NN / 16` (the total follows the pattern length: 16, 24, 32 or 64).
 - Tempo 40–300 BPM in 0.1 BPM steps: `<` / `>` change it by 0.1 BPM, `<<` / `>>` by 1 BPM, with a slider right of them (the mockup still shows −/+ and no slider).
 - Master L/R level meter.
 - **Audio settings** opens the device dialog (JUCE `AudioDeviceSelectorComponent`, not mocked).
@@ -36,7 +36,7 @@ Top row stopped, bottom row playing.
 
 - A **Channel rack** title at the top left and, right-aligned, `Pattern 1 · 1/16 · N / 8 channels` with the channel count.
 - Up to 8 channels, one row each: number, name, instrument tag (`SMP` sampler, `SYN` synth).
-- 16 step cells per row; every 4th step number is bold. An active step is pink.
+- 16 step cells per row by default (24, 32 or 64 with the Steps selector under the title; the grid then scrolls sideways when it does not fit); every 4th step number is bold. An active step is pink.
 - The playing step column is highlighted while the transport runs: its active step is a brighter pink (`#f7799f`) and its inactive steps a warm grey (`#4a4642`), without the group-of-four alternation.
 - Clicking the instrument tag opens the channel's instrument editor.
 

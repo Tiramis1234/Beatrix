@@ -1,5 +1,4 @@
 #include <beatrix/engine/StepClock.h>
-#include <beatrix/model/Pattern.h>
 
 #include <cmath>
 #include <cstddef>
@@ -31,6 +30,11 @@ void StepClock::setTempo(double newBpm)
     pendingBpm = newBpm;
 }
 
+void StepClock::setStepCount(int steps)
+{
+    stepCount = steps;
+}
+
 void StepClock::reset()
 {
     position = 0;
@@ -45,6 +49,10 @@ int StepClock::advance(int numSamples, std::span<StepEvent> events)
     int count = 0;
     for (double start = nextStepStart(); firstSampleAt(start) < blockEnd; start = nextStepStart())
     {
+        if (nextStep >= stepCount)
+        {
+            nextStep = 0; // the pattern got shorter than the step that was next
+        }
         if (static_cast<std::size_t>(count) < events.size())
         {
             events[static_cast<std::size_t>(count)] = {
@@ -59,7 +67,7 @@ int StepClock::advance(int numSamples, std::span<StepEvent> events)
             bpm = pendingBpm;
         }
         ++segmentSteps;
-        nextStep = (nextStep + 1) % stepsPerPattern;
+        nextStep = (nextStep + 1) % stepCount;
     }
     position = blockEnd;
     return count;

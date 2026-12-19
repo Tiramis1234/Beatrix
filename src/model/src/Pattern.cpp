@@ -8,7 +8,7 @@ namespace
 {
 bool isValidStep(int step)
 {
-    return step >= 0 && step < stepsPerPattern;
+    return step >= 0 && step < maxStepsPerPattern;
 }
 } // namespace
 

@@ -149,6 +149,7 @@ void Engine::render(juce::AudioBuffer<float>& buffer, int numSamples)
     }
 
     clock.setTempo(current->project.tempo());
+    clock.setStepCount(current->project.stepCount());
     updateInstruments();
     clearChannelBuffers(numSamples);
     startPreviews(requests);

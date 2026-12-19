@@ -79,6 +79,26 @@ TEST_CASE("stop_button_stops_and_counter_shows_step_one")
     CHECK(counter.getText() == "01 / 16");
 }
 
+TEST_CASE("counter_total_follows_the_step_count")
+{
+    beatrix::ProjectDocument document;
+    beatrix::test::FakeTransport transport;
+    beatrix::TransportBar bar(document, transport);
+    auto& counter = child<juce::Label>(bar, "stepCounter");
+    REQUIRE(counter.getText() == "01 / 16");
+
+    document.modify([](beatrix::Project& project) { project.setStepCount(32); });
+    CHECK(waitForTimer([&] { return counter.getText() == "01 / 32"; }));
+
+    transport.playing = true;
+    transport.step = 31;
+    CHECK(waitForTimer([&] { return counter.getText() == "32 / 32"; }));
+
+    document.modify([](beatrix::Project& project) { project.setStepCount(24); });
+    transport.step = 23;
+    CHECK(waitForTimer([&] { return counter.getText() == "24 / 24"; }));
+}
+
 TEST_CASE("tempo_field_is_limited_to_40_and_300_bpm")
 {
     beatrix::ProjectDocument document;

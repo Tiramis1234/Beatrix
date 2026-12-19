@@ -4,7 +4,8 @@
 
 namespace beatrix
 {
-inline constexpr int stepsPerPattern = 16;
+// The pattern stores this many steps; the project's step count (Project::stepCount) says how many of them play.
+inline constexpr int maxStepsPerPattern = 64;
 
 class Pattern
 {
@@ -16,6 +17,6 @@ public:
     bool operator==(const Pattern&) const = default;
 
 private:
-    std::array<bool, stepsPerPattern> steps{};
+    std::array<bool, maxStepsPerPattern> steps{};
 };
 } // namespace beatrix

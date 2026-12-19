@@ -9,7 +9,9 @@
 
 namespace beatrix
 {
-inline constexpr int projectFormatVersion = 1;
+// Version 2 (#172) adds "stepCount" and saves every one of the 64 steps of each pattern; version 1 files, which have 16
+// steps per pattern and no step count, still load (ADR-0058).
+inline constexpr int projectFormatVersion = 2;
 
 // The .btx JSON of the project (ADR-0045). Sample paths are written relative to projectFile's directory.
 juce::String saveProjectJson(const Project& project, const juce::File& projectFile);

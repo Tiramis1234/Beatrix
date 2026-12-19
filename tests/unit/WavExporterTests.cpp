@@ -282,3 +282,34 @@ TEST_CASE("synth_channels_play_their_tone")
     CHECK(exported.audio.getMagnitude(0, 0, 2205) > 0.01F);
     CHECK(exported.audio.getMagnitude(0, 2205 * 4, 2205 * 12) < 0.01F);
 }
+
+TEST_CASE("export_length_follows_step_count")
+{
+    for (const int stepCount : {24, 32, 64})
+    {
+        INFO("step count " << stepCount);
+        // 133.7 BPM at 48 kHz: the loop ends where step loops * stepCount starts, as the engine's clock places it.
+        constexpr double tempo = 133.7;
+        const double stepLength = 48000.0 * 60.0 / tempo / 4.0;
+        const auto loopEnd = static_cast<std::int64_t>(std::ceil(2.0 * stepCount * stepLength));
+        auto project = firstStepProject(tempo);
+        REQUIRE(project.setStepCount(stepCount));
+
+        const auto exported = exportProject(project, {constantSample(1, 1.0F)}, {.sampleRate = 48000.0, .loops = 2});
+
+        CHECK(exported.length == loopEnd);
+        CHECK(onsets(exported.audio, 0.1F) == 2); // step 1 of each loop, and not of a third one
+    }
+}
+
+TEST_CASE("export_plays_the_steps_up_to_the_step_count_only")
+{
+    auto project = firstStepProject(fastTempo);
+    project.channel(0).pattern().setStep(20, true); // beyond the 16 steps
+    project.channel(0).pattern().setStep(63, true);
+
+    const auto exported = exportProject(project, {constantSample(1, 1.0F)}, {.sampleRate = 44100.0, .loops = 2});
+
+    CHECK(exported.length == std::int64_t{2} * fastLoop);
+    CHECK(onsets(exported.audio, 0.1F) == 2);
+}

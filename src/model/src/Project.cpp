@@ -25,6 +25,21 @@ void Project::setTempo(double newBpm)
     bpm = std::round(std::clamp(newBpm, minTempo, maxTempo) * 10.0) / 10.0;
 }
 
+int Project::stepCount() const
+{
+    return steps;
+}
+
+bool Project::setStepCount(int count)
+{
+    if (std::ranges::find(allowedStepCounts, count) == allowedStepCounts.end())
+    {
+        return false;
+    }
+    steps = count;
+    return true;
+}
+
 int Project::channelCount() const
 {
     return static_cast<int>(channels.size());

@@ -5,37 +5,38 @@
 
 ## Purpose
 
-Holds the project state: tempo, channels with their names, 16-step patterns, instrument parameters and mixer tracks, the master track, plus the product name and version, and turns a project into `.btx` JSON and back. It has no audio, GUI or file I/O; playback belongs to [`engine`](engine.md) and the GUI to [`app`](app.md).
+Holds the project state: tempo, the pattern length, channels with their names, patterns of up to 64 steps, instrument parameters and mixer tracks, the master track, plus the product name and version, and turns a project into `.btx` JSON and back. It has no audio, GUI or file I/O; playback belongs to [`engine`](engine.md) and the GUI to [`app`](app.md).
 
 ## Public API
 
 | Type / function                    | Header                                       | Does                                                                                         |
 | ---------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `beatrix::stepsPerPattern`         | `src/model/include/beatrix/model/Pattern.h`  | Constant `16`: one bar of 4/4 in 1/16 notes                                                  |
-| `beatrix::Pattern`                 | `src/model/include/beatrix/model/Pattern.h`  | 16 on/off steps: `isStepOn`, `setStep`, `toggleStep`, `clear`; equality comparable           |
+| `beatrix::maxStepsPerPattern`      | `src/model/include/beatrix/model/Pattern.h`  | Constant `64`: the steps a pattern stores, of which `Project::stepCount()` play              |
+| `beatrix::Pattern`                 | `src/model/include/beatrix/model/Pattern.h`  | 64 on/off steps: `isStepOn`, `setStep`, `toggleStep`, `clear`; equality comparable           |
 | `beatrix::InstrumentType`, `Waveform` | `src/model/include/beatrix/model/InstrumentParams.h` | Sampler or synth; sine, saw, square or triangle                                 |
 | `beatrix::SamplerParams`, `SynthParams` | `src/model/include/beatrix/model/InstrumentParams.h` | Parameters of each instrument; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#instruments) |
 | `beatrix::MixerTrack`              | `src/model/include/beatrix/model/MixerTrack.h` | Volume, pan, mute and solo of one track; equality comparable. `clamped()` returns a copy within the [ranges](../architecture.md#mixer) |
 | `beatrix::isAudible`              | `src/model/include/beatrix/model/MixerRules.h` | `isAudible(project, channelIndex)`: whether mute and solo let the channel be heard; `isAudible(track, anySoloed)` and `anyChannelSoloed(project)` check many channels with one solo scan ([ADR-0034](../adr/0034-mute-and-solo-in-the-engine.md)) |
 | `beatrix::Channel`                 | `src/model/include/beatrix/model/Channel.h`  | One sequencer row: `pattern()`, `name()`, `instrument()`, `sampler()`, `synth()`, `mixer()` and their setters; equality comparable |
-| `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the list of channels and the `master()` track; equality comparable                    |
+| `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the step count (`stepCount()`, `setStepCount()`, `allowedStepCounts`, `defaultStepCount`), the list of channels and the `master()` track; equality comparable |
 | `beatrix::createDefaultProject`    | `src/model/include/beatrix/model/DefaultProject.h` | `createDefaultProject(kitDirectory)`: the mockup's channels with the drum kit files of `kitDirectory` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)) |
 | `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; tracks unsaved changes: `isModified()`, `markSaved()`; notifies a nested `Listener` (`projectChanged`, `modifiedChanged`) |
-| `beatrix::saveProjectJson`, `projectFormatVersion` | `src/model/include/beatrix/model/ProjectFile.h` | `saveProjectJson(project, projectFile)`: the project as `.btx` JSON, format version `1` ([ADR-0045](../adr/0045-btx-project-format.md)) |
+| `beatrix::saveProjectJson`, `projectFormatVersion` | `src/model/include/beatrix/model/ProjectFile.h` | `saveProjectJson(project, projectFile)`: the project as `.btx` JSON, format version `2` ([ADR-0045](../adr/0045-btx-project-format.md), [ADR-0059](../adr/0059-pattern-length.md)) |
 | `beatrix::loadProjectJson`, `ProjectLoadResult` | `src/model/include/beatrix/model/ProjectFile.h` | `loadProjectJson(json, projectFile, fileExists)`: the project, or an error, plus a warning per missing sample ([ADR-0047](../adr/0047-opening-btx-projects.md)) |
 | `beatrix::productName()`           | `src/model/include/beatrix/model/ProductInfo.h` | Returns `"Beatrix"`                                                                       |
 | `beatrix::productVersion()`        | `src/model/include/beatrix/model/ProductInfo.h` | Returns the CMake `PROJECT_VERSION` (`BEATRIX_VERSION`), e.g. `0.1.0`                     |
 
 Invariants a caller must know:
 
-- **`Pattern`**: steps are indexed `0`–`15` and start off. `isStepOn` returns `false` and `setStep` / `toggleStep` do nothing for an out-of-range index. `clear` turns every step off.
+- **`Pattern`**: steps are indexed `0`–`63` (`maxStepsPerPattern`) and start off; the project's step count says how many of them play. `isStepOn` returns `false` and `setStep` / `toggleStep` do nothing for an out-of-range index. `clear` turns every step off.
 - **`Channel`** ([ADR-0020](../adr/0020-channel-instruments-and-naming.md)):
   - `setName` trims the name; it returns `false` and keeps the old name if the result is empty;
   - a channel created outside `Project` is named `Channel 1` and uses the sampler;
   - it keeps both parameter sets, so `setInstrument` does not change either of them;
   - `setSampler`, `setSynth` and `setMixer` store clamped values.
 - **`Project`**:
-  - starts with `maxChannels` (8) channels named `Channel 1` to `Channel 8`, all steps off, tempo `defaultTempo` (120 BPM);
+  - starts with `maxChannels` (8) channels named `Channel 1` to `Channel 8`, all steps off, tempo `defaultTempo` (120 BPM) and `defaultStepCount` (16) steps;
+  - `setStepCount` accepts only 16, 24, 32 or 64 and returns `false` for any other value; a shorter count keeps the steps beyond it in the patterns, so a longer count brings them back ([ADR-0059](../adr/0059-pattern-length.md));
   - `addChannel` names the new channel `Channel N` with the lowest `N` no other channel uses, so names can come back after a removal;
   - `setTempo` clamps to `minTempo`–`maxTempo` (40–300 BPM) and rounds to 0.1 BPM;
   - `addChannel` returns `false` when there are already 8 channels;
@@ -76,13 +77,13 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 | `tests/unit/InstrumentParamsTests.cpp` | Defaults, every range limit (the sampler pitch too), path and waveform unchanged by clamping |
 | `tests/unit/MixerRulesTests.cpp`    | All channels heard by default, mute, additive solo, mute wins over solo, invalid index, master ignored, the track overload and `anyChannelSoloed` |
 | `tests/unit/MixerTrackTests.cpp`    | Defaults, volume and pan limits, equality, channel and master tracks store clamped values |
-| `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last step, out-of-range steps, equality, clear |
-| `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, copies |
+| `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last of the 64 steps, out-of-range steps, equality, clear |
+| `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, the step count (default, allowed values only, hidden steps kept), copies |
 | `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners, the modified flag and its notifications |
 | `tests/unit/DefaultProjectTests.cpp` | Mockup channel names, kit paths that exist in `assets/samples` (`BEATRIX_KIT_DIR`), Bass and Lead are synths |
-| `tests/unit/ProjectFileSaveTests.cpp` | Format version 1, tempo and patterns, channel order and count, instrument parameters, mixer and master, relative sample paths with `/`, empty and already relative paths, the exact key set (no GUI state) |
-| `tests/unit/ProjectFileLoadTests.cpp` | Round trip, the pitch round trip, a missing `"pitch"` loading as 0, rejected versions, malformed JSON, missing or mistyped values, clamping, relative paths, missing samples |
-| `tests/regression/ProjectFormatV1Tests.cpp` | The version 1 fixture keeps loading |
+| `tests/unit/ProjectFileSaveTests.cpp` | Format version 2, the step count, the 64 steps of a pattern with the hidden ones, tempo and patterns, channel order and count, instrument parameters, mixer and master, relative sample paths with `/`, empty and already relative paths, the exact key set (no GUI state) |
+| `tests/unit/ProjectFileLoadTests.cpp` | Round trip, the pitch round trip, a missing `"pitch"` loading as 0, the step count and the hidden steps round trip, an invalid step count, a version 1 file loading as 16 steps, rejected versions, malformed JSON, missing or mistyped values, clamping, relative paths, missing samples |
+| `tests/regression/ProjectFormatV1Tests.cpp` | The version 1 fixture keeps loading, as 16 steps, and a saved copy reads back equal; the version 2 fixture (32 steps, hidden steps, a pitch) loads |
 | `tests/unit/ProductInfoTests.cpp`   | Product name, semantic version                                             |
 
 Part of the 90% line and branch coverage gate and of mutation testing (`beatrix_enable_coverage`, `beatrix_enable_mutation`).

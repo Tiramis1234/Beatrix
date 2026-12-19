@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <juce_core/juce_core.h>
 
+#include <array>
 #include <utility>
 
 TEST_CASE("tempo_defaults_to_120_bpm")
@@ -152,4 +153,62 @@ TEST_CASE("copied_projects_compare_equal")
     beatrix::Project otherMaster = copy;
     otherMaster.setMaster(quieter);
     CHECK_FALSE(otherMaster == copy);
+}
+
+TEST_CASE("step_count_defaults_to_16")
+{
+    CHECK(beatrix::Project().stepCount() == 16);
+    CHECK(beatrix::Project::defaultStepCount == 16);
+}
+
+TEST_CASE("allowed_step_counts_are_16_24_32_and_64")
+{
+    CHECK(beatrix::Project::allowedStepCounts == std::array<int, 4>{16, 24, 32, 64});
+}
+
+TEST_CASE("set_step_count_accepts_only_allowed_values")
+{
+    beatrix::Project project;
+
+    for (const int steps : {24, 32, 64, 16})
+    {
+        INFO("steps " << steps);
+        CHECK(project.setStepCount(steps));
+        CHECK(project.stepCount() == steps);
+    }
+
+    project.setStepCount(32);
+    for (const int rejected : {-16, 0, 1, 8, 15, 17, 23, 25, 31, 33, 48, 63, 65, 128})
+    {
+        INFO("steps " << rejected);
+        CHECK_FALSE(project.setStepCount(rejected));
+        CHECK(project.stepCount() == 32);
+    }
+}
+
+TEST_CASE("shorter_length_keeps_hidden_steps")
+{
+    beatrix::Project project;
+    project.setStepCount(64);
+    project.channel(0).pattern().setStep(40, true);
+    project.channel(1).pattern().setStep(63, true);
+
+    project.setStepCount(16);
+
+    CHECK(project.stepCount() == 16);
+    CHECK(project.channel(0).pattern().isStepOn(40));
+    CHECK(project.channel(1).pattern().isStepOn(63));
+    project.setStepCount(64);
+    CHECK(project.channel(0).pattern().isStepOn(40));
+    CHECK(project.channel(1).pattern().isStepOn(63));
+}
+
+TEST_CASE("projects_with_different_step_counts_differ")
+{
+    beatrix::Project project;
+    const beatrix::Project copy = project;
+    CHECK(project == copy);
+
+    project.setStepCount(24);
+    CHECK_FALSE(project == copy);
 }

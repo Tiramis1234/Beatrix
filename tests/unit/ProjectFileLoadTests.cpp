@@ -74,6 +74,7 @@ beatrix::Project distinctProject()
         REQUIRE(project.removeChannel(0));
     }
     project.setTempo(137.5);
+    project.setStepCount(32);
     project.setMaster({.volumeDb = -6.0F, .pan = 0.3F, .mute = true, .solo = true});
     const std::array waveforms{beatrix::Waveform::sine, beatrix::Waveform::saw, beatrix::Waveform::square,
                                beatrix::Waveform::triangle};
@@ -84,6 +85,7 @@ beatrix::Project distinctProject()
         channel.setInstrument(index % 2 == 0 ? beatrix::InstrumentType::synth : beatrix::InstrumentType::sampler);
         channel.pattern().setStep(index, true);
         channel.pattern().setStep(15 - index, true);
+        channel.pattern().setStep(40 + index, true); // beyond the 32 steps: kept by a round trip all the same
         const auto sample = projectDirectory().getChildFile("kit").getChildFile(juce::String(index) + ".wav");
         channel.setSampler({.samplePath = sample.getFullPathName(), .gainDb = -9.1F, .pitchSemitones = -11.5F});
         channel.setSynth({.waveform = waveforms.at(static_cast<std::size_t>(index)),
@@ -158,8 +160,8 @@ TEST_CASE("mistyped_pitch_is_rejected")
 
 TEST_CASE("newer_format_version_is_rejected")
 {
-    checkRejected(edited([](juce::DynamicObject& root) { root.setProperty("formatVersion", 2); }),
-                  "saved by a newer Beatrix (format version 2)");
+    checkRejected(edited([](juce::DynamicObject& root) { root.setProperty("formatVersion", 3); }),
+                  "saved by a newer Beatrix (format version 3)");
 }
 
 TEST_CASE("unknown_format_version_is_rejected")
@@ -241,6 +243,79 @@ TEST_CASE("missing_or_mistyped_instrument_field_is_rejected")
         "channels[0].synth.note");
     checkRejected(edited([](juce::DynamicObject& root) { child(firstChannel(root), "mixer").removeProperty("pan"); }),
                   "channels[0].mixer.pan");
+}
+
+TEST_CASE("step_count_round_trips_for_every_allowed_value")
+{
+    for (const int steps : beatrix::Project::allowedStepCounts)
+    {
+        INFO("steps " << steps);
+        beatrix::Project project;
+        project.setStepCount(steps);
+
+        const auto result = load(beatrix::saveProjectJson(project, projectFile()));
+
+        INFO(result.error);
+        REQUIRE(result.project.has_value());
+        CHECK(result.project.value_or(beatrix::Project{}).stepCount() == steps);
+    }
+}
+
+TEST_CASE("steps_beyond_the_step_count_survive_a_round_trip")
+{
+    beatrix::Project project;
+    project.setStepCount(64);
+    project.channel(0).pattern().setStep(50, true);
+    project.setStepCount(16);
+
+    const auto result = load(beatrix::saveProjectJson(project, projectFile()));
+
+    REQUIRE(result.project.has_value());
+    auto loaded = result.project.value_or(beatrix::Project{});
+    CHECK(loaded.stepCount() == 16);
+    CHECK(loaded.channel(0).pattern().isStepOn(50));
+}
+
+TEST_CASE("invalid_step_count_is_rejected")
+{
+    checkRejected(edited([](juce::DynamicObject& root) { root.removeProperty("stepCount"); }), "stepCount");
+    checkRejected(edited([](juce::DynamicObject& root) { root.setProperty("stepCount", "32"); }), "stepCount");
+    checkRejected(edited([](juce::DynamicObject& root) { root.setProperty("stepCount", 32.5); }), "stepCount");
+    for (const int steps : {0, -16, 8, 20, 48, 65, 128})
+    {
+        INFO("steps " << steps);
+        checkRejected(edited([steps](juce::DynamicObject& root) { root.setProperty("stepCount", steps); }),
+                      "stepCount");
+    }
+}
+
+TEST_CASE("version_1_file_loads_with_16_steps")
+{
+    // What Beatrix 1 saved: no stepCount, and 16 steps per channel.
+    const auto v1 = edited(
+        [](juce::DynamicObject& root)
+        {
+            root.setProperty("formatVersion", 1);
+            root.removeProperty("stepCount");
+            for (auto& channel : *root.getProperty("channels").getArray())
+            {
+                channel.getDynamicObject()->getProperty("steps").getArray()->removeRange(16, 48);
+            }
+        });
+
+    const auto result = load(v1);
+
+    INFO(result.error);
+    REQUIRE(result.project.has_value());
+    const auto project = result.project.value_or(beatrix::Project{});
+    CHECK(project.stepCount() == 16);
+    CHECK(project.channelCount() == beatrix::Project::maxChannels);
+}
+
+TEST_CASE("version_1_file_needs_16_steps_per_channel")
+{
+    // The migration reads exactly the layout version 1 had.
+    checkRejected(edited([](juce::DynamicObject& root) { root.setProperty("formatVersion", 1); }), "channels[0].steps");
 }
 
 TEST_CASE("wrong_step_or_channel_count_is_rejected")

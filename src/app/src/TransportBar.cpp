@@ -277,7 +277,7 @@ void TransportBar::refresh()
 
     // Stopped (−1) shows step 1, where playback starts.
     const int step = juce::jmax(transport_.playheadStep(), 0) + 1;
-    stepCounter_.setText(juce::String(step).paddedLeft('0', 2) + " / " + juce::String(stepsPerPattern),
+    stepCounter_.setText(juce::String(step).paddedLeft('0', 2) + " / " + juce::String(document_.project().stepCount()),
                          juce::dontSendNotification);
 
     tempoSlider_.setValue(document_.project().tempo(), juce::dontSendNotification);
