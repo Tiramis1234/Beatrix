@@ -50,6 +50,7 @@ add_executable(beatrix_gui_tests
     gui/ChannelRackChannelsTests.cpp
     gui/ChannelRackDropTests.cpp
     gui/ChannelRackScrollTests.cpp
+    gui/ChannelRackStepCountTests.cpp
     gui/ChannelRackTests.cpp
     gui/EditorTextTests.cpp
     gui/ExportWavTests.cpp

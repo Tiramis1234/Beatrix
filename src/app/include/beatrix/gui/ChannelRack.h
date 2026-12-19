@@ -13,9 +13,11 @@
 
 namespace beatrix
 {
-// The step grid: one row per channel and one cell per step of the 16-step pattern, and a button under the last row that
-// adds a channel. The title and the step numbers stay at the top; the rows and the button scroll in a viewport when
-// the rack is too short for the rows at their minimum height. A right click on a channel name opens a menu that clears
+// The step grid: one row per channel and one cell per step of the project's pattern (16, 24, 32 or 64 steps, chosen in
+// the Steps selector under the title), and a button under the last row that adds a channel. The title, the selector
+// and the step numbers stay at the top; the rows and the button scroll in a viewport, vertically when the rack is too
+// short for the rows at their minimum height and horizontally when the columns do not fit at their minimum width. The
+// step numbers follow the columns sideways. A right click on a channel name opens a menu that clears
 // or removes that channel. Dropping one audio file (.wav, .aiff, .aif or .flac) on a row loads it into that channel's
 // sampler and names the channel after it.
 class ChannelRack final : public juce::Component,
@@ -41,7 +43,10 @@ public:
     [[nodiscard]] const juce::Label& patternLabel() const;
 
     // Holds the channel rows and the Add channel button under the fixed title and step numbers; component ID
-    // "rackRows". It shows a vertical scrollbar only when the rows at their minimum height do not fit.
+    // "rackRows". It shows a vertical scrollbar only when the rows at their minimum height do not fit, and a
+    // horizontal one only when the columns at their minimum width do not fit. The step numbers are the children of the
+    // component "stepNumbers", one label "stepNumberN" per column, and the Steps selector is the juce::ComboBox
+    // "stepCount"; both stay in the header.
     juce::Viewport& rowsViewport();
 
     // Adds a sampler channel through Project::addChannel; disabled while the project has the most channels.
@@ -80,18 +85,31 @@ private:
         std::unique_ptr<juce::Label> number;
         std::unique_ptr<juce::Label> name;
         std::unique_ptr<juce::Button> tag;
-        std::array<std::unique_ptr<StepCell>, stepsPerPattern> cells;
+        std::vector<std::unique_ptr<StepCell>> cells; // one per step of the pattern
     };
 
     void timerCallback() override;
     void refreshPlayhead(); // highlights the playing column of every row
     void projectChanged(const Project& project) override;
-    void rebuildRows(const Project& project);             // one row per channel, showing the model
+    // A viewport that tells the rack when it scrolls, so the step numbers can follow the columns.
+    class RowsViewport final : public juce::Viewport
+    {
+    public:
+        std::function<void()> onScrolled;
+
+        void visibleAreaChanged(const juce::Rectangle<int>& newVisibleArea) override;
+    };
+
+    void rebuildRows(const Project& project); // one row and one column per channel and step, showing the model
     void refreshRow(const Project& project, int channel); // shows the channel without writing back
     void toggleStep(int channel, int step);               // writes the click through the document
     void renameChannel(int channel);                      // writes the typed name through the document
     void showChannelMenu(int channel);                    // opens channelMenu(channel) at the channel's name
     void refreshAddButton(const Project& project);        // enabled while a channel can still be added
+    [[nodiscard]] int stepCount() const;                  // the columns that are built
+    [[nodiscard]] int minimumContentWidth() const;        // the label column and the columns at their minimum width
+    [[nodiscard]] int horizontalBarHeight() const;        // what the horizontal scrollbar takes from the rows, if any
+    void positionStepNumbers();                           // over their columns, shifted by the horizontal scrolling
     [[nodiscard]] int rowHeight() const;                  // 0 until the rack is tall enough to lay out rows
     [[nodiscard]] int contentHeight() const;              // the rows and the footer, never less than the viewport
     [[nodiscard]] int channelAt(int y) const;             // the row at the rack's height y, scrolled, or -1
@@ -103,10 +121,15 @@ private:
     juce::Label title_;
     juce::Label patternLabel_;
     std::vector<Row> rows_;
-    std::array<juce::Label, stepsPerPattern> stepNumbers_;
+    juce::Component stepNumbersStrip_; // clips the step numbers to the header; they scroll sideways with the columns
+    std::vector<std::unique_ptr<juce::Label>> stepNumbers_;
+    std::vector<int> columnLefts_; // the columns in the coordinates of rowsContent_
+    std::vector<int> columnWidths_;
+    juce::ComboBox stepCount_;
     juce::TextButton addChannel_{"+ Add channel"};
-    juce::Component rowsContent_; // the rows and the button, as tall as the rows need; scrolled by rowsViewport_
-    juce::Viewport rowsViewport_;
+    juce::Component
+        rowsContent_; // the rows and the button, as big as the rows and columns need; scrolled by rowsViewport_
+    RowsViewport rowsViewport_;
     int highlightedStep_ = -1;
     int dropTarget_ = -1;
 

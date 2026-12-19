@@ -113,7 +113,7 @@ void setSteps(beatrix::ProjectDocument& document, std::initializer_list<int> cha
             for (const int channel : channels)
             {
                 auto& pattern = project.channel(channel).pattern();
-                for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+                for (int step = 0; step < beatrix::Project::defaultStepCount; ++step)
                 {
                     pattern.setStep(step, false);
                 }
@@ -136,7 +136,7 @@ beatrix::Project snareOnlyProject()
     auto project = beatrix::createDefaultProject(juce::File(BEATRIX_KIT_DIR));
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+        for (int step = 0; step < beatrix::Project::defaultStepCount; ++step)
         {
             project.channel(channel).pattern().setStep(step, false);
         }
@@ -301,10 +301,10 @@ TEST_CASE("add_button_sits_under_the_last_row_at_any_channel_count")
 std::vector<juce::Rectangle<int>> cellBoundsOf(beatrix::ChannelRack& rack, int rows)
 {
     std::vector<juce::Rectangle<int>> bounds;
-    bounds.reserve(static_cast<std::size_t>(rows) * static_cast<std::size_t>(beatrix::stepsPerPattern));
+    bounds.reserve(static_cast<std::size_t>(rows) * static_cast<std::size_t>(beatrix::Project::defaultStepCount));
     for (int channel = 0; channel < rows; ++channel)
     {
-        for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+        for (int step = 0; step < beatrix::Project::defaultStepCount; ++step)
         {
             bounds.push_back(rack.stepCell(channel, step).getBounds());
         }
@@ -438,7 +438,7 @@ TEST_CASE("a_menu_that_outlives_the_rack_does_nothing")
 TEST_CASE("clear_steps_empties_only_that_channel")
 {
     ChannelsFixture fixture;
-    setSteps(fixture.document, {1, 2}, {0, 5, beatrix::stepsPerPattern - 1});
+    setSteps(fixture.document, {1, 2}, {0, 5, beatrix::Project::defaultStepCount - 1});
     ChangeCounter counter;
     fixture.document.addListener(&counter);
 
@@ -451,7 +451,7 @@ TEST_CASE("clear_steps_empties_only_that_channel")
     CHECK(project.channel(1).pattern() == beatrix::Pattern{});
     CHECK(project.channel(2).pattern().isStepOn(0));
     CHECK(project.channel(2).pattern().isStepOn(5));
-    CHECK(project.channel(2).pattern().isStepOn(beatrix::stepsPerPattern - 1));
+    CHECK(project.channel(2).pattern().isStepOn(beatrix::Project::defaultStepCount - 1));
     CHECK(counter.changes == 1);
     CHECK_FALSE(stepCellOf(fixture.rack, 1, 5).isStepOn()); // the rack shows the cleared row
     CHECK(stepCellOf(fixture.rack, 2, 5).isStepOn());

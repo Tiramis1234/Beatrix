@@ -57,7 +57,7 @@ beatrix::Project busyProject()
         auto& channel = project.channel(index);
         const bool synth = index >= project.channelCount() - synthChannels;
         // A synth on every step retriggers a note that still sounds, so the declick runs too.
-        for (int step = synth ? 0 : index % 3; step < beatrix::stepsPerPattern; step += synth ? 1 : 2)
+        for (int step = synth ? 0 : index % 3; step < beatrix::Project::defaultStepCount; step += synth ? 1 : 2)
         {
             channel.pattern().setStep(step, true);
         }

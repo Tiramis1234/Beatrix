@@ -66,7 +66,9 @@ bool scrollBarVisible(juce::Viewport& viewport)
 
 juce::Component& stepNumber(beatrix::ChannelRack& rack, int step)
 {
-    auto* number = rack.findChildWithID("stepNumber" + juce::String(step));
+    auto* strip = rack.findChildWithID("stepNumbers");
+    REQUIRE(strip != nullptr);
+    auto* number = strip->findChildWithID("stepNumber" + juce::String(step));
     REQUIRE(number != nullptr);
     return *number;
 }
@@ -188,8 +190,8 @@ TEST_CASE("step_numbers_stay_fixed")
 {
     ScrollFixture fixture(overflowingHeight);
     auto& rack = fixture.rack;
-    std::array<juce::Rectangle<int>, beatrix::stepsPerPattern> before;
-    for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+    std::array<juce::Rectangle<int>, beatrix::Project::defaultStepCount> before;
+    for (int step = 0; step < beatrix::Project::defaultStepCount; ++step)
     {
         before.at(static_cast<std::size_t>(step)) = inRack(rack, stepNumber(rack, step));
     }
@@ -200,7 +202,7 @@ TEST_CASE("step_numbers_stay_fixed")
 
     CHECK(inRack(rack, rack.stepCell(0, 0)) != cellBefore); // the rows did scroll
     CHECK(inRack(rack, rack.title()) == titleBefore);
-    for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+    for (int step = 0; step < beatrix::Project::defaultStepCount; ++step)
     {
         INFO("step " << step);
         CHECK(inRack(rack, stepNumber(rack, step)) == before.at(static_cast<std::size_t>(step)));
@@ -215,7 +217,7 @@ TEST_CASE("step_numbers_stay_over_their_columns_beside_the_scrollbar")
     auto& viewport = rack.rowsViewport();
     REQUIRE(scrollBarVisible(viewport));
 
-    for (int step = 0; step < beatrix::stepsPerPattern; ++step)
+    for (int step = 0; step < beatrix::Project::defaultStepCount; ++step)
     {
         INFO("step " << step);
         const auto cell = inRack(rack, rack.stepCell(0, step));
@@ -226,7 +228,8 @@ TEST_CASE("step_numbers_stay_over_their_columns_beside_the_scrollbar")
     // The grid ends at the padding of the area the scrollbar leaves, not under the scrollbar.
     const auto visibleWidth = viewport.getMaximumVisibleWidth();
     CHECK(visibleWidth < rackWidth);
-    CHECK(visibleWidth - inRack(rack, rack.stepCell(0, beatrix::stepsPerPattern - 1)).getRight() == sidePadding);
+    CHECK(visibleWidth - inRack(rack, rack.stepCell(0, beatrix::Project::defaultStepCount - 1)).getRight() ==
+          sidePadding);
 }
 
 TEST_CASE("the_grid_uses_the_whole_width_without_a_scrollbar")
@@ -234,7 +237,7 @@ TEST_CASE("the_grid_uses_the_whole_width_without_a_scrollbar")
     ScrollFixture fixture(fittingHeight);
     auto& rack = fixture.rack;
 
-    CHECK(rackWidth - inRack(rack, rack.stepCell(0, beatrix::stepsPerPattern - 1)).getRight() == sidePadding);
+    CHECK(rackWidth - inRack(rack, rack.stepCell(0, beatrix::Project::defaultStepCount - 1)).getRight() == sidePadding);
 }
 
 TEST_CASE("adding_a_channel_that_does_not_fit_shows_the_scrollbar")
