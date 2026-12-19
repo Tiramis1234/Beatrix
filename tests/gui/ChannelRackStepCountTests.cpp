@@ -189,11 +189,22 @@ TEST_CASE("rack_shows_step_count_columns")
         auto& rack = fixture.rack;
 
         CHECK(rowsContentOf(rack).getNumChildComponents() == (channelCount * (componentsPerRow + steps)) + 1);
-        CHECK(stepNumbersOf(rack).getNumChildComponents() == steps);
         CHECK(rack.stepCell(0, steps - 1).isVisible());
         CHECK(rack.stepCell(channelCount - 1, steps - 1).isVisible());
-        CHECK(stepNumber(rack, steps - 1).getText() == juce::String(steps));
+    }
+}
+
+TEST_CASE("rack_numbers_the_step_count_columns")
+{
+    for (const int steps : beatrix::Project::allowedStepCounts)
+    {
+        INFO("steps " << steps);
+        StepFixture fixture(steps);
+        auto& rack = fixture.rack;
+
+        CHECK(stepNumbersOf(rack).getNumChildComponents() == steps);
         CHECK(stepNumber(rack, 0).getText() == "1");
+        CHECK(stepNumber(rack, steps - 1).getText() == juce::String(steps));
         CHECK(stepNumbersOf(rack).findChildWithID("stepNumber" + juce::String(steps)) == nullptr);
     }
 }
