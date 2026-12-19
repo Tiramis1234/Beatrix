@@ -409,20 +409,20 @@ TEST_CASE("playhead_highlights_only_steps_inside_the_step_count")
 {
     beatrix::ProjectDocument document(projectWithSteps(16));
     beatrix::test::FakeTransport transport;
-    transport.step = 20; // a step the 16 step pattern does not have
+    transport.step = 16; // the first step the 16 step pattern does not have
     beatrix::ChannelRack rack(document, transport);
     rack.setSize(minimumWidth, minimumHeight);
     CHECK(rack.highlightedStep() == -1);
 
     setStepCountOf(document, 24);
     juce::Timer::callPendingTimersSynchronously();
-    for (int attempt = 0; attempt < 100 && rack.highlightedStep() != 20; ++attempt)
+    for (int attempt = 0; attempt < 100 && rack.highlightedStep() != 16; ++attempt)
     {
         juce::Thread::sleep(10);
         juce::Timer::callPendingTimersSynchronously();
     }
 
-    CHECK(rack.highlightedStep() == 20);
+    CHECK(rack.highlightedStep() == 16);
 }
 
 TEST_CASE("drop_highlight_and_header_are_unchanged_by_a_wider_grid")

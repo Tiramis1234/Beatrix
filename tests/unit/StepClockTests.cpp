@@ -297,3 +297,18 @@ TEST_CASE("step_count_survives_reset")
     CHECK(steps[23].step == 23);
     CHECK(steps[24].step == 0);
 }
+
+TEST_CASE("step_count_that_ends_exactly_at_the_next_step_wraps_there")
+{
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+    clock.setStepCount(24);
+    REQUIRE(render(clock, std::int64_t{16} * 6000, 512).size() == 16); // steps 0 to 15 have started
+
+    clock.setStepCount(16);
+    std::array<beatrix::StepEvent, 16> events{};
+    REQUIRE(clock.advance(6000, events) == 1);
+
+    CHECK(events[0].step == 0); // step 16 does not exist in the new pattern
+}
