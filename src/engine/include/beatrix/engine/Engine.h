@@ -45,8 +45,8 @@ public:
     // visible effect.
     void stop();
     [[nodiscard]] bool isPlaying() const;
-    // The step (0 to 15) that started last, 0 right after play(), or -1 when stopped. After a quick stop() and play()
-    // it may show the previous step until the next block starts.
+    // The step (0 to the project's step count - 1) that started last, 0 right after play(), or -1 when stopped. After a
+    // quick stop() and play() it may show the previous step until the next block starts.
     [[nodiscard]] int playheadStep() const;
     // Plays the channel once, outside the pattern, from the start of the next block. While stopped only the previewed
     // channels are rendered: the note lasts one step at the project's tempo and its tail plays on until stop() or
@@ -56,7 +56,7 @@ public:
     // Clears the first numSamples samples of the buffer, then writes the mix to its channels 0 and 1: every instrument
     // renders into its own buffer, the volume of its channel is applied, the channels are summed and the master volume
     // is applied last. numSamples must not exceed the block size given to prepare() or the buffer's size. A block may
-    // start at most 16 steps; the clock drops the ones beyond that.
+    // start at most maxStepEventsPerBlock steps; the clock drops the ones beyond that.
     void render(juce::AudioBuffer<float>& buffer, int numSamples);
 
     // The level meters, for the message thread: the stereo peaks of each channel after its volume and pan, and of the
@@ -116,6 +116,6 @@ private:
     std::array<bool, Project::maxChannels> gateOpen{};                // noteOn sent and noteOff not yet
     std::array<bool, Project::maxChannels> previewing{};              // rendered while stopped, until the next stop()
     std::array<std::int64_t, Project::maxChannels> previewGateLeft{}; // samples until a preview's noteOff while stopped
-    std::array<StepEvent, stepsPerPattern> events{};
+    std::array<StepEvent, maxStepEventsPerBlock> events{};
 };
 } // namespace beatrix

@@ -62,7 +62,7 @@ Project withoutSteps(Project project)
 {
     for (int channel = 0; channel < project.channelCount(); ++channel)
     {
-        for (int step = 0; step < stepsPerPattern; ++step)
+        for (int step = 0; step < maxStepsPerPattern; ++step)
         {
             project.channel(channel).pattern().setStep(step, false);
         }
@@ -70,14 +70,15 @@ Project withoutSteps(Project project)
     return project;
 }
 
-// The sample where step loops × 16 starts, as the engine's StepClock places it.
-std::int64_t loopEnd(double sampleRate, double tempo, int loops)
+// The sample where step loops × stepCount starts, as the engine's StepClock places it.
+std::int64_t loopEnd(double sampleRate, double tempo, int stepCount, int loops)
 {
     StepClock clock;
     clock.prepare(sampleRate);
     clock.setTempo(tempo);
-    std::array<StepEvent, stepsPerPattern> events{};
-    const int stepsToEnd = loops * stepsPerPattern;
+    clock.setStepCount(stepCount);
+    std::array<StepEvent, maxStepEventsPerBlock> events{};
+    const int stepsToEnd = loops * stepCount;
     int stepsSeen = 0;
     for (std::int64_t blockStart = 0;; blockStart += blockSize)
     {
@@ -134,7 +135,7 @@ bool WavExporter::run(juce::OutputStream& out, const std::function<bool(float pr
     engine.play();
 
     juce::AudioBuffer<float> buffer(channels, blockSize);
-    const std::int64_t end = loopEnd(settings.sampleRate, project.tempo(), settings.loops);
+    const std::int64_t end = loopEnd(settings.sampleRate, project.tempo(), project.stepCount(), settings.loops);
     const std::int64_t tailEnd = end + static_cast<std::int64_t>(settings.sampleRate * maxTailSeconds);
     // Writes the rendered block and reports how far the export got; false on a write error or a cancel.
     const auto keep = [&](std::int64_t position, int samplesInBlock)

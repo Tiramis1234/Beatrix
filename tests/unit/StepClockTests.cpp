@@ -211,3 +211,89 @@ TEST_CASE("samples_per_step_rounds_up_to_the_sample_where_the_next_step_starts")
     // 5512.5 samples: the next step starts on sample 5513.
     CHECK(beatrix::StepClock::samplesPerStep(44100.0, 120.0) == 5513);
 }
+
+TEST_CASE("clock_wraps_at_step_count")
+{
+    for (const int stepCount : {16, 24, 32, 64})
+    {
+        INFO("step count " << stepCount);
+        // 120 BPM at 48 kHz: 6000 samples per step, so three loops start in three loops of samples.
+        beatrix::StepClock clock;
+        clock.prepare(48000.0);
+        clock.setTempo(120.0);
+        clock.setStepCount(stepCount);
+
+        const auto steps = render(clock, std::int64_t{stepCount} * 3 * 6000, 512);
+
+        REQUIRE(steps.size() == static_cast<std::size_t>(stepCount) * 3);
+        for (std::size_t i = 0; i < steps.size(); ++i)
+        {
+            CHECK(steps[i].step == static_cast<int>(i % static_cast<std::size_t>(stepCount)));
+        }
+        CHECK(steps[static_cast<std::size_t>(stepCount)].sample == std::int64_t{stepCount} * 6000);
+    }
+}
+
+TEST_CASE("clock_without_a_step_count_wraps_at_16")
+{
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+
+    const auto steps = render(clock, std::int64_t{17} * 6000, 512);
+
+    REQUIRE(steps.size() == 17);
+    CHECK(steps[15].step == 15);
+    CHECK(steps[16].step == 0);
+}
+
+TEST_CASE("shorter_step_count_wraps_at_the_next_step")
+{
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+    clock.setStepCount(64);
+    REQUIRE(render(clock, std::int64_t{41} * 6000, 512).size() == 41); // steps 0 to 40 have started
+
+    clock.setStepCount(16);
+    std::array<beatrix::StepEvent, 16> events{};
+    REQUIRE(clock.advance(6000 * 2, events) == 2);
+
+    // Step 41 is past the end of the new pattern, so the loop starts again.
+    CHECK(events[0].step == 0);
+    CHECK(events[1].step == 1);
+}
+
+TEST_CASE("longer_step_count_continues_the_pattern")
+{
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+    REQUIRE(render(clock, std::int64_t{10} * 6000, 512).size() == 10); // steps 0 to 9 have started
+
+    clock.setStepCount(24);
+    const auto steps = render(clock, std::int64_t{16} * 6000, 512);
+
+    REQUIRE(steps.size() == 16);
+    for (std::size_t i = 0; i < steps.size(); ++i)
+    {
+        CHECK(steps[i].step == static_cast<int>((10 + i) % 24)); // 10 to 23, then 0 to 1
+    }
+}
+
+TEST_CASE("step_count_survives_reset")
+{
+    beatrix::StepClock clock;
+    clock.prepare(48000.0);
+    clock.setTempo(120.0);
+    clock.setStepCount(24);
+    REQUIRE(render(clock, std::int64_t{30} * 6000, 512).size() == 30);
+
+    clock.reset();
+
+    const auto steps = render(clock, std::int64_t{25} * 6000, 512);
+    REQUIRE(steps.size() == 25);
+    CHECK(steps[0].step == 0);
+    CHECK(steps[23].step == 23);
+    CHECK(steps[24].step == 0);
+}
