@@ -2,7 +2,9 @@
 #include <beatrix/gui/Logo.h>
 #include <beatrix/gui/TransportBar.h>
 #include <beatrix/model/Pattern.h>
+#include <beatrix/model/Project.h>
 
+#include <functional>
 #include <utility>
 
 namespace beatrix
@@ -17,9 +19,17 @@ constexpr int panelInset = 10;
 constexpr int counterWidth = 112;
 constexpr float captionHeight = 11.0F;
 constexpr float counterHeight = 22.0F;
-constexpr int tempoButtonWidth = 34;
+constexpr int fineTempoButtonWidth = 22;
+constexpr int coarseTempoButtonWidth = 34; // narrower ones show "..." instead of the double arrow
 constexpr int tempoWidth = 84;
 constexpr int bpmCaptionWidth = 34;
+constexpr int tempoSliderWidth = 88; // leaves the file name its full width in the smallest window
+// Named, so that no call takes a temporary Mull cannot remove (see ExportWavPanel.cpp).
+const juce::String tempoDownCoarseId{"tempoDownCoarse"};
+const juce::String tempoDownFineId{"tempoDownFine"};
+const juce::String tempoUpFineId{"tempoUpFine"};
+const juce::String tempoUpCoarseId{"tempoUpCoarse"};
+const juce::String tempoSliderId{"tempoSlider"};
 const juce::String projectFileNameId{"projectFileName"};
 const juce::String untitledFileName{"untitled.btx"};
 constexpr int projectFileNameWidth = 160;
@@ -29,7 +39,8 @@ constexpr float projectFileNameFontHeight = 12.0F;
 constexpr int masterMeterWidth = 116;
 constexpr int masterMeterHeight = 24;
 constexpr int masterCaptionWidth = 60;
-constexpr double tempoStep = 0.1; // BPM
+constexpr double fineTempoStep = 0.1; // BPM
+constexpr double coarseTempoStep = 1.0;
 constexpr int refreshRateHz = 30;
 
 juce::Path stopIcon()
@@ -96,9 +107,8 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     stepCounter_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
     addAndMakeVisible(stepCounter_);
 
-    tempoDown_.setComponentID("tempoDown");
-    tempoDown_.onClick = [this] { nudgeTempo(-tempoStep); };
-    addAndMakeVisible(tempoDown_);
+    addTempoButton(tempoDownCoarse_, tempoDownCoarseId, -coarseTempoStep);
+    addTempoButton(tempoDownFine_, tempoDownFineId, -fineTempoStep);
 
     tempo_.setComponentID("tempo");
     tempo_.setFont(juce::FontOptions(BeatrixLookAndFeel::monoFontName, counterHeight, juce::Font::bold));
@@ -112,9 +122,18 @@ TransportBar::TransportBar(ProjectDocument& document, Transport& transport)
     bpmCaption_.setColour(juce::Label::textColourId, colours::muted);
     addAndMakeVisible(bpmCaption_);
 
-    tempoUp_.setComponentID("tempoUp");
-    tempoUp_.onClick = [this] { nudgeTempo(tempoStep); };
-    addAndMakeVisible(tempoUp_);
+    addTempoButton(tempoUpFine_, tempoUpFineId, fineTempoStep);
+    addTempoButton(tempoUpCoarse_, tempoUpCoarseId, coarseTempoStep);
+    // Adjoining buttons join up, which also leaves more room for the arrows.
+    tempoDownCoarse_.setConnectedEdges(juce::Button::ConnectedOnRight);
+    tempoDownFine_.setConnectedEdges(juce::Button::ConnectedOnLeft);
+    tempoUpFine_.setConnectedEdges(juce::Button::ConnectedOnRight);
+    tempoUpCoarse_.setConnectedEdges(juce::Button::ConnectedOnLeft);
+
+    tempoSlider_.setComponentID(tempoSliderId);
+    tempoSlider_.setRange(Project::minTempo, Project::maxTempo, fineTempoStep);
+    tempoSlider_.onValueChange = [this] { setTempo(tempoSlider_.getValue()); };
+    addAndMakeVisible(tempoSlider_);
 
     masterMeter_.setComponentID("masterMeter");
     masterMeter_.showClipIndicator(true);
@@ -208,10 +227,11 @@ void TransportBar::resized()
         area.removeFromRight(masterMeterWidth).withSizeKeepingCentre(masterMeterWidth, masterMeterHeight));
     // The file name takes what the controls leave, up to its full width, so it never pushes the tempo under the
     // master meter in a narrow window.
-    const int tempoPanelWidth = (tempoButtonWidth * 2) + tempoWidth + bpmCaptionWidth;
-    // Stop, Play, the counter and the tempo with their gaps, the gap before the file name and the one after the tempo.
-    const int controlsWidth =
-        (buttonSize * 2) + gap + (gap * 2) + counterWidth + (gap * 2) + tempoPanelWidth + (gap * 2 * 2);
+    const int tempoPanelWidth = ((fineTempoButtonWidth + coarseTempoButtonWidth) * 2) + tempoWidth + bpmCaptionWidth;
+    // Stop, Play, the counter, the tempo and its slider with their gaps, the gap before the file name and the one after
+    // the slider.
+    const int controlsWidth = (buttonSize * 2) + gap + (gap * 2) + counterWidth + (gap * 2) + tempoPanelWidth +
+                              (gap * 2) + tempoSliderWidth + (gap * 2 * 2);
     logo_.setBounds(area.removeFromLeft(logoSize).withSizeKeepingCentre(logoSize, logoSize));
     area.removeFromLeft(gap * 2);
     const int fileNameWidth = juce::jlimit(0, projectFileNameWidth, area.getWidth() - controlsWidth);
@@ -230,10 +250,14 @@ void TransportBar::resized()
 
     tempoPanel_ = area.removeFromLeft(tempoPanelWidth);
     auto tempo = tempoPanel_;
-    tempoDown_.setBounds(tempo.removeFromLeft(tempoButtonWidth));
-    tempoUp_.setBounds(tempo.removeFromRight(tempoButtonWidth));
+    tempoDownCoarse_.setBounds(tempo.removeFromLeft(coarseTempoButtonWidth));
+    tempoDownFine_.setBounds(tempo.removeFromLeft(fineTempoButtonWidth));
+    tempoUpCoarse_.setBounds(tempo.removeFromRight(coarseTempoButtonWidth));
+    tempoUpFine_.setBounds(tempo.removeFromRight(fineTempoButtonWidth));
     bpmCaption_.setBounds(tempo.removeFromRight(bpmCaptionWidth));
     tempo_.setBounds(tempo);
+    area.removeFromLeft(gap * 2);
+    tempoSlider_.setBounds(area.removeFromLeft(tempoSliderWidth));
 }
 
 void TransportBar::timerCallback()
@@ -256,6 +280,8 @@ void TransportBar::refresh()
     stepCounter_.setText(juce::String(step).paddedLeft('0', 2) + " / " + juce::String(stepsPerPattern),
                          juce::dontSendNotification);
 
+    tempoSlider_.setValue(document_.project().tempo(), juce::dontSendNotification);
+
     // setText closes an open editor and discards what the user typed.
     if (!tempo_.isBeingEdited())
     {
@@ -263,10 +289,19 @@ void TransportBar::refresh()
     }
 }
 
-void TransportBar::nudgeTempo(double delta)
+void TransportBar::addTempoButton(juce::TextButton& button, const juce::String& id, double delta)
+{
+    button.setComponentID(id);
+    button.onClick = [this, delta] { setTempo(document_.project().tempo() + delta); };
+    addAndMakeVisible(button);
+}
+
+void TransportBar::setTempo(double bpm)
 {
     // Project::setTempo clamps to 40-300 BPM and rounds to 0.1 BPM.
-    document_.modify([delta](Project& project) { project.setTempo(project.tempo() + delta); });
+    // Named, not a temporary, so Mull removes the call rather than the function's destructor.
+    const std::function<void(Project&)> edit = [bpm](Project& project) { project.setTempo(bpm); };
+    document_.modify(edit);
     refresh();
 }
 
@@ -276,9 +311,8 @@ void TransportBar::applyTypedTempo()
     // getDoubleValue() reads anything that is not a number as 0, which would clamp to 40 BPM.
     if (text.containsOnly("0123456789.") && text.containsAnyOf("0123456789"))
     {
-        const double bpm = text.getDoubleValue();
-        document_.modify([bpm](Project& project) { project.setTempo(bpm); });
+        setTempo(text.getDoubleValue());
     }
-    refresh(); // shows the clamped and rounded tempo, or the old one for text that is not a number
+    refresh(); // shows the old tempo again for text that is not a number
 }
 } // namespace beatrix
