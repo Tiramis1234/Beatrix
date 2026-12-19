@@ -1,3 +1,4 @@
+#include <beatrix/model/Pattern.h>
 #include <beatrix/model/Project.h>
 #include <beatrix/model/ProjectFile.h>
 
@@ -34,6 +35,7 @@ TEST_CASE("format_v1_fixture_loads")
     CHECK(result.warnings.isEmpty());
     const auto project = result.project.value_or(beatrix::Project{});
     CHECK(project.tempo() == 137.5);
+    CHECK(project.stepCount() == 16); // version 2 added the step count; older files are 16 steps long
     CHECK(project.master() == beatrix::MixerTrack{.volumeDb = -6.0F, .pan = 0.25F, .mute = false, .solo = false});
     REQUIRE(project.channelCount() == 2);
 
@@ -56,4 +58,56 @@ TEST_CASE("format_v1_fixture_loads")
                    .note = 36});
     bass.setMixer({.volumeDb = 3.0F, .pan = 0.75F, .mute = false, .solo = true});
     CHECK(project.channel(1) == bass);
+}
+
+TEST_CASE("v1_file_loads_with_16_steps")
+{
+    const auto fixture = juce::File(BEATRIX_FIXTURES_DIR).getChildFile("format-v1.btx");
+    const auto result = beatrix::loadProjectJson(fixture.loadFileAsString(), fixture,
+                                                 [](const juce::File& /*sample*/) { return true; });
+    REQUIRE(result.project.has_value());
+    const auto project = result.project.value_or(beatrix::Project{});
+
+    CHECK(project.stepCount() == 16);
+    for (int step = 16; step < beatrix::maxStepsPerPattern; ++step)
+    {
+        CHECK_FALSE(project.channel(0).pattern().isStepOn(step));
+        CHECK_FALSE(project.channel(1).pattern().isStepOn(step));
+    }
+
+    // Saving it writes the current format, and that reads back the same project.
+    const auto saved = beatrix::saveProjectJson(project, fixture);
+    const auto reloaded = beatrix::loadProjectJson(saved, fixture, [](const juce::File& /*sample*/) { return true; });
+    REQUIRE(reloaded.project.has_value());
+    CHECK(reloaded.project.value_or(beatrix::Project{}) == project);
+}
+
+// Format version 2 (#172): the step count, and every step of the pattern, hidden ones too.
+TEST_CASE("format_v2_fixture_loads")
+{
+    const auto fixture = juce::File(BEATRIX_FIXTURES_DIR).getChildFile("format-v2.btx");
+    REQUIRE(fixture.existsAsFile());
+
+    const auto result = beatrix::loadProjectJson(fixture.loadFileAsString(), fixture,
+                                                 [](const juce::File& /*sample*/) { return true; });
+
+    INFO(result.error);
+    REQUIRE(result.project.has_value());
+    const auto project = result.project.value_or(beatrix::Project{});
+    CHECK(project.stepCount() == 32);
+    REQUIRE(project.channelCount() == 2);
+
+    auto kick = expectedChannel("Kick", {0, 4, 8, 12, 16, 20, 24, 28, 40});
+    const auto sample = fixture.getParentDirectory().getChildFile("samples").getChildFile("kick.wav");
+    kick.setSampler({.samplePath = sample.getFullPathName(), .gainDb = -3.0F, .pitchSemitones = 2.5F});
+    kick.setMixer({.volumeDb = -12.0F, .pan = -0.5F, .mute = true, .solo = false});
+    CHECK(project.channel(0) == kick);
+
+    const auto& bass = project.channel(1);
+    CHECK(bass.name() == "Bass");
+    for (int step = 0; step < beatrix::maxStepsPerPattern; ++step)
+    {
+        INFO("step " << step);
+        CHECK(bass.pattern().isStepOn(step) == (step == 2 || step == 15 || step == 33 || step == 63));
+    }
 }

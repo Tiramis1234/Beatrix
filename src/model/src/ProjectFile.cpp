@@ -26,10 +26,11 @@ juce::var makeObject(std::initializer_list<Property> properties)
     return object.get();
 }
 
+// The steps beyond the project's step count are saved too, so shortening and lengthening the pattern loses nothing.
 juce::var stepsToVar(const Pattern& pattern)
 {
     juce::Array<juce::var> steps;
-    for (int step = 0; step < stepsPerPattern; ++step)
+    for (int step = 0; step < maxStepsPerPattern; ++step)
     {
         steps.add(pattern.isStepOn(step));
     }
@@ -255,20 +256,24 @@ SynthParams readSynth(const Node& node)
             .note = readInt(member(node, "note"))};
 }
 
-void readSteps(const Node& node, Pattern& pattern)
+// What a pattern had in files of format version 1, before the step count.
+constexpr int version1 = 1;
+constexpr int version1StepsPerPattern = 16;
+
+void readSteps(const Node& node, Pattern& pattern, int stepsInFile)
 {
     const auto& steps = readArray(node);
-    if (steps.size() != stepsPerPattern)
+    if (steps.size() != stepsInFile)
     {
         failAt(node.path);
     }
-    for (int step = 0; step < stepsPerPattern; ++step)
+    for (int step = 0; step < stepsInFile; ++step)
     {
         pattern.setStep(step, readBool({.value = steps.getUnchecked(step), .path = node.path}));
     }
 }
 
-void readChannel(const Node& node, const juce::File& projectFile, Channel& channel)
+void readChannel(const Node& node, const juce::File& projectFile, int stepsInFile, Channel& channel)
 {
     const auto name = member(node, "name");
     if (!channel.setName(readString(name)))
@@ -276,31 +281,43 @@ void readChannel(const Node& node, const juce::File& projectFile, Channel& chann
         failAt(name.path);
     }
     channel.setInstrument(readInstrument(member(node, "instrument")));
-    readSteps(member(node, "steps"), channel.pattern());
+    readSteps(member(node, "steps"), channel.pattern(), stepsInFile);
     channel.setSampler(readSampler(member(node, "sampler"), projectFile));
     channel.setSynth(readSynth(member(node, "synth")));
     channel.setMixer(readMixer(member(node, "mixer")));
 }
 
-void checkFormatVersion(const Node& root)
+// The format version of the file, when this Beatrix reads it.
+int readFormatVersion(const Node& root)
 {
     const int version = readInt(member(root, "formatVersion"));
     if (version > projectFormatVersion)
     {
         throw InvalidProject{"The project was saved by a newer Beatrix (format version " + juce::String(version) + ")"};
     }
-    if (version < projectFormatVersion)
+    if (version < version1)
     {
         throw InvalidProject{"The project has an unknown format version " + juce::String(version)};
     }
+    return version;
 }
 
 Project readProject(const Node& root, const juce::File& projectFile)
 {
     // First, because a newer format may differ in everything else.
-    checkFormatVersion(root);
+    const int version = readFormatVersion(root);
 
     Project project;
+    // Version 1 has no step count and every pattern has 16 steps, which is the project's default length.
+    if (version > version1)
+    {
+        const auto stepCount = member(root, "stepCount");
+        if (!project.setStepCount(readInt(stepCount)))
+        {
+            failAt(stepCount.path);
+        }
+    }
+    const int stepsInFile = version == version1 ? version1StepsPerPattern : maxStepsPerPattern;
     project.setTempo(readDouble(member(root, "tempo")));
     project.setMaster(readMixer(member(root, "master")));
 
@@ -319,7 +336,7 @@ Project readProject(const Node& root, const juce::File& projectFile)
         const Node channel{.value = channels.getUnchecked(index),
                            .path = "channels[" + juce::String(index) +
                                    "]"}; // GCOVR_EXCL_BR_LINE: unwinding paths of the temporary strings
-        readChannel(channel, projectFile, project.channel(index));
+        readChannel(channel, projectFile, stepsInFile, project.channel(index));
     }
     return project;
 }
@@ -365,6 +382,7 @@ juce::String saveProjectJson(const Project& project, const juce::File& projectFi
 
     // GCOVR_EXCL_BR_START: unwinding paths of the property list, as above
     const auto root = makeObject({{"formatVersion", projectFormatVersion},
+                                  {"stepCount", project.stepCount()},
                                   {"tempo", project.tempo()}, // GCOVR_EXCL_LINE: holds only an unwinding block
                                   {"master", mixerToVar(project.master())},
                                   {"channels", channels}});
