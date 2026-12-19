@@ -30,13 +30,13 @@ int Project::stepCount() const
     return steps;
 }
 
-bool Project::setStepCount(int newSteps)
+bool Project::setStepCount(int count)
 {
-    if (std::ranges::find(allowedStepCounts, newSteps) == allowedStepCounts.end())
+    if (std::ranges::find(allowedStepCounts, count) == allowedStepCounts.end())
     {
         return false;
     }
-    steps = newSteps;
+    steps = count;
     return true;
 }
 
