@@ -57,7 +57,7 @@ app  ──▶  engine  ──▶  model
 
 ### Sequencer
 
-- One looping pattern of 16 steps; each step is a 1/16 note (one bar of 4/4).
+- One looping pattern of 16 (default), 24, 32 or 64 steps, chosen per project ([ADR-0059](adr/0059-pattern-length.md)); each step is a 1/16 note (16 steps are one bar of 4/4). Steps beyond a shorter length are kept, but not played.
 - Each step is on or off; no per-step velocity, pitch, or length.
 - Tempo 40–300 BPM, 0.1 BPM resolution.
 - Up to 8 channels; each channel has a name, one instrument, and its own mixer track.
@@ -119,7 +119,7 @@ Note convention: MIDI 48 = C3, middle C = C4 = 60.
 Schema and saving: [ADR-0045](adr/0045-btx-project-format.md). Opening: [ADR-0047](adr/0047-opening-btx-projects.md).
 
 - JSON, read and written with `juce::JSON`.
-- Mandatory `"formatVersion": 1`. An unknown or newer version fails to load with a clear error. Every format change adds a migration with a regression test.
+- Mandatory `"formatVersion"`, currently `2` (version 2 added `"stepCount"` and the 64 steps per pattern, [ADR-0059](adr/0059-pattern-length.md)). Version 1 files still load, as 16 steps. An unknown or newer version fails to load with a clear error. Every format change adds a migration with a regression test.
 - Stores tempo, the pattern per channel, instrument type and parameters, sample paths relative to the project file, and mixer state.
 - Does not store GUI layout or window positions.
 - A missing sample loads as a silent channel with a warning in the UI.

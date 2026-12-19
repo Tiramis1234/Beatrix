@@ -66,3 +66,4 @@ To add an ADR, copy [template.md](template.md) to `NNNN-short-title.md` (next fr
 | [0056](0056-sampler-pitch.md)                             | Sampler pitch by resampling on playback | Accepted |
 | [0057](0057-scroll-the-channel-rack.md)                   | Scrolling the channel rack           | Accepted |
 | [0058](0058-menu-bar-and-command-manager.md)              | Menu bar and one command manager     | Accepted |
+| [0059](0059-pattern-length.md)                            | Pattern length of 16, 24, 32 or 64 steps | Accepted |
