@@ -19,6 +19,7 @@ add_executable(beatrix_tests
     unit/ProductInfoTests.cpp
     regression/ProjectFormatV1Tests.cpp
     unit/ProjectDocumentTests.cpp
+    unit/ProjectDocumentUndoTests.cpp
     unit/ProjectFileLoadTests.cpp
     unit/ProjectFileSaveTests.cpp
     unit/ProjectTests.cpp

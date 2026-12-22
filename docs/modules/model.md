@@ -20,7 +20,7 @@ Holds the project state: tempo, the pattern length, channels with their names, p
 | `beatrix::Channel`                 | `src/model/include/beatrix/model/Channel.h`  | One sequencer row: `pattern()`, `name()`, `instrument()`, `sampler()`, `synth()`, `mixer()` and their setters; equality comparable |
 | `beatrix::Project`                 | `src/model/include/beatrix/model/Project.h`  | Tempo, the step count (`stepCount()`, `setStepCount()`, `allowedStepCounts`, `defaultStepCount`), the list of channels and the `master()` track; equality comparable |
 | `beatrix::createDefaultProject`    | `src/model/include/beatrix/model/DefaultProject.h` | `createDefaultProject(kitDirectory)`: the mockup's channels with the drum kit files of `kitDirectory` ([ADR-0031](../adr/0031-default-project-and-sample-loading.md)) |
-| `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; tracks unsaved changes: `isModified()`, `markSaved()`; notifies a nested `Listener` (`projectChanged`, `modifiedChanged`) |
+| `beatrix::ProjectDocument`         | `src/model/include/beatrix/model/ProjectDocument.h` | Holds the current `Project`, the single edit entry point: `modify`, `replace`; undo and redo: `undo()`, `redo()`, `canUndo()`, `canRedo()`, `beginTransaction()`, `endTransaction()`, `maxUndoSteps`; tracks unsaved changes: `isModified()`, `markSaved()`; notifies a nested `Listener` (`projectChanged`, `modifiedChanged`) |
 | `beatrix::saveProjectJson`, `projectFormatVersion` | `src/model/include/beatrix/model/ProjectFile.h` | `saveProjectJson(project, projectFile)`: the project as `.btx` JSON, format version `2` ([ADR-0045](../adr/0045-btx-project-format.md), [ADR-0059](../adr/0059-pattern-length.md)) |
 | `beatrix::loadProjectJson`, `ProjectLoadResult` | `src/model/include/beatrix/model/ProjectFile.h` | `loadProjectJson(json, projectFile, fileExists)`: the project, or an error, plus a warning per missing sample ([ADR-0047](../adr/0047-opening-btx-projects.md)) |
 | `beatrix::productName()`           | `src/model/include/beatrix/model/ProductInfo.h` | Returns `"Beatrix"`                                                                       |
@@ -54,6 +54,12 @@ Invariants a caller must know:
   - `modify` edits a copy, so an edit that throws leaves the document unchanged;
   - a listener may remove itself during the callback;
   - `isModified()` is set by a `modify` that changed the project and cleared by `markSaved()` and by every `replace` (an opened or a new project counts as saved); listeners get `modifiedChanged(bool)` only when the flag flips, and its default does nothing ([ADR-0049](../adr/0049-unsaved-changes-prompt.md));
+  - `undo()` and `redo()` restore the project from before or after a step and notify like any change; they return `false` when there is nothing to restore ([ADR-0060](../adr/0060-undo-history.md));
+  - each `modify` that changes the project is one step, except inside a transaction: the outermost `endTransaction()` adds one step, if the project differs from before it. Transactions nest, and while one is open `canUndo()`, `canRedo()`, `undo()` and `redo()` are `false`;
+  - at most `maxUndoSteps` (100) steps are kept, and a new step clears the redo steps;
+  - `replace` clears the history and closes any open transaction; an `endTransaction()` without one is ignored;
+  - after `undo()` or `redo()`, `isModified()` says whether the project differs from the last saved one;
+  - the history is updated before listeners are notified;
   - a new model field must take part in `operator==`, or changes to it will not notify anyone;
   - message thread only.
 
@@ -80,6 +86,7 @@ Used by: `engine`, `gui` (`beatrix_gui`) and `beatrix_tests`.
 | `tests/unit/PatternTests.cpp`       | Default off, set/toggle, first and last of the 64 steps, out-of-range steps, equality, clear |
 | `tests/unit/ProjectTests.cpp`       | Default tempo, clamping and rounding, 8 channels, channel numbering, add/remove rules, the step count (default, allowed values only, hidden steps kept), copies |
 | `tests/unit/ProjectDocumentTests.cpp` | Initial project, `modify` and `replace`, notify once or not at all, removing listeners, the modified flag and its notifications |
+| `tests/unit/ProjectDocumentUndoTests.cpp` | Undo and redo, nothing to undo, redo cleared by a new edit, the 100 step limit, transactions (nested, without a net change, refused undo, surplus end), `replace` clearing the history, the modified flag around a save, notifications |
 | `tests/unit/DefaultProjectTests.cpp` | Mockup channel names, kit paths that exist in `assets/samples` (`BEATRIX_KIT_DIR`), Bass and Lead are synths |
 | `tests/unit/ProjectFileSaveTests.cpp` | Format version 2, the step count, the 64 steps of a pattern with the hidden ones, tempo and patterns, channel order and count, instrument parameters, mixer and master, relative sample paths with `/`, empty and already relative paths, the exact key set (no GUI state) |
 | `tests/unit/ProjectFileLoadTests.cpp` | Round trip, the pitch round trip, a missing `"pitch"` loading as 0, the step count and the hidden steps round trip, an invalid step count, a version 1 file loading as 16 steps, rejected versions, malformed JSON, missing or mistyped values, clamping, relative paths, missing samples |

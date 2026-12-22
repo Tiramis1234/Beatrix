@@ -1,6 +1,6 @@
 # Implementation Status
 
-- **Last updated:** 2026-12-18
+- **Last updated:** 2026-12-22
 
 What is implemented today compared with the MVP scope in [architecture.md](architecture.md#mvp-scope). Statuses come from the code on `main` and the [project board](https://github.com/users/Tiramis1234/projects/2).
 
@@ -13,6 +13,7 @@ What is implemented today compared with the MVP scope in [architecture.md](archi
 | Model       | Change notifications                            | Done     | #54             | `ProjectDocument`, [ADR-0015](adr/0015-value-type-model-and-project-document.md) |
 | Model       | Channel names, instruments and parameters       | Done     | #55             | `Channel`, `InstrumentParams`, [ADR-0020](adr/0020-channel-instruments-and-naming.md) |
 | Model       | Mixer track state                               | Done     | #56             | `MixerTrack`, [ADR-0021](adr/0021-mixer-track-state.md)     |
+| Model       | Undo and redo                                   | Done     | #165            | `ProjectDocument`, 100 steps and transactions, see [model](modules/model.md) and [ADR-0060](adr/0060-undo-history.md); the menu items and shortcuts come with #167 |
 | Model       | Save `.btx` projects                            | Done     | #45             | `saveProjectJson`, Ctrl+S and Ctrl+Shift+S, see [model](modules/model.md), [app](modules/app.md) and [ADR-0045](adr/0045-btx-project-format.md) |
 | Model       | Open `.btx` projects                            | Done     | #46             | `loadProjectJson`, Ctrl+O, see [model](modules/model.md), [app](modules/app.md) and [ADR-0047](adr/0047-opening-btx-projects.md) |
 | Engine      | Sample-accurate step clock                      | Done     | #30             | `StepClock`, see [engine](modules/engine.md) and [ADR-0017](adr/0017-sample-accurate-step-clock.md) |
